@@ -38,9 +38,7 @@ func TestSortChatsByRecency(t *testing.T) {
 }
 
 func TestDashCardsPutsInboxFirst(t *testing.T) {
-	cards := dashCards([]core.Platform{
-		core.PlatformTelegram, core.PlatformWhatsApp,
-	})
+	cards := dashCards()
 	if cards[0] != core.PlatformAll {
 		t.Fatalf("first card = %v, want all", cards[0])
 	}

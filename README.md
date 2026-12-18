@@ -47,6 +47,22 @@ history — all from your terminal.
 - **Plugin-ready** — the `core.LiveMessenger` interface means new platforms
   drop in as new adapters.
 
+## Windows: one-click
+
+Download **ZetaChat-windows.zip**, extract it anywhere, and double-click
+**ZetaChat.bat** — that's it. The zip contains `ZetaChat.exe` (the app)
+and `ZetaChat.bat` (the launcher). Keep both files in the same folder.
+
+- No Go installation needed when using the zip.
+- From a source checkout instead: double-click `ZetaChat.bat` and it
+  builds `ZetaChat.exe` automatically if Go is installed, or run
+  `build-windows.bat` / `make windows` to build the exe yourself.
+- First run: pick WhatsApp on the opening page and scan the QR code
+  (WhatsApp → Settings → Linked devices → Link a device). For Telegram,
+  put `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` in a `.env` file next to
+  the exe (see Setup below).
+- Logs go to `%USERPROFILE%\.zetachat\zetachat.log`, never over the UI.
+
 ## Setup
 
 At least one platform must be enabled in `.env`.

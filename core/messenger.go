@@ -63,6 +63,12 @@ type QRStreamer interface {
 	QRCodes() <-chan string
 }
 
+// Reconnector is an optional adapter capability: tear down a failed
+// connection attempt and start a fresh one (pairing-screen retry).
+type Reconnector interface {
+	Reconnect(ctx context.Context)
+}
+
 // ChatReadMarker is an optional adapter capability: sending a read
 // receipt so the platform's own unread counter clears (otherwise the
 // count resurrects on every Chats() refresh).

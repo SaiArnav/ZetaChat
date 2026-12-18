@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,8 @@ import (
 	"github.com/charmbracelet/bubbles/textarea"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
@@ -103,7 +107,7 @@ func TestOpeningPageLogos(t *testing.T) {
 	m := goldenModel(120, 35)
 	m.stage = stageDashboard
 	out := m.View()
-	for _, want := range []string{"Telegram", "WhatsApp", "Inbox", "☎", "chats", "unread"} {
+	for _, want := range []string{"Telegram", "WhatsApp", "Inbox", "▀", "chats", "unread"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("opening page missing %q", want)
 		}
@@ -168,3 +172,38 @@ func TestSidebarScrollWindow(t *testing.T) {
 }
 
 var _ = config.Config{}
+
+// TestWriteOpeningProof renders opening-page ANSI proofs when
+// ZETACHAT_PROOF=1 (used to regenerate the shipped proof files).
+func TestWriteOpeningProof(t *testing.T) {
+	if os.Getenv("ZETACHAT_PROOF") != "1" {
+		t.Skip("proof generation only")
+	}
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	dir := os.Getenv("ZETACHAT_PROOF_DIR")
+	if dir == "" {
+		dir = "."
+	}
+	for _, size := range []struct {
+		w, h int
+		name string
+	}{{120, 35, "opening-v2-120cols.ansi.txt"}, {150, 45, "opening-v2-150cols.ansi.txt"}} {
+		m := goldenModel(size.w, size.h)
+		m.adapters = map[core.Platform]core.LiveMessenger{
+			core.PlatformTelegram: newFakeLive(core.PlatformTelegram),
+			core.PlatformWhatsApp: newFakeLive(core.PlatformWhatsApp),
+		}
+		m.stage = stageDashboard
+		m.platState[core.PlatformTelegram].chatN = 342
+		m.platState[core.PlatformWhatsApp].chatN = 1201
+		out := m.View()
+		for i, ln := range strings.Split(out, "\n") {
+			if got := displayWidth(ln); got != size.w {
+				t.Fatalf("%s line %d width %d, want %d", size.name, i, got, size.w)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(dir, size.name), []byte(out+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

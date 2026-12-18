@@ -65,6 +65,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "esc":
 			m.stage = stageDashboard
+		case "r":
+			return m.retryPlatform(m.activePlat)
 		}
 		return m, nil
 	case stageError:
@@ -195,7 +197,7 @@ func (m Model) handlePaneKeys(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 }
 
 func (m Model) dashCardAt() core.Platform {
-	cards := dashCards(m.platOrder)
+	cards := dashCards()
 	if m.dashIdx < 0 || m.dashIdx >= len(cards) {
 		return ""
 	}
@@ -203,7 +205,7 @@ func (m Model) dashCardAt() core.Platform {
 }
 
 func (m Model) handleDashboardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	cards := dashCards(m.platOrder)
+	cards := dashCards()
 	n := len(cards)
 	if m.dashIdx >= n {
 		m.dashIdx = 0
@@ -240,8 +242,17 @@ func (m Model) selectPlatform(p core.Platform) (tea.Model, tea.Cmd) {
 	}
 	st := m.platState[p]
 	a := m.adapters[p]
-	if st == nil || a == nil {
+	if a == nil {
+		if p == core.PlatformTelegram {
+			m.flash("Telegram is not set up — add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, then restart", true)
+		} else {
+			m.flash(metaName(p)+" is disabled — set WHATSAPP_ENABLED=1 in .env, then restart", true)
+		}
 		return m, nil
+	}
+	if st == nil {
+		st = &platformState{}
+		m.platState[p] = st
 	}
 	if !st.ready {
 		m.activePlat = p
@@ -633,4 +644,29 @@ func (m Model) openChatFromSearch(res core.Message) (tea.Model, tea.Cmd) {
 	m.focus = PaneMessages
 	m.narrowChat = true
 	return m, openChatCmd(m)
+}
+
+// retryPlatform restarts a failed/stuck platform connection (the
+// pairing screen's "r" key) and re-arms its ready/QR watchers.
+func (m Model) retryPlatform(p core.Platform) (tea.Model, tea.Cmd) {
+	a := m.adapters[p]
+	if a == nil {
+		return m, nil
+	}
+	rc, ok := a.(core.Reconnector)
+	if !ok {
+		m.flash(metaName(p)+" cannot reconnect in place — restart ZetaChat", true)
+		return m, nil
+	}
+	if st := m.platState[p]; st != nil {
+		st.ready = false
+		st.err = nil
+		st.pairing = false
+	}
+	m.qrCode = ""
+	m.flashText = ""
+	m.activePlat = p
+	m.stage = stageQR
+	rc.Reconnect(m.ctx)
+	return m, tea.Batch(waitReady(p, a), watchQRCmd(p, a))
 }

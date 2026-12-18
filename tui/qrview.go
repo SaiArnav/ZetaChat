@@ -27,8 +27,15 @@ func (m Model) qrView() string {
 		dimStyle.Render("  ·  link your phone")
 
 	if m.qrCode == "" {
+		if st := m.platState[m.activePlat]; st != nil && st.err != nil {
+			body := errorStyle.Render("✗ "+name+" could not connect") +
+				"\n\n" + baseText.Render(truncateRight(st.err.Error(), 72)) +
+				"\n\n" + dimStyle.Render("r retry · esc back · q quit")
+			return m.centerView(title + "\n\n" + body)
+		}
 		body := dimStyle.Render("waiting for pairing code…") +
-			"\n\n" + m.spinner.View()
+			"\n\n" + m.spinner.View() +
+			"\n\n" + dimStyle.Render("esc back · q quit")
 		return m.centerView(title + "\n\n" + body)
 	}
 

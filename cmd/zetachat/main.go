@@ -16,6 +16,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/adapters/whatsapp"
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/applog"
 	"github.com/SaiArnav/ZetaChat/storage"
 	"github.com/SaiArnav/ZetaChat/tui"
 )
@@ -41,7 +42,13 @@ func main() {
 	}
 	defer store.Close()
 
+	// Library logs go to ~/.zetachat/zetachat.log — never to the
+	// terminal the TUI owns.
+	logOut := applog.Setup(cfg.DataDir)
 	adapters := buildAdapters(cfg)
+	if a, ok := adapters[core.PlatformWhatsApp].(*whatsapp.Adapter); ok {
+		a.SetLogWriter(logOut)
+	}
 	model := tui.NewModel(cfg, adapters, store)
 	program := tea.NewProgram(model, tea.WithAltScreen())
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/gotd/log"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
@@ -114,6 +115,8 @@ func (a *Adapter) Connect(ctx context.Context) {
 	a.initUpdates()
 
 	a.client = telegram.NewClient(a.appID, a.appHash, telegram.Options{
+		// Explicit nop: library logs must never reach the TUI terminal.
+		Logger:         log.Nop,
 		SessionStorage: &session.FileStorage{Path: a.sessionPath},
 		UpdateHandler:  telegram.UpdateHandlerFunc(a.onUpdate),
 	})

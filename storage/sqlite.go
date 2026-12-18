@@ -213,6 +213,9 @@ func (s *Store) CachedChats() ([]core.Chat, error) {
 			return nil, err
 		}
 		c.Platform = core.Platform(platform)
+		if c.Platform == "" {
+			c.Platform = core.PlatformTelegram // legacy rows
+		}
 		c.IsGroup = isGroup != 0
 		if updatedAt > 0 {
 			c.UpdatedAt = time.Unix(updatedAt, 0)
@@ -283,4 +286,35 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// ChatCount is one platform's cached chat/unread totals.
+type ChatCount struct {
+	Chats  int
+	Unread int
+}
+
+// ChatCounts returns cached chat + unread totals grouped by platform,
+// so opening-page cards show strictly their own platform's numbers.
+// Legacy rows with an empty platform count as Telegram (they predate
+// the platform tag, when Telegram was the only platform).
+func (s *Store) ChatCounts() (map[core.Platform]ChatCount, error) {
+	rows, err := s.db.Query(`SELECT
+		CASE WHEN platform = '' THEN 'telegram' ELSE platform END AS p,
+		COUNT(*), COALESCE(SUM(unread), 0)
+		FROM chats GROUP BY p`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[core.Platform]ChatCount{}
+	for rows.Next() {
+		var p string
+		var c ChatCount
+		if err := rows.Scan(&p, &c.Chats, &c.Unread); err != nil {
+			return nil, err
+		}
+		out[core.Platform(p)] = c
+	}
+	return out, rows.Err()
 }

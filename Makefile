@@ -3,7 +3,7 @@
 
 BINARY := zetachat
 
-.PHONY: build run test vet fmt tidy install clean
+.PHONY: build run test vet fmt tidy install clean windows
 
 build:
 	go build -o $(BINARY) ./cmd/zetachat
@@ -29,3 +29,7 @@ install:
 clean:
 	go clean
 	rm -f $(BINARY)
+
+# Cross-compile the Windows one-click executable.
+windows:
+	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ZetaChat.exe ./cmd/zetachat

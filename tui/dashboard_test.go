@@ -52,7 +52,7 @@ func TestDashboardRendersPlatformCards(t *testing.T) {
 	m.width, m.height = 120, 35
 
 	view := m.dashboardView()
-	for _, want := range []string{"Telegram", "WhatsApp", "Inbox", "ZetaChat", "▄█", "☎"} {
+	for _, want := range []string{"Telegram", "WhatsApp", "Inbox", "ZetaChat", "▀"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("dashboard missing %q\n%s", want, view)
 		}
@@ -136,4 +136,107 @@ func TestPlatOrderIsDeterministic(t *testing.T) {
 	if len(order) != 2 || order[0] != core.PlatformTelegram || order[1] != core.PlatformWhatsApp {
 		t.Fatalf("platOrder = %v, want [telegram whatsapp]", order)
 	}
+}
+
+// The opening page must show all three cards exactly once at every
+// supported size — no missing Telegram card, no duplicated titles
+// (the field screenshot showed both).
+func TestDashboardAllCardsNoDuplicates(t *testing.T) {
+	for _, size := range [][2]int{{80, 24}, {120, 35}, {150, 45}, {160, 45}} {
+		w, h := size[0], size[1]
+		// Only WhatsApp configured: Telegram card must still appear.
+		m := NewModel(&config.Config{}, map[core.Platform]core.LiveMessenger{
+			core.PlatformWhatsApp: newFakeLive(core.PlatformWhatsApp),
+		}, nil)
+		m.width, m.height = w, h
+		m.platState[core.PlatformWhatsApp].chatN = 1201
+		out := m.View()
+		lines := strings.Split(out, "\n")
+		if len(lines) != h {
+			t.Errorf("%dx%d: %d lines, want %d", w, h, len(lines), h)
+		}
+		for i, ln := range lines {
+			if got := displayWidth(ln); got != w {
+				t.Errorf("%dx%d line %d width %d, want %d", w, h, i, got, w)
+			}
+		}
+		plain := stripANSI(out)
+		for _, name := range []string{"Inbox", "Telegram", "WhatsApp"} {
+			// Card title (selected only) + name line: at most 2, and
+			// the name line exactly once per card.
+			if n := strings.Count(plain, name); n < 1 || n > 2 {
+				t.Errorf("%dx%d: %q appears %d times\n%s", w, h, name, n, plain)
+			}
+		}
+		if !strings.Contains(plain, "add keys to .env") {
+			t.Errorf("%dx%d: unconfigured Telegram card lacks setup hint", w, h)
+		}
+		// Per-platform counts: WhatsApp 1201, Telegram 0, Inbox sum.
+		if n := strings.Count(plain, "1201 chats"); n != 2 {
+			t.Errorf("%dx%d: '1201 chats' x%d, want 2 (WhatsApp + Inbox)\n%s", w, h, n, plain)
+		}
+		if !strings.Contains(plain, "0 chats") {
+			t.Errorf("%dx%d: Telegram card should show 0 chats\n%s", w, h, plain)
+		}
+	}
+}
+
+func TestCardStatsPerPlatform(t *testing.T) {
+	m := NewModel(&config.Config{}, map[core.Platform]core.LiveMessenger{
+		core.PlatformTelegram: newFakeLive(core.PlatformTelegram),
+		core.PlatformWhatsApp: newFakeLive(core.PlatformWhatsApp),
+	}, nil)
+	m.platState[core.PlatformTelegram].chatN = 10
+	m.platState[core.PlatformTelegram].unreadN = 2
+	m.platState[core.PlatformWhatsApp].chatN = 1201
+	m.platState[core.PlatformWhatsApp].unreadN = 5
+	if _, c, u := m.cardStats(core.PlatformTelegram); c != 10 || u != 2 {
+		t.Errorf("telegram stats %d/%d, want 10/2", c, u)
+	}
+	if _, c, u := m.cardStats(core.PlatformWhatsApp); c != 1201 || u != 5 {
+		t.Errorf("whatsapp stats %d/%d, want 1201/5", c, u)
+	}
+	if _, c, u := m.cardStats(core.PlatformAll); c != 1211 || u != 7 {
+		t.Errorf("inbox stats %d/%d, want 1211/7", c, u)
+	}
+}
+
+// A failed WhatsApp connect must show the error + retry on the pairing
+// screen instead of spinning on "waiting for pairing code…" forever.
+func TestQRErrorViewShowsRetry(t *testing.T) {
+	m := NewModel(&config.Config{}, map[core.Platform]core.LiveMessenger{
+		core.PlatformWhatsApp: newFakeLive(core.PlatformWhatsApp),
+	}, nil)
+	m.width, m.height = 100, 30
+	m.stage = stageQR
+	m.activePlat = core.PlatformWhatsApp
+	m.platState[core.PlatformWhatsApp].err = errors.New("whatsapp connect failed: client version outdated (405)")
+	out := stripANSI(m.View())
+	for _, want := range []string{"could not connect", "405", "r retry", "esc back"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("qr error view missing %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "waiting for pairing code") {
+		t.Error("qr error view still shows waiting spinner text")
+	}
+}
+
+// stripANSI removes CSI escape sequences for plain-text assertions.
+func stripANSI(s string) string {
+	var b strings.Builder
+	inEsc := false
+	for _, r := range s {
+		switch {
+		case r == 0x1b:
+			inEsc = true
+		case inEsc:
+			if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') {
+				inEsc = false
+			}
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

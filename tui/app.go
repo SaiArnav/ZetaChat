@@ -162,9 +162,11 @@ func NewModel(cfg *config.Config, adapters map[core.Platform]core.LiveMessenger,
 
 	order := platOrder(keysOf(adapters))
 
-	states := make(map[core.Platform]*platformState, len(order))
-	for _, p := range order {
-		states[p] = &platformState{}
+	// State for both platforms always exists so opening-page cards
+	// (and their cached counts) render even when unconfigured.
+	states := map[core.Platform]*platformState{
+		core.PlatformTelegram: {},
+		core.PlatformWhatsApp: {},
 	}
 
 	active := core.PlatformTelegram
@@ -196,10 +198,13 @@ func NewModel(cfg *config.Config, adapters map[core.Platform]core.LiveMessenger,
 		_ = store.ResetSendingOutbox()
 		if cached, err := store.CachedChats(); err == nil {
 			m.allChats = cached
-			for _, c := range cached {
-				if st := m.platState[c.Platform]; st != nil {
-					st.chatN++
-					st.unreadN += c.UnreadCount
+		}
+		// Per-platform counts straight from SQL GROUP BY platform —
+		// a card can never show another platform's total.
+		if counts, err := store.ChatCounts(); err == nil {
+			for p, c := range counts {
+				if st := m.platState[p]; st != nil {
+					st.chatN, st.unreadN = c.Chats, c.Unread
 				}
 			}
 		}
@@ -488,9 +493,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// A late connection must not yank the user off whatever they are
 		// doing; only the QR screen for this platform advances.
-		if m.stage == stageQR && msg.plat == m.activePlat && msg.err == nil {
-			m.qrCode = ""
-			m.stage = stageDashboard
+		if m.stage == stageQR && msg.plat == m.activePlat {
+			if msg.err == nil {
+				m.qrCode = ""
+				m.stage = stageDashboard
+			} else {
+				m.qrCode = "" // qrView shows the error + retry hint
+			}
 		}
 		return m, tea.Batch(cmds...)
 
@@ -734,7 +743,11 @@ func (m *Model) recountPlatforms() {
 		st.chatN, st.unreadN = 0, 0
 	}
 	for _, c := range m.allChats {
-		if st := m.platState[c.Platform]; st != nil {
+		p := c.Platform
+		if p == "" {
+			p = core.PlatformTelegram // legacy rows predate the tag
+		}
+		if st := m.platState[p]; st != nil {
 			st.chatN++
 			st.unreadN += c.UnreadCount
 		}

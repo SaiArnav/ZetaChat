@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"sort"
 	"strings"
 
@@ -13,7 +12,6 @@ type platformMeta struct {
 	name    string
 	tagline string
 	accent  string // hex accent color for the card
-	icon    []string
 }
 
 var platformRegistry = map[core.Platform]platformMeta{
@@ -21,69 +19,17 @@ var platformRegistry = map[core.Platform]platformMeta{
 		name:    "Inbox",
 		tagline: "every platform, merged",
 		accent:  colAccent,
-		icon: []string{
-			"   ▄▄▄▄▄▄▄▄▄▄   ",
-			"  ████████████  ",
-			"  ██  ▄▄▄▄▄▄  ██  ",
-			"  ██  ██████  ██  ",
-			"  ████▄▄▄▄▄▄████  ",
-			"   ▀██████████▀   ",
-			"      ▀▀▀▀▀▀      ",
-		},
 	},
 	core.PlatformTelegram: {
 		name:    "Telegram",
 		tagline: "MTProto account",
 		accent:  colTelegram,
-		icon: []string{
-			"              ▄█  ",
-			"            ▄███  ",
-			"          ▄█████  ",
-			"   ▄▄▄▄▄███████   ",
-			"    ▀▀▀██████     ",
-			"        ▀███      ",
-			"         ▀█       ",
-		},
 	},
 	core.PlatformWhatsApp: {
 		name:    "WhatsApp",
 		tagline: "QR linked account",
 		accent:  colWhatsApp,
-		icon: []string{
-			"    ▄████████▄    ",
-			"  ▄██        ██▄  ",
-			"  ██   ▄▄▄▄   ██  ",
-			"  ██  █ ☎  █  ██  ",
-			"  ▀██  ▀▀▀▀  ██▀  ",
-			"    ▀████████▀    ",
-			"     ▀█           ",
-		},
 	},
-}
-
-// platformLogo renders the platform's block-art logo in its brand colour
-// on a filled tile, for the opening page. Lines are padded to a common
-// width so the tile is a clean rectangle in any mono font.
-func platformLogo(p core.Platform) string {
-	meta, ok := platformRegistry[p]
-	if !ok {
-		meta = platformRegistry[core.PlatformAll]
-	}
-	w := 0
-	for _, ln := range meta.icon {
-		if n := displayWidth(ln); n > w {
-			w = n
-		}
-	}
-	style := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#FFFFFF")).
-		Background(lipgloss.Color(meta.accent)).
-		Bold(true)
-	lines := make([]string, len(meta.icon))
-	for i, ln := range meta.icon {
-		lines[i] = style.Render(padRight(ln, w))
-	}
-	return strings.Join(lines, "\n")
 }
 
 // platOrder is the deterministic display order on the dashboard.
@@ -101,10 +47,11 @@ func platOrder(platforms []core.Platform) []core.Platform {
 	return out
 }
 
-// dashCards is the full card row on the dashboard: the unified inbox
-// first, then one card per configured platform.
-func dashCards(platOrder []core.Platform) []core.Platform {
-	return append([]core.Platform{core.PlatformAll}, platOrder...)
+// dashCards is the full card row on the opening page: always all
+// three destinations, even when a platform is not configured yet
+// (its card explains how to enable it instead of vanishing).
+func dashCards() []core.Platform {
+	return []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp}
 }
 
 // sortChatsByRecency orders a merged inbox: most recently updated first;

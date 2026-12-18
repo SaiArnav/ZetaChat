@@ -58,3 +58,30 @@ func TestCachedMessagesPlatformScoped(t *testing.T) {
 		t.Fatalf("whatsapp cache = %+v (must not be hardcoded telegram)", wa)
 	}
 }
+
+func TestChatCountsGroupedByPlatform(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "cache.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	chats := []core.Chat{
+		{ID: "u1", Platform: core.PlatformTelegram, Name: "A", UnreadCount: 2},
+		{ID: "u2", Platform: core.PlatformTelegram, Name: "B"},
+		{ID: "wa-1", Platform: core.PlatformWhatsApp, Name: "C", UnreadCount: 5},
+		{ID: "legacy", Platform: "", Name: "D", UnreadCount: 1},
+	}
+	if err := s.SaveChats(chats); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := s.ChatCounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := counts[core.PlatformTelegram]; got.Chats != 3 || got.Unread != 3 {
+		t.Errorf("telegram counts = %+v, want 3 chats/3 unread (incl. legacy)", got)
+	}
+	if got := counts[core.PlatformWhatsApp]; got.Chats != 1 || got.Unread != 5 {
+		t.Errorf("whatsapp counts = %+v, want 1 chat/5 unread", got)
+	}
+}

@@ -9,39 +9,59 @@ import (
 	"github.com/SaiArnav/ZetaChat/core"
 )
 
-// dashboardView is the opening page: one card per destination with its
-// platform logo (Telegram paper plane, WhatsApp phone bubble, Inbox
-// tray) as terminal block art, account/status and chat+unread counts.
-// Cards sit side by side when they fit, stacked on narrow terminals.
+// dashboardView is the opening page: three cards (Inbox, Telegram,
+// WhatsApp — always all three, configured or not), each with a
+// recognizable half-block logo, status, account and per-platform
+// chat/unread counts. Geometry is computed from the terminal size so
+// cards never overlap, clip or duplicate at any supported size.
 func (m Model) dashboardView() string {
 	l := m.layout()
-	cards := dashCards(m.platOrder)
+	cards := dashCards()
 	if m.dashIdx < 0 || m.dashIdx >= len(cards) {
 		m.dashIdx = 0
 	}
 
-	head := titleStyle.Render("ZetaChat") +
-		dimStyle.Render("  ·  Telegram + WhatsApp in your terminal")
+	head := titleStyle.Render(" ZetaChat ") +
+		dimStyle.Render("  Telegram + WhatsApp in your terminal")
 	statusLine := m.spinner.View() + "  " + baseText.Render(m.bootSummary())
 	if q := m.outboxQueued + m.outboxFailed; q > 0 {
 		statusLine += dimStyle.Render(fmt.Sprintf("  ·  %d queued", q))
 	}
+	if m.flashText != "" && m.flashIsErr {
+		statusLine = errorStyle.Render(truncateRight(m.flashText, max(10, l.W-4)))
+	}
 	hints := dimStyle.Render("←/→ select · enter open · 1-3 jump · ? help · q quit")
 
-	cardW := 30
-	if fit := (l.W - 8) / max(1, len(cards)); fit < cardW {
-		cardW = fit
+	// Card width: three cards + two 2-cell gaps inside the frame.
+	cardW := (l.W - 4 - 4) / 3
+	if cardW > 38 {
+		cardW = 38
 	}
-	rendered := make([]string, len(cards))
-	for i, p := range cards {
-		rendered[i] = m.platformCard(p, cardW, i == m.dashIdx)
+	// Logo height from terminal height; card = logo + blank + 4 text
+	// lines + 2 border rows, page adds head/status/hints + gaps (6).
+	logoRows := 14
+	switch {
+	case l.H < 26:
+		logoRows = 7
+	case l.H < 32:
+		logoRows = 9
+	case l.H < 40:
+		logoRows = 11
+	}
+	// Keep the whole page inside the frame even on short terminals.
+	for logoRows > 5 && logoRows+7+6 > l.H {
+		logoRows--
 	}
 
 	var body string
-	if cardW >= 24 {
+	if cardW >= 22 {
+		rendered := make([]string, len(cards))
+		for i, p := range cards {
+			rendered[i] = m.platformCard(p, cardW, logoRows, i == m.dashIdx)
+		}
 		body = lipgloss.JoinHorizontal(lipgloss.Top, joinWithGap(rendered, "  ")...)
 	} else {
-		// Narrow: compact rows with a small logo tile.
+		// Very narrow: compact stacked rows, still all three.
 		rows := make([]string, len(cards))
 		for i, p := range cards {
 			rows[i] = m.platformRow(p, min(l.W-4, 56), i == m.dashIdx)
@@ -65,15 +85,14 @@ func joinWithGap(parts []string, gap string) []string {
 }
 
 // platformCard renders one opening-page card at exactly w cells wide.
-func (m Model) platformCard(p core.Platform, w int, selected bool) string {
+func (m Model) platformCard(p core.Platform, w, logoRows int, selected bool) string {
 	meta := platformRegistry[p]
 	dot, label := m.cardStatus(p)
 	account, chats, unread := m.cardStats(p)
 
-	logo := platformLogo(p)
-	// Center the logo tile inside the card.
+	logoW := min(w-6, logoRows*2)
+	logo := platformLogo(p, logoW, logoRows)
 	logoLines := strings.Split(logo, "\n")
-	logoW := displayWidth(logoLines[0])
 	pad := (w - 2 - logoW) / 2
 	if pad < 0 {
 		pad = 0
@@ -82,15 +101,17 @@ func (m Model) platformCard(p core.Platform, w int, selected bool) string {
 		logoLines[i] = strings.Repeat(" ", pad) + logoLines[i]
 	}
 
+	inner := w - 4
 	name := lipgloss.NewStyle().Foreground(lipgloss.Color(meta.accent)).Background(bg).Bold(true).
 		Render(meta.name)
 	lines := []string{
 		strings.Join(logoLines, "\n"),
 		"",
-		" " + name + "  " + dot + " " + dimStyle.Render(label),
-		" " + dimStyle.Render(meta.tagline),
-		" " + baseText.Render(account),
-		" " + dimStyle.Render(fmt.Sprintf("%s · %s", pluralize(chats, "chat"), pluralize(unread, "unread"))),
+		" " + truncateRight(name+"  "+dot+" "+dimStyle.Render(label), inner),
+		" " + dimStyle.Render(truncateRight(meta.tagline, inner-1)),
+		" " + baseText.Render(truncateRight(account, inner-1)),
+		" " + dimStyle.Render(truncateRight(
+			fmt.Sprintf("%s · %s", pluralize(chats, "chat"), pluralize(unread, "unread")), inner-1)),
 	}
 	content := strings.Join(lines, "\n")
 	title := ""
@@ -124,14 +145,21 @@ func shortTag(p core.Platform) string {
 	}
 }
 
-// cardStats returns account label, chat count and unread count for a card,
-// from live state when available and the SQLite cache otherwise.
+// configured reports whether an adapter exists for the platform.
+func (m Model) configured(p core.Platform) bool {
+	_, ok := m.adapters[p]
+	return ok
+}
+
+// cardStats returns account label, chat count and unread count for a
+// card. Counts are strictly per-platform (cache counts filtered by
+// platform); the Inbox card is their sum.
 func (m Model) cardStats(p core.Platform) (string, int, int) {
 	if p == core.PlatformAll {
 		online, chats, unread := 0, 0, 0
-		for _, q := range m.platOrder {
+		for _, q := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp} {
 			if st := m.platState[q]; st != nil {
-				if st.ready && st.err == nil {
+				if m.configured(q) && st.ready && st.err == nil {
 					online++
 				}
 				chats += st.chatN
@@ -141,26 +169,40 @@ func (m Model) cardStats(p core.Platform) (string, int, int) {
 		return pluralize(online, "platform") + " online", chats, unread
 	}
 	st := m.platState[p]
+	chats, unread := 0, 0
+	if st != nil {
+		chats, unread = st.chatN, st.unreadN
+	}
+	if !m.configured(p) {
+		if p == core.PlatformTelegram {
+			return "add keys to .env", chats, unread
+		}
+		return "disabled in .env", chats, unread
+	}
 	if st == nil {
-		return "not configured", 0, 0
+		return "not configured", chats, unread
 	}
 	account := st.selfName
 	if account == "" {
-		if st.pairing {
+		switch {
+		case st.pairing:
 			account = "waiting for QR scan"
-		} else if st.err != nil {
-			account = truncateRight(st.err.Error(), 26)
-		} else {
+		case st.err != nil:
+			account = truncateRight(st.err.Error(), 30)
+		default:
 			account = "connecting…"
 		}
 	}
-	return account, st.chatN, st.unreadN
+	return account, chats, unread
 }
 
 // cardStatus returns the dot + label for one dashboard card.
 func (m Model) cardStatus(p core.Platform) (string, string) {
 	if p == core.PlatformAll {
 		return m.aggregateDot()
+	}
+	if !m.configured(p) {
+		return dimStyle.Render("○"), "not set up"
 	}
 	st := m.platState[p]
 	if st == nil {
@@ -187,18 +229,6 @@ func (m Model) bootSummary() string {
 	default:
 		return "connecting…"
 	}
-}
-
-// inboxCardStats is kept for tests / future reuse.
-func (m Model) inboxCardStats() (int, int) {
-	online, total := 0, 0
-	for _, p := range m.platOrder {
-		total++
-		if st := m.platState[p]; st != nil && st.ready && st.err == nil {
-			online++
-		}
-	}
-	return online, total
 }
 
 func pluralize(n int, noun string) string {
