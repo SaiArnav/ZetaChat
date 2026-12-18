@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -8,157 +9,164 @@ import (
 	"github.com/SaiArnav/ZetaChat/core"
 )
 
-// dashListWidth is the fixed width of the left selection column.
-const dashListWidth = 34
-
-// dashboardView renders a master-detail platform screen: a selection
-// rail on the left, a detail panel for the highlighted entry on the
-// right, and the live connection status underneath.
+// dashboardView is the opening page: one card per destination with its
+// platform logo (Telegram paper plane, WhatsApp phone bubble, Inbox
+// tray) as terminal block art, account/status and chat+unread counts.
+// Cards sit side by side when they fit, stacked on narrow terminals.
 func (m Model) dashboardView() string {
+	l := m.layout()
 	cards := dashCards(m.platOrder)
-
-	// Left rail -------------------------------------------------------
-	var rail strings.Builder
-	rail.WriteString(sectionStyle.Render("PLATFORMS"))
-	rail.WriteString("\n\n")
-
-	for i, p := range cards {
-		selected := i == m.dashIdx
-		name := metaName(p)
-		dot, label := m.cardStatus(p)
-
-		row := "  " + name +
-			strings.Repeat(" ", max(0, 16-lipgloss.Width(name))) +
-			dot + " " + dimStyle.Render(label)
-
-		if selected {
-			row = selectedRow.Render("▌ ") + selectedRow.Render(row)
-		}
-		rail.WriteString(row)
-		rail.WriteString("\n\n")
+	if m.dashIdx < 0 || m.dashIdx >= len(cards) {
+		m.dashIdx = 0
 	}
 
-	railBox := paneBorder(false).
-		Width(dashListWidth).
-		Render(strings.TrimRight(rail.String(), "\n"))
-
-	// Right detail ----------------------------------------------------
-	detail := m.detailPanel(cards[m.dashIdx])
-
-	body := lipgloss.JoinHorizontal(lipgloss.Top, railBox, detail)
-
-	head := titleStyle.Render("ZETACHAT") +
-		dimStyle.Render("  //  multi-platform relay")
-
-	rule := mutedSty.Render(strings.Repeat("─", max(20, min(m.width, 72))))
-
+	head := titleStyle.Render("ZetaChat") +
+		dimStyle.Render("  ·  Telegram + WhatsApp in your terminal")
 	statusLine := m.spinner.View() + "  " + baseText.Render(m.bootSummary())
-	hints := dimStyle.Render(m.help.ShortHelpView(shortHelpFor(m)))
+	if q := m.outboxQueued + m.outboxFailed; q > 0 {
+		statusLine += dimStyle.Render(fmt.Sprintf("  ·  %d queued", q))
+	}
+	hints := dimStyle.Render("←/→ select · enter open · 1-3 jump · ? help · q quit")
 
-	panel := lipgloss.JoinVertical(lipgloss.Left,
-		head,
-		rule,
-		"",
-		body,
-		"",
-		statusLine,
-		" ",
-		hints,
-	)
+	cardW := 30
+	if fit := (l.W - 8) / max(1, len(cards)); fit < cardW {
+		cardW = fit
+	}
+	rendered := make([]string, len(cards))
+	for i, p := range cards {
+		rendered[i] = m.platformCard(p, cardW, i == m.dashIdx)
+	}
 
+	var body string
+	if cardW >= 24 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, joinWithGap(rendered, "  ")...)
+	} else {
+		// Narrow: compact rows with a small logo tile.
+		rows := make([]string, len(cards))
+		for i, p := range cards {
+			rows[i] = m.platformRow(p, min(l.W-4, 56), i == m.dashIdx)
+		}
+		body = strings.Join(rows, "\n")
+	}
+
+	panel := lipgloss.JoinVertical(lipgloss.Center, head, "", body, "", statusLine, hints)
 	return m.centerView(panel)
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
+func joinWithGap(parts []string, gap string) []string {
+	out := make([]string, 0, len(parts)*2)
+	for i, p := range parts {
+		if i > 0 {
+			out = append(out, gap)
+		}
+		out = append(out, p)
 	}
-	return b
+	return out
 }
 
-func max(a, b int) int {
-	if a > b {
-		return a
+// platformCard renders one opening-page card at exactly w cells wide.
+func (m Model) platformCard(p core.Platform, w int, selected bool) string {
+	meta := platformRegistry[p]
+	dot, label := m.cardStatus(p)
+	account, chats, unread := m.cardStats(p)
+
+	logo := platformLogo(p)
+	// Center the logo tile inside the card.
+	logoLines := strings.Split(logo, "\n")
+	logoW := displayWidth(logoLines[0])
+	pad := (w - 2 - logoW) / 2
+	if pad < 0 {
+		pad = 0
 	}
-	return b
+	for i := range logoLines {
+		logoLines[i] = strings.Repeat(" ", pad) + logoLines[i]
+	}
+
+	name := lipgloss.NewStyle().Foreground(lipgloss.Color(meta.accent)).Background(bg).Bold(true).
+		Render(meta.name)
+	lines := []string{
+		strings.Join(logoLines, "\n"),
+		"",
+		" " + name + "  " + dot + " " + dimStyle.Render(label),
+		" " + dimStyle.Render(meta.tagline),
+		" " + baseText.Render(account),
+		" " + dimStyle.Render(fmt.Sprintf("%s · %s", pluralize(chats, "chat"), pluralize(unread, "unread"))),
+	}
+	content := strings.Join(lines, "\n")
+	title := ""
+	if selected {
+		title = "▸ " + meta.name
+	}
+	return panel(title, content, w, lipgloss.Height(content)+2, selected)
 }
 
-// cardStatus returns the dot + label for one dashboard row.
+// platformRow is the narrow-terminal opening row.
+func (m Model) platformRow(p core.Platform, w int, selected bool) string {
+	meta := platformRegistry[p]
+	dot, label := m.cardStatus(p)
+	account, chats, unread := m.cardStats(p)
+	tile := lipgloss.NewStyle().Foreground(lipgloss.Color("#FFFFFF")).
+		Background(lipgloss.Color(meta.accent)).Bold(true).
+		Render(" " + shortTag(p) + " ")
+	line1 := tile + " " + baseText.Bold(true).Render(meta.name) + "  " + dot + " " + dimStyle.Render(label)
+	line2 := "     " + dimStyle.Render(fmt.Sprintf("%s · %s · %s", account, pluralize(chats, "chat"), pluralize(unread, "unread")))
+	return panel("", line1+"\n"+line2, w, 4, selected)
+}
+
+func shortTag(p core.Platform) string {
+	switch p {
+	case core.PlatformTelegram:
+		return "TG"
+	case core.PlatformWhatsApp:
+		return "WA"
+	default:
+		return "Z"
+	}
+}
+
+// cardStats returns account label, chat count and unread count for a card,
+// from live state when available and the SQLite cache otherwise.
+func (m Model) cardStats(p core.Platform) (string, int, int) {
+	if p == core.PlatformAll {
+		online, chats, unread := 0, 0, 0
+		for _, q := range m.platOrder {
+			if st := m.platState[q]; st != nil {
+				if st.ready && st.err == nil {
+					online++
+				}
+				chats += st.chatN
+				unread += st.unreadN
+			}
+		}
+		return pluralize(online, "platform") + " online", chats, unread
+	}
+	st := m.platState[p]
+	if st == nil {
+		return "not configured", 0, 0
+	}
+	account := st.selfName
+	if account == "" {
+		if st.pairing {
+			account = "waiting for QR scan"
+		} else if st.err != nil {
+			account = truncateRight(st.err.Error(), 26)
+		} else {
+			account = "connecting…"
+		}
+	}
+	return account, st.chatN, st.unreadN
+}
+
+// cardStatus returns the dot + label for one dashboard card.
 func (m Model) cardStatus(p core.Platform) (string, string) {
 	if p == core.PlatformAll {
 		return m.aggregateDot()
 	}
 	st := m.platState[p]
 	if st == nil {
-		return dimStyle.Render("◌"), "LINKING…"
+		return dimStyle.Render("◌"), "linking…"
 	}
 	return st.statusDot(), st.statusLabel()
-}
-
-// detailPanel renders the right-hand description of the selection.
-func (m Model) detailPanel(p core.Platform) string {
-	meta := platformRegistry[p]
-	accent := lipgloss.Color(meta.accent)
-
-	var b strings.Builder
-
-	iconLines := make([]string, len(meta.icon))
-	for i, ln := range meta.icon {
-		style := lipgloss.NewStyle().Foreground(accent)
-		if _, label := m.cardStatus(p); label == "OFFLINE" {
-			style = style.Faint(true)
-		}
-		iconLines[i] = style.Render(ln)
-	}
-
-	b.WriteString(lipgloss.NewStyle().
-		Foreground(accent).
-		Bold(true).
-		Render(meta.name))
-	b.WriteString("\n")
-	b.WriteString(dimStyle.Render(meta.tagline))
-	b.WriteString("\n\n")
-	b.WriteString(strings.Join(iconLines, "\n"))
-	b.WriteString("\n\n")
-
-	switch p {
-	case core.PlatformAll:
-		online := 0
-		totalChats := 0
-		for _, q := range m.platOrder {
-			if st := m.platState[q]; st != nil && st.ready && st.err == nil {
-				online++
-				totalChats += st.chatN
-			}
-		}
-		b.WriteString(baseText.Render(
-			pluralize(online, "platform") + " online"))
-		b.WriteString("\n")
-		b.WriteString(dimStyle.Render(pluralize(totalChats, "chat") +
-			" in merged inbox"))
-	default:
-		st := m.platState[p]
-		account := meta.tagline
-		chats := ""
-		if st != nil {
-			dot, label := m.cardStatus(p)
-			line := dot + " " + label
-			if st.err != nil {
-				line += " · " + truncateRight(st.err.Error(), 28)
-			} else if st.selfName != "" {
-				line += " · " + st.selfName
-			}
-			b.WriteString(line)
-			b.WriteString("\n")
-			chats = pluralize(st.chatN, "chat")
-		}
-		_ = account
-		if chats != "" {
-			b.WriteString(dimStyle.Render(chats))
-		}
-	}
-
-	return paneBorder(true).Padding(1, 3).Render(b.String())
 }
 
 // bootSummary describes the overall connection state.
@@ -170,12 +178,14 @@ func (m Model) bootSummary() string {
 		}
 	}
 	switch {
-	case online == total && total > 0:
-		return "all platforms online"
+	case total == 0:
+		return "no platforms configured — check your .env"
+	case online == total:
+		return "all platforms online — pick a destination"
 	case m.allResolved():
 		return "ready — pick a destination"
 	default:
-		return "establishing uplinks…"
+		return "connecting…"
 	}
 }
 
@@ -195,27 +205,22 @@ func pluralize(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
 	}
-	return itoa(n) + " " + noun + "s"
+	if noun == "unread" {
+		return fmt.Sprintf("%d unread", n)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
+func min(a, b int) int {
+	if a < b {
+		return a
 	}
-	neg := n < 0
-	if neg {
-		n = -n
+	return b
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
 	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
+	return b
 }

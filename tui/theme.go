@@ -20,13 +20,16 @@ const (
 	colBorder  = "#3B3327" // unfocused pane borders
 	colText    = "#EDE4D3" // parchment text
 	colDim     = "#9C8F7B" // secondary text
-	colMuted   = "#6B6252" // faint text, rules
+	colMuted   = "#8A7D68" // faint text, rules
 
 	colAccent   = "#E8853D" // ember orange: primary accent, focused border
 	colGold     = "#D9A441" // headings, badges, pairing states
 	colSage     = "#93A978" // online / success
 	colClay     = "#CF6A5D" // errors
 	colOnAccent = "#16130F" // text on accent fills
+
+	colTelegram = "#2AABEE" // Telegram blue
+	colWhatsApp = "#25D366" // WhatsApp green
 
 	colBarBg  = "#2E271E" // title + status bar fill
 	colSelBg  = "#3A3125" // selected rows / outgoing bubbles
@@ -50,6 +53,8 @@ var (
 	focusCol  = lipgloss.Color(colAccent) // focused pane border
 	idleCol   = lipgloss.Color(colBorder) // unfocused pane border
 	onAccent  = lipgloss.Color(colOnAccent)
+	telegram  = lipgloss.Color(colTelegram)
+	whatsapp  = lipgloss.Color(colWhatsApp)
 )
 
 // Legacy color names mapped onto Ember so existing call sites compile.
@@ -65,11 +70,11 @@ var (
 
 // Text -------------------------------------------------------------------
 var (
-	baseText = lipgloss.NewStyle().Foreground(textColor)
-	dimStyle = lipgloss.NewStyle().Foreground(dimColor)
+	baseText = lipgloss.NewStyle().Foreground(textColor).Background(bg)
+	dimStyle = lipgloss.NewStyle().Foreground(dimColor).Background(bg)
 
 	titleStyle = lipgloss.NewStyle(). // wordmark
-			Foreground(accent).
+			Foreground(accent).Background(barBg).
 			Bold(true)
 
 	bannerStyle = titleStyle.Copy()
@@ -78,8 +83,8 @@ var (
 			Foreground(gold).
 			Bold(true)
 
-	flashStyle = lipgloss.NewStyle().Foreground(sage).Bold(true)
-	errorStyle = lipgloss.NewStyle().Foreground(clay).Bold(true)
+	flashStyle = lipgloss.NewStyle().Foreground(sage).Background(bg).Bold(true)
+	errorStyle = lipgloss.NewStyle().Foreground(clay).Background(bg).Bold(true)
 
 	helpKey = lipgloss.NewStyle().Foreground(accent).Bold(true)
 	helpDim = lipgloss.NewStyle().Foreground(dimColor)
@@ -172,12 +177,9 @@ var (
 			Foreground(gold).
 			Bold(true)
 
-	selectedRow = lipgloss.NewStyle(). // highlighted list row
-			Foreground(onAccent).
-			Background(accent).
-			Bold(true)
+	selectedRow = lipgloss.NewStyle().Background(selBg)
 
-	mutedSty = lipgloss.NewStyle().Foreground(mutedClr)
+	mutedSty = lipgloss.NewStyle().Foreground(mutedClr).Background(bg)
 
 	titleBarStyle = lipgloss.NewStyle(). // slim inverted app bar
 			Background(barBg)

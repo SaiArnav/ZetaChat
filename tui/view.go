@@ -1,225 +1,233 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/SaiArnav/ZetaChat/core"
 )
 
-// View renders the whole UI.
+// View renders the whole frame. The final normalizeFrame call guarantees
+// exactly width x height cells — borders cannot drift or overflow.
 func (m Model) View() string {
-	if m.quitting {
-		return ""
-	}
-
-	var out string
-
-	switch m.stage {
-	case stageBooting, stageLoading:
-		out = m.splashView(
-			m.spinner.View() + "  " + baseText.Render(m.status),
-		)
-
-	case stageAuth:
-		out = m.authView()
-
-	case stageQR:
-		out = m.qrView()
-
-	case stageDashboard:
-		out = m.dashboardView()
-
-	case stageError:
-		out = m.errorView()
-
-	case stageReady:
-		out = m.mainView()
-	}
-
-	if m.helpOpen {
-		return renderHelpOverlay(m)
-	}
-	return out
-}
-
-func (m Model) splashView(content string) string {
-	// Slim boot screen: a quiet wordmark instead of the old ASCII
-	// banner wall, so launching lands you in the app immediately.
-	head := titleStyle.Render("ZETACHAT") +
-		dimStyle.Render("  //  multi-platform relay")
-	hint := dimStyle.Render("esc dashboard · ? help · M mouse · ctrl+c quit")
-	return m.centerView(head + "\n\n" + content + "\n\n" + hint)
-}
-
-func (m Model) centerView(content string) string {
 	w, h := m.width, m.height
-
 	if w < 1 {
 		w = 80
 	}
-
 	if h < 1 {
 		h = 24
 	}
 
-	return lipgloss.Place(
-		w,
-		h,
-		lipgloss.Center,
-		lipgloss.Center,
-		content,
-	)
-}
-
-// mainView composes the chat workspace: a slim titlebar, the bordered
-// sidebar + message pane + composer box in the middle, and the status
-// bar at the bottom.
-func (m Model) mainView() string {
-	titlebar := m.titleBar()
-
-	sidebar := m.sidebarView()
-	messages := m.messagesPane()
-	composer := m.composerBox()
-
-	chatCol := lipgloss.JoinVertical(lipgloss.Left, messages, composer)
-
-	body := lipgloss.JoinHorizontal(
-		lipgloss.Top,
-		sidebar,
-		chatCol,
-	)
-
-	return titlebar + body + m.statusView()
-}
-
-// titleBar is the slim inverted app bar.
-func (m Model) titleBar() string {
-	left := titleBarStyle.Render(titleStyle.Render(" ZETACHAT")) +
-		titleBarStyle.Render(dimStyle.Render("  //  "+metaName(m.activePlat)))
-
-	right := ""
-	if m.selfName != "" {
-		right = titleBarStyle.Render(dimStyle.Render(m.selfName + " "))
-	}
-
-	width := m.width
-	pad := width - lipgloss.Width(left) - lipgloss.Width(right)
-	if pad < 0 {
-		pad = 0
-	}
-
-	return headerBarStyle.Render(left+strings.Repeat(" ", pad)+right) + "\n"
-}
-
-// messagesPane wraps viewport/search content in a focus-bordered pane
-// with its own header strip.
-func (m Model) messagesPane() string {
-	var content string
-
-	if m.searchMode {
-		results := truncateLines(
-			m.searchResultsView(),
-			m.messageVPHeight(),
-		)
-		content = scrollPane(results, m.chatPaneWidth(), m.messageVPHeight())
-	} else {
-		content = m.viewport.vp.View()
-	}
-
-	inner := m.paneHeader() + "\n" + content
-
-	box := paneBorder(m.focus == PaneMessages).
-		Width(m.width - m.sidebarWidth).
-		Render(inner)
-
-	// Exact target height: header + viewport + two borders.
-	target := m.messageVPHeight() + 3
-	for lipgloss.Height(box) < target {
-		box += "\n"
-	}
-	return box
-}
-
-// composerBox draws the input inside its own bordered pane; focused =
-// ember border, unfocused = quiet.
-func (m Model) composerBox() string {
-	var inner string
+	var out string
 	switch {
-	case m.confirming:
-		inner = flashStyle.Render("send? ") +
-			baseText.Render(truncateRight(m.composer.Value(), 40))
-	case m.focus == PaneComposer:
-		inner = m.composer.View()
-	default:
-		inner = dimStyle.Render("❯ press tab to type")
+	case m.helpOpen:
+		out = m.helpView()
+	case m.stage == stageAuth:
+		out = m.authView()
+	case m.stage == stageQR:
+		out = m.qrView()
+	case m.stage == stageError:
+		out = m.centerView(panel("Something went wrong",
+			errorStyle.Render(m.fatal)+"\n\n"+dimStyle.Render("enter: dashboard · q: quit"),
+			min(64, max(30, w-4)), 6, true))
+	case m.stage == stageDashboard || m.stage == stageBooting:
+		out = m.dashboardView()
+	default: // loading + ready share the power layout
+		out = m.chatView()
 	}
-
-	box := paneBorder(m.focus == PaneComposer || m.confirming).
-		Width(m.width-m.sidebarWidth).
-		Padding(0, 0).
-		Render(inner)
-
-	// The composer box height is fixed: content + borders.
-	target := m.composerHeight() + 2
-	for lipgloss.Height(box) < target {
-		box += "\n"
+	if m.paletteOpen && m.stage == stageReady {
+		out = m.overlayPalette(out, w, h)
 	}
-	return box
+	return normalizeFrame(out, w, h)
 }
 
-// errorView renders the recoverable app-error screen (§2.5).
-func (m Model) errorView() string {
-	body := errorStyle.Render("Something broke") +
-		"\n\n" + baseText.Render(m.fatal) +
-		"\n\n" + dimStyle.Render("esc back to dashboard · ctrl+c quit")
-	return m.centerView(body)
-}
+// chatView is the power layout: header tabs, numbered panels, footer.
+func (m Model) chatView() string {
+	l := m.layout()
+	header := m.headerBar(l)
+	footer := m.footerBar(l)
 
-// padToHeight pads a block with trailing blank lines to exactly h rows.
-func padToHeight(s string, h int) string {
-	gap := h - lipgloss.Height(s)
-	if gap <= 0 {
-		return s
+	var body string
+	if l.SinglePane {
+		if l.ShowChats {
+			body = m.sidebarView(l)
+		} else {
+			body = lipgloss.JoinVertical(lipgloss.Left,
+				m.messagesPane(l), m.composerBox(l))
+		}
+	} else {
+		cols := []string{
+			m.sidebarView(l),
+			lipgloss.JoinVertical(lipgloss.Left, m.messagesPane(l), m.composerBox(l)),
+		}
+		if l.InfoW > 0 {
+			cols = append(cols, m.infoPane(l))
+		}
+		body = lipgloss.JoinHorizontal(lipgloss.Top, cols...)
 	}
-	return s + strings.Repeat("\n", gap)
+	return strings.Join([]string{header, body, footer}, "\n")
 }
 
-// scrollPane clips rendered content to the pane dimensions.
+// headerBar: ZetaChat + platform tabs + account.
+func (m Model) headerBar(l Layout) string {
+	tabs := make([]string, 0, len(m.platOrder)+1)
+	for _, p := range append([]core.Platform{core.PlatformAll}, m.platOrder...) {
+		tabs = append(tabs, m.platformTab(p))
+	}
+	left := titleStyle.Render(" ZetaChat") + "  " + strings.Join(tabs, " ")
+	account := ""
+	if st := m.platState[m.activePlat]; st != nil && st.selfName != "" {
+		account = st.selfName
+	} else {
+		for _, p := range m.platOrder {
+			if st := m.platState[p]; st != nil && st.selfName != "" {
+				account = st.selfName
+				break
+			}
+		}
+	}
+	right := dimStyle.Render(account) + " "
+	return barLine(left, right, l.W)
+}
+
+func (m Model) platformTab(p core.Platform) string {
+	meta := platformRegistry[p]
+	unread := 0
+	if p == core.PlatformAll {
+		for _, q := range m.platOrder {
+			if st := m.platState[q]; st != nil {
+				unread += st.unreadN
+			}
+		}
+	} else if st := m.platState[p]; st != nil {
+		unread = st.unreadN
+	}
+	label := meta.name
+	if unread > 0 {
+		label += fmt.Sprintf(" (%d)", unread)
+	}
+	if p == m.activePlat {
+		return lipgloss.NewStyle().
+			Foreground(lipgloss.Color(colOnAccent)).
+			Background(lipgloss.Color(meta.accent)).
+			Bold(true).Render(" " + label + " ")
+	}
+	return lipgloss.NewStyle().
+		Foreground(lipgloss.Color(meta.accent)).
+		Background(barBg).Render(" " + label + " ")
+}
+
+// barLine joins left and right segments into a full-width bar.
+func barLine(left, right string, w int) string {
+	gap := w - displayWidth(left) - displayWidth(right)
+	if gap < 1 {
+		return padRight(truncateRight(left, w), w)
+	}
+	fill := lipgloss.NewStyle().Background(barBg).Render(strings.Repeat(" ", gap))
+	return left + fill + right
+}
+
+// searchResultsView lists search hits (the input itself renders above).
+func (m Model) searchResultsView() string {
+	if m.search.Value() == "" {
+		return dimStyle.Render("Type to search messages in this chat.")
+	}
+	if len(m.searchResults) == 0 {
+		return dimStyle.Render("No matches.")
+	}
+	lines := make([]string, 0, len(m.searchResults))
+	for i, r := range m.searchResults {
+		prefix := "  "
+		if i == m.searchIdx {
+			prefix = lipgloss.NewStyle().Foreground(accent).Background(bg).Bold(true).Render("▸ ")
+		}
+		sender := r.Sender.DisplayName
+		if r.Out {
+			sender = "You"
+		}
+		lines = append(lines, prefix+mutedSty.Render(r.Timestamp.Format("2 Jan 15:04"))+
+			" "+baseText.Bold(true).Render(sender)+"  "+
+			baseText.Render(strings.ReplaceAll(r.Text, "\n", " ")))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// scrollPane clips content to a w x h window (top-anchored).
 func scrollPane(content string, w, h int) string {
-	if w < 1 {
-		w = 1
-	}
-
 	if h < 1 {
 		h = 1
 	}
-
-	lines := strings.Split(
-		strings.TrimRight(content, "\n"),
-		"\n",
-	)
-
+	lines := strings.Split(content, "\n")
 	if len(lines) > h {
-		lines = lines[len(lines)-h:]
+		lines = lines[:h]
 	}
-
 	for i, ln := range lines {
-		lines[i] = truncateRight(ln, w)
+		lines[i] = padRight(ln, w)
 	}
-
+	for len(lines) < h {
+		lines = append(lines, strings.Repeat(" ", w))
+	}
 	return strings.Join(lines, "\n")
 }
 
-func truncateLines(s string, n int) string {
-	if n < 1 {
-		return ""
+// centerView centers a block in the terminal over the painted background.
+func (m Model) centerView(block string) string {
+	w, h := m.width, m.height
+	if w < 1 {
+		w = 80
 	}
-
-	lines := strings.Split(s, "\n")
-
-	if len(lines) > n {
-		lines = lines[:n]
+	if h < 1 {
+		h = 24
 	}
+	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, block,
+		lipgloss.WithWhitespaceChars(" "),
+		lipgloss.WithWhitespaceForeground(bg),
+		lipgloss.WithWhitespaceBackground(bg))
+}
 
+// overlayPalette draws the ctrl+k palette centered over the frame.
+func (m Model) overlayPalette(frame string, w, h int) string {
+	palette := m.paletteView(min(64, w-4))
+	lines := strings.Split(frame, "\n")
+	pal := strings.Split(palette, "\n")
+	y := (h - len(pal)) / 3
+	if y < 0 {
+		y = 0
+	}
+	palW := 0
+	for _, ln := range pal {
+		if n := displayWidth(ln); n > palW {
+			palW = n
+		}
+	}
+	x := (w - palW) / 2
+	if x < 0 {
+		x = 0
+	}
+	for i, ln := range pal {
+		row := y + i
+		if row >= len(lines) {
+			break
+		}
+		lines[row] = spliceLine(lines[row], ln, x, w)
+	}
 	return strings.Join(lines, "\n")
 }
+
+// spliceLine replaces the cells of line starting at x with segment.
+func spliceLine(line, segment string, x, w int) string {
+	segW := displayWidth(segment)
+	left := padRight(line, x)
+	// Right part: cells after x+segW. Cutting ANSI text by cells needs
+	// the ansi package; approximate by re-rendering plain suffix width.
+	right := ""
+	if total := displayWidth(line); total > x+segW {
+		right = cutCells(line, x+segW, total)
+	}
+	return padRight(left+segment+right, w)
+}
+
+var _ = tea.KeyCtrlK

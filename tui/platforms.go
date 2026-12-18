@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/charmbracelet/lipgloss"
 	"sort"
 	"strings"
 
@@ -17,41 +18,72 @@ type platformMeta struct {
 
 var platformRegistry = map[core.Platform]platformMeta{
 	core.PlatformAll: {
-		name:    "INBOX",
-		tagline: "unified · every platform merged",
+		name:    "Inbox",
+		tagline: "every platform, merged",
 		accent:  colAccent,
 		icon: []string{
-			"    /\\     _      _    ",
-			"   /  \\   | |    | |   ",
-			"  / /\\ \\  | |    | |   ",
-			" / ____ \\ | |___ | |___",
-			"/_/    \\_\\|_____||_____|",
+			"   ▄▄▄▄▄▄▄▄▄▄   ",
+			"  ████████████  ",
+			"  ██  ▄▄▄▄▄▄  ██  ",
+			"  ██  ██████  ██  ",
+			"  ████▄▄▄▄▄▄████  ",
+			"   ▀██████████▀   ",
+			"      ▀▀▀▀▀▀      ",
 		},
 	},
 	core.PlatformTelegram: {
-		name:    "TELEGRAM",
-		tagline: "MTProto · personal account",
-		accent:  "#D9A441", // ember gold
+		name:    "Telegram",
+		tagline: "MTProto account",
+		accent:  colTelegram,
 		icon: []string{
-			" _____   ____ ",
-			"|_   _| / ___|",
-			"  | |  | |  _ ",
-			"  | |  | |_| |",
-			"  |_|   \\____|",
+			"              ▄█  ",
+			"            ▄███  ",
+			"          ▄█████  ",
+			"   ▄▄▄▄▄███████   ",
+			"    ▀▀▀██████     ",
+			"        ▀███      ",
+			"         ▀█       ",
 		},
 	},
 	core.PlatformWhatsApp: {
-		name:    "WHATSAPP",
-		tagline: "QR linked · personal account",
-		accent:  "#93A978", // ember sage
+		name:    "WhatsApp",
+		tagline: "QR linked account",
+		accent:  colWhatsApp,
 		icon: []string{
-			"__        __     /\\    ",
-			"\\ \\      / /    /  \\   ",
-			" \\ \\ /\\ / /    / /\\ \\  ",
-			"  \\ V  V /    / ____ \\ ",
-			"   \\_/\\_/    /_/    \\_\\",
+			"    ▄████████▄    ",
+			"  ▄██        ██▄  ",
+			"  ██   ▄▄▄▄   ██  ",
+			"  ██  █ ☎  █  ██  ",
+			"  ▀██  ▀▀▀▀  ██▀  ",
+			"    ▀████████▀    ",
+			"     ▀█           ",
 		},
 	},
+}
+
+// platformLogo renders the platform's block-art logo in its brand colour
+// on a filled tile, for the opening page. Lines are padded to a common
+// width so the tile is a clean rectangle in any mono font.
+func platformLogo(p core.Platform) string {
+	meta, ok := platformRegistry[p]
+	if !ok {
+		meta = platformRegistry[core.PlatformAll]
+	}
+	w := 0
+	for _, ln := range meta.icon {
+		if n := displayWidth(ln); n > w {
+			w = n
+		}
+	}
+	style := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("#FFFFFF")).
+		Background(lipgloss.Color(meta.accent)).
+		Bold(true)
+	lines := make([]string, len(meta.icon))
+	for i, ln := range meta.icon {
+		lines[i] = style.Render(padRight(ln, w))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // platOrder is the deterministic display order on the dashboard.
@@ -103,7 +135,7 @@ func chatTag(p core.Platform) string {
 	if short == "" {
 		short = strings.ToUpper(string(p[:2]))
 	}
-	return lipglossAccent(meta.accent).Render("[" + short + "]")
+	return lipglossAccent(meta.accent).Render("●" + short)
 }
 
 // statusDot renders a colored connection indicator.
@@ -124,13 +156,13 @@ func (s *platformState) statusDot() string {
 func (s *platformState) statusLabel() string {
 	switch {
 	case s.err != nil:
-		return "OFFLINE"
+		return "offline"
 	case s.ready:
-		return "ONLINE"
+		return "online"
 	case s.pairing:
-		return "SCAN TO LINK"
+		return "scan to link"
 	default:
-		return "LINKING…"
+		return "linking…"
 	}
 }
 
@@ -150,10 +182,10 @@ func (m Model) aggregateDot() (string, string) {
 	}
 	switch {
 	case online > 0:
-		return flashStyle.Render("●"), "MERGED"
+		return flashStyle.Render("●"), "merged"
 	case pairing > 0:
-		return amberStyle.Render("◇"), "PARTIAL"
+		return amberStyle.Render("◇"), "partial"
 	default:
-		return dimStyle.Render("◌"), "OFFLINE"
+		return dimStyle.Render("◌"), "offline"
 	}
 }

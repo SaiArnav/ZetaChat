@@ -1,19 +1,25 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/outbox"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 // loadCachedChatsCmd returns the locally cached chat list (fast first paint).
 func loadCachedChatsCmd(store *storage.Store) tea.Cmd {
 	return func() tea.Msg {
+		if store == nil {
+			return cachedChatsMsg{}
+		}
 		chats, err := store.CachedChats()
 		if err != nil {
 			return cachedChatsMsg{}
@@ -25,6 +31,9 @@ func loadCachedChatsCmd(store *storage.Store) tea.Cmd {
 // loadChatsCmd fetches the live chat list from the network.
 func loadChatsCmd(a core.LiveMessenger, store *storage.Store) tea.Cmd {
 	return func() tea.Msg {
+		if a == nil {
+			return chatsLoadedMsg{err: errors.New("platform not configured")}
+		}
 		chats, err := a.Chats()
 		if err == nil && store != nil {
 			_ = store.SaveChats(chats)
@@ -65,13 +74,16 @@ func loadAllChatsCmd(m Model) tea.Cmd {
 // network, routed through the adapter that owns the chat (important in
 // unified-inbox mode, where activePlat has no adapter of its own).
 func openChatCmd(m Model) tea.Cmd {
+	if m.chatIdx < 0 || m.chatIdx >= len(m.chats) {
+		return nil
+	}
 	chat := m.chats[m.chatIdx]
 	a := m.adapterForChat(chat)
 	s := m.store
 	chatID := chat.ID
 	return func() tea.Msg {
 		msgs, err := a.Messages(chatID)
-		if err == nil {
+		if err == nil && s != nil {
 			_ = s.SaveMessages(msgs)
 		}
 		return messagesLoadedMsg{chatID: chatID, msgs: msgs, err: err}
@@ -80,14 +92,20 @@ func openChatCmd(m Model) tea.Cmd {
 
 // openCachedChatCmd loads the selected chat's cached messages immediately.
 func openCachedChatCmd(m Model) tea.Cmd {
-	chatID := m.chats[m.chatIdx].ID
+	if m.chatIdx < 0 || m.chatIdx >= len(m.chats) {
+		return nil
+	}
+	chat := m.chats[m.chatIdx]
 	store := m.store
 	return func() tea.Msg {
-		msgs, err := store.CachedMessages(chatID)
+		if store == nil {
+			return cachedMessagesMsg{chatID: chat.ID}
+		}
+		msgs, err := store.CachedMessagesFor(chat.Platform, chat.ID)
 		if err != nil {
 			msgs = nil
 		}
-		return cachedMessagesMsg{chatID: chatID, msgs: msgs}
+		return cachedMessagesMsg{chatID: chat.ID, msgs: msgs}
 	}
 }
 
@@ -175,5 +193,44 @@ func watchQRCmd(p core.Platform, a core.LiveMessenger) tea.Cmd {
 			return nil
 		}
 		return qrMsg{plat: p, code: code}
+	}
+}
+
+// heartbeatCmd ticks every 15s to retry due outbox items (backoff times
+// are minute-scale; this is not busy polling).
+func heartbeatCmd() tea.Cmd {
+	return tea.Tick(15*time.Second, func(time.Time) tea.Msg { return heartbeatMsg{} })
+}
+
+// debounceOpenCmd delays opening a chat while j/k movement settles, so
+// passing over chats doesn't open/mark-read each one.
+func debounceOpenCmd(gen int) tea.Cmd {
+	return tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg {
+		return openChatDebouncedMsg{gen: gen}
+	})
+}
+
+// processOutboxCmd delivers due queued messages through ready adapters
+// (one in-flight per platform, FIFO per chat — see outbox.Worker).
+func processOutboxCmd(m Model) tea.Cmd {
+	store := m.store
+	if store == nil {
+		return nil
+	}
+	senders := map[core.Platform]outbox.Sender{}
+	for p, a := range m.adapters {
+		if st := m.platState[p]; st != nil && st.ready && st.err == nil {
+			senders[p] = outbox.AdapterSender(a)
+		}
+	}
+	ctx := m.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return func() tea.Msg {
+		w := &outbox.Worker{Store: store, Send: senders}
+		results := w.Process(ctx)
+		items, _ := store.ListOutbox()
+		return outboxDoneMsg{results: results, items: items}
 	}
 }

@@ -49,9 +49,10 @@ func TestDashboardRendersPlatformCards(t *testing.T) {
 		core.PlatformTelegram: tg,
 		core.PlatformWhatsApp: wa,
 	}, nil)
+	m.width, m.height = 120, 35
 
 	view := m.dashboardView()
-	for _, want := range []string{"TELEGRAM", "WHATSAPP", "ZETACHAT"} {
+	for _, want := range []string{"Telegram", "WhatsApp", "Inbox", "ZetaChat", "▄█", "☎"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("dashboard missing %q\n%s", want, view)
 		}
@@ -100,8 +101,13 @@ func TestSelectPlatformReportsError(t *testing.T) {
 	updated, _ := m.selectPlatform(core.PlatformTelegram)
 	got := updated.(Model)
 
-	if got.stage != stageDashboard {
-		t.Fatalf("stage = %v, want stageDashboard on error", got.stage)
+	// Offline platforms still open (cached chats + outbox usable),
+	// with the error surfaced in the flash.
+	if got.stage != stageLoading {
+		t.Fatalf("stage = %v, want stageLoading (offline cached view)", got.stage)
+	}
+	if !strings.Contains(got.flashText, "boom") {
+		t.Fatalf("flash = %q, want error surfaced", got.flashText)
 	}
 }
 

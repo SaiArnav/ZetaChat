@@ -72,6 +72,14 @@ type ChatReadMarker interface {
 	MarkChatRead(chatID, lastMsgID string) error
 }
 
+// ClientIDSender is an optional adapter capability: send with a
+// caller-supplied client ID (and optional local attachment file) so the
+// offline outbox can dedupe retries after a crash. attachmentPath may be
+// empty for text-only sends; text may be a caption when it is set.
+type ClientIDSender interface {
+	SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error
+}
+
 // sendGate is the process-wide confirmation gate consulted before any
 // adapter delivers a message. Nil means sends are allowed.
 var sendGate func(chatID, text string) error

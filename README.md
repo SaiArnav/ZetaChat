@@ -3,7 +3,7 @@
 Terminal-first messaging client — Telegram + WhatsApp from the terminal.
 
 [![CI](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml/badge.svg)](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/badge/go-1.25+-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/github/license/SaiArnav/ZetaChat)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/stargazers)
 [![Forks](https://img.shields.io/github/forks/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/forks)
@@ -13,23 +13,35 @@ Terminal-first messaging client — Telegram + WhatsApp from the terminal.
 [![Commit activity](https://img.shields.io/github/commit-activity/m/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/commits)
 [![Go Report Card](https://goreportcard.com/badge/github.com/SaiArnav/ZetaChat)](https://goreportcard.com/report/github.com/SaiArnav/ZetaChat)
 
-A neon-styled Bubble Tea TUI with a futuristic platform dashboard. Connect
-Telegram (MTProto) and/or WhatsApp (QR pairing), browse chats, read and send
-messages, and search history — all from your terminal.
+An Ember-styled Bubble Tea TUI: an opening page with Telegram/WhatsApp
+logo cards, then a dense "power layout" — numbered panels
+(`[1] Chats [2] Messages [3] Info`), platform tabs, two-line chat rows
+and a timestamp-gutter transcript. Connect Telegram (MTProto) and/or
+WhatsApp (QR pairing), browse chats, read and send messages, and search
+history — all from your terminal.
 
 ## Features
 
-- **Platform dashboard** — glowing connection cards with per-platform icons,
-  live status dots, account names and chat counts. Select a card to enter
-  that platform's chats; `esc` jumps back.
+- **Opening page** — Telegram (paper plane), WhatsApp (phone bubble) and
+  merged Inbox cards with block-art logos, live status, account names and
+  chat/unread counts (from cache before connecting).
+- **Power layout** — `1`/`2`/`3` focus panels, `[`/`]` switch platform
+  tabs, `ctrl+k` jump-to-chat palette, info panel on wide terminals,
+  single-pane under 70 columns, click-to-open and wheel-per-pane.
+- **Offline outbox** — sending always queues first (◷ clock), persists in
+  SQLite, and auto-delivers on reconnect with per-chat FIFO ordering,
+  backoff, and client-ID dedupe (Telegram `random_id`, WhatsApp message
+  ID) so a crash can't double-send. Edit/delete queued with `e`/`d`,
+  retry failed with `r`, inspect with `zetachat outbox [--json]`.
+  Queue an attachment by sending a lone existing file path; it is copied
+  to `~/.zetachat/outbox/` until delivered.
 - **WhatsApp by QR** — link your phone once with an on-screen QR code;
   chats arrive via history sync, messages stream live.
-- **TUI** — sidebar chat list with unread badges, scrollable message history,
-  composer, `/` search, live incoming messages, neon lime/cyan theme.
-- **CLI** — `chats`, `open`, `search`, `send`, `whoami` with `--json` output
-  for scripting (Telegram).
-- **Caching** — SQLite store keeps chats and messages locally, so the TUI
-  paints instantly and can show history offline.
+- **CLI** — `chats`, `open`, `search`, `send`, `whoami`, `outbox` with
+  `--json` output for scripting (chat commands are Telegram; `outbox`
+  is local-only and works offline with no login).
+- **Caching** — SQLite store keeps chats (with previews), messages and
+  the outbox locally, so the TUI paints instantly and works offline.
 - **Interactive auth** — phone → code → 2FA password → terms, prompted
   in-app (TUI) or on stdin (CLI).
 - **Plugin-ready** — the `core.LiveMessenger` interface means new platforms
@@ -75,26 +87,26 @@ WhatsApp session at `~/.zetachat/whatsapp.db`, and the cache at
 
 ### TUI keys
 
-Dashboard:
-
-| Key              | Action                          |
-| ---------------- | ------------------------------- |
-| `j`/`k`, `↑`/`↓` | select platform card            |
-| `enter`          | open that platform's chats      |
-| `q` / `ctrl+c`   | quit                            |
+Opening page: `←`/`→` (or `j`/`k`) select a card, `enter` opens it,
+`1`-`3` jump straight in, `?` help, `q` quit.
 
 Chats:
 
-| Key              | Action                          |
-| ---------------- | ------------------------------- |
-| `esc`            | back to dashboard               |
-| `j`/`k`, `↑`/`↓` | navigate chats                  |
-| `enter`          | open chat                       |
-| `tab`            | focus composer / back to list   |
-| `enter` (composer)| send message                   |
-| `/`              | search current platform         |
-| `r`              | refresh chats                   |
-| `q` / `ctrl+c`   | quit                            |
+| Key               | Action                                   |
+| ----------------- | ---------------------------------------- |
+| `1` / `2` / `3`   | focus chats / messages / info panel      |
+| `tab`             | cycle panels                             |
+| `[` / `]`         | switch platform tab                      |
+| `j`/`k`, `↑`/`↓`  | navigate chats / scroll messages         |
+| `enter`           | open chat · send message (composer)      |
+| `i`               | reply (focus composer)                   |
+| `shift+enter`     | newline in composer                      |
+| `/`               | search messages                          |
+| `ctrl+k`          | jump-to-chat palette                     |
+| `e` / `r` / `d`   | edit queued / retry failed / delete      |
+| `M`               | toggle mouse (text selection)            |
+| `esc`             | back                                     |
+| `?` / `q`         | help / quit (outside composer)           |
 
 ### CLI
 
@@ -106,6 +118,8 @@ zetachat search "golang"      # global search
 zetachat send @arnav "hey!"   # sends after a y/N confirm
 zetachat send u123 "hi" --yes # skip the confirm for scripts
 zetachat whoami               # logged-in user
+zetachat outbox               # queued/failed messages (offline, no login)
+zetachat outbox --json        # machine-readable
 ```
 
 Chat IDs: `u<id>` private chats, `g<id>` basic groups, `s<id>`
@@ -119,7 +133,8 @@ tui/            Bubble Tea model, dashboard, views, theme, keys
 adapters/       platform adapters (telegram/ via gotd/td, whatsapp/ via whatsmeow)
 core/           platform-neutral types (Message, Chat, LiveMessenger)
 config/         .env loading + paths
-storage/        SQLite cache
+storage/        SQLite cache + outbox table
+outbox/         offline delivery worker (FIFO, backoff, dedupe)
 ```
 
 ## License

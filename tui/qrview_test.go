@@ -56,7 +56,7 @@ func TestQRViewRendersNativeQR(t *testing.T) {
 		qrCode:     "2@AbCdEf1234567890abcdef,AbCdEf12345678901234567890abcdef==",
 	}
 	view := m.qrView()
-	if !strings.Contains(view, "WHATSAPP") {
+	if !strings.Contains(view, "WhatsApp") {
 		t.Fatal("view missing platform title")
 	}
 	if !strings.Contains(view, "█") {

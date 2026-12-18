@@ -73,12 +73,17 @@ func buildAdapters(cfg *config.Config) map[core.Platform]core.LiveMessenger {
 	return out
 }
 
-// runCLI executes a subcommand: chats | open | search | send | whoami.
+// runCLI executes a subcommand: chats | open | search | send | whoami | outbox.
 func runCLI(args []string) error {
 	cmd := args[0]
 	if cmd == "help" || cmd == "--help" || cmd == "-h" {
 		usage()
 		return nil
+	}
+
+	// Outbox inspection is local-only: no login, no credentials needed.
+	if cmd == "outbox" {
+		return cliOutbox(args[1:])
 	}
 
 	cfg, err := config.Load()
@@ -123,6 +128,7 @@ func usage() {
   zetachat search <query>      search globally     (--json)
   zetachat send <chat> "<text>" send a message     (--yes to skip confirm)
   zetachat whoami              print the logged-in user
+  zetachat outbox              list queued/failed messages (--json)
 
 chat: "u123" | "g123" | "s123" | "@username"`)
 }
@@ -276,4 +282,69 @@ func isTTY() bool {
 		return false
 	}
 	return fi.Mode()&os.ModeCharDevice != 0
+}
+
+// cliOutbox lists queued/sending/failed outbox messages from local
+// storage only — works offline and without any platform login.
+func cliOutbox(args []string) error {
+	_, jsonOut := flagsJSON(args)
+	cfg, err := config.Default()
+	if err != nil {
+		return err
+	}
+	store, err := storage.Open(filepath.Join(cfg.DataDir, "cache.db"))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	items, err := store.ListOutbox()
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		type row struct {
+			ID         string `json:"id"`
+			Platform   string `json:"platform"`
+			ChatID     string `json:"chat_id"`
+			Text       string `json:"text"`
+			Attachment string `json:"attachment,omitempty"`
+			Status     string `json:"status"`
+			Attempts   int    `json:"attempts"`
+			LastError  string `json:"last_error,omitempty"`
+			CreatedAt  string `json:"created_at"`
+		}
+		rows := make([]row, 0, len(items))
+		for _, it := range items {
+			rows = append(rows, row{
+				ID: it.ID, Platform: string(it.Platform), ChatID: it.ChatID,
+				Text: it.Text, Attachment: it.Attachment, Status: string(it.Status),
+				Attempts: it.Attempts, LastError: it.LastError,
+				CreatedAt: it.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			})
+		}
+		printJSON(rows)
+		return nil
+	}
+	if len(items) == 0 {
+		fmt.Println("outbox empty — nothing queued")
+		return nil
+	}
+	for _, it := range items {
+		mark := "◷"
+		if it.Status == core.StatusFailed {
+			mark = "!"
+		}
+		fmt.Printf("%s %-8s %-24s %s", mark, it.Platform, it.ChatID, it.Text)
+		if it.Attachment != "" {
+			fmt.Printf(" [file: %s]", filepath.Base(it.Attachment))
+		}
+		if it.Attempts > 0 {
+			fmt.Printf(" (attempts %d)", it.Attempts)
+		}
+		if it.LastError != "" {
+			fmt.Printf(" — %s", it.LastError)
+		}
+		fmt.Println()
+	}
+	return nil
 }

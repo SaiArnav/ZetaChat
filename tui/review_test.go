@@ -55,8 +55,8 @@ func TestHelpOverlayListsSections(t *testing.T) {
 	m.helpOpen = true
 	m.width = 100
 	m.height = 40
-	out := renderHelpOverlay(m)
-	for _, want := range []string{"KEYBINDINGS", "shift+enter", "toggle mouse", "send message"} {
+	out := m.helpView()
+	for _, want := range []string{"ZetaChat keys", "shift+enter", "toggle mouse", "ctrl+k"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help overlay missing %q", want)
 		}
@@ -94,13 +94,13 @@ func TestRenderMessagesUsesCache(t *testing.T) {
 	for k := range cache {
 		cache[k] = "CACHED"
 	}
-	if got := renderMessages([]core.Message{msg}, cache, 80); got != "CACHED" {
+	if got := renderMessages([]core.Message{msg}, cache, 80); !strings.Contains(got, "CACHED") {
 		t.Fatalf("render ignored cache: %q", got)
 	}
 
 	// Changing the text invalidates the entry.
 	msg.Text = "edited"
-	if got := renderMessages([]core.Message{msg}, cache, 80); got == "CACHED" {
+	if got := renderMessages([]core.Message{msg}, cache, 80); strings.Contains(got, "CACHED") {
 		t.Fatal("stale cached render served for edited message")
 	}
 	_ = first

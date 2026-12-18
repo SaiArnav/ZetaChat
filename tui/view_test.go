@@ -50,7 +50,7 @@ func TestReadyViewRendersLayout(t *testing.T) {
 	out := m.View()
 
 	for _, want := range []string{
-		"ZETACHAT",
+		"ZetaChat",
 		"Arnav",
 		"Go Gophers",
 		"hello there",
@@ -206,10 +206,10 @@ func TestStatusBarDoesNotOverflowWidth(t *testing.T) {
 			sidebarWidth: 32,
 			status:       "Ready",
 		}
-		bar := m.statusView()
+		bar := m.footerBar(m.layout())
 		barWidth := lipgloss.Width(bar)
-		if barWidth > w+2 { // statusBar has Padding(0,1) = 2 extra cols
-			t.Errorf("width=%d: status bar rendered %d chars (max %d)", w, barWidth, w+2)
+		if barWidth != w {
+			t.Errorf("width=%d: status bar rendered %d chars, want exactly %d", w, barWidth, w)
 		}
 	}
 }

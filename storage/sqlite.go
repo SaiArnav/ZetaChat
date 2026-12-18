@@ -41,7 +41,17 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages (platform, chat_id, ts)
 // Store wraps a local SQLite database used to cache chats and messages
 // so the TUI is fast on startup and can show history offline.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
+}
+
+// Dir returns the directory holding the cache DB (outbox attachment
+// copies live in Dir()/outbox).
+func (s *Store) Dir() string {
+	if s == nil || s.path == "" {
+		return ""
+	}
+	return filepath.Dir(s.path)
 }
 
 // Open opens (and if needed, initializes) the SQLite database at path.
@@ -58,7 +68,49 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, path: path}, nil
+}
+
+// migrate adds columns/tables introduced after the first schema version.
+// Idempotent: safe on every Open.
+func migrate(db *sql.DB) error {
+	cols := map[string]bool{}
+	rows, err := db.Query(`PRAGMA table_info(chats)`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull, pk int
+		var dflt interface{}
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		cols[name] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for col, ddl := range map[string]string{
+		"last_text":   `ALTER TABLE chats ADD COLUMN last_text TEXT NOT NULL DEFAULT ''`,
+		"last_sender": `ALTER TABLE chats ADD COLUMN last_sender TEXT NOT NULL DEFAULT ''`,
+		"last_out":    `ALTER TABLE chats ADD COLUMN last_out INTEGER NOT NULL DEFAULT 0`,
+	} {
+		if !cols[col] {
+			if _, err := db.Exec(ddl); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = db.Exec(outboxSchema)
+	return err
 }
 
 // SaveChats upserts chats into the cache.
@@ -69,24 +121,35 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, is_group, unread, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, is_group, unread, updated_at, last_text, last_sender, last_out)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(platform, id) DO UPDATE SET
 			name = excluded.name,
 			is_group = excluded.is_group,
 			unread = excluded.unread,
-			updated_at = excluded.updated_at`)
+			updated_at = excluded.updated_at,
+			last_text = excluded.last_text,
+			last_sender = excluded.last_sender,
+			last_out = excluded.last_out`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 
 	for _, c := range chats {
-		var last int64
+		updated := c.UpdatedAt
+		var lastText, lastSender string
+		var lastOut int
 		if c.LastMessage != nil {
-			last = c.LastMessage.Timestamp.Unix()
+			if updated.IsZero() {
+				updated = c.LastMessage.Timestamp
+			}
+			lastText = c.LastMessage.Text
+			lastSender = c.LastMessage.Sender.DisplayName
+			lastOut = boolInt(c.LastMessage.Out)
 		}
-		if _, err := stmt.Exec(c.ID, string(c.Platform), c.Name, boolInt(c.IsGroup), c.UnreadCount, last); err != nil {
+		if _, err := stmt.Exec(c.ID, string(c.Platform), c.Name, boolInt(c.IsGroup),
+			c.UnreadCount, updated.Unix(), lastText, lastSender, lastOut); err != nil {
 			return err
 		}
 	}
@@ -129,7 +192,7 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 
 // CachedChats reads all cached chats.
 func (s *Store) CachedChats() ([]core.Chat, error) {
-	rows, err := s.db.Query(`SELECT id, platform, name, is_group, unread, updated_at FROM chats ORDER BY updated_at DESC`)
+	rows, err := s.db.Query(`SELECT id, platform, name, is_group, unread, updated_at, last_text, last_sender, last_out FROM chats ORDER BY updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -138,17 +201,29 @@ func (s *Store) CachedChats() ([]core.Chat, error) {
 	chats := make([]core.Chat, 0, 32)
 	for rows.Next() {
 		var (
-			c         core.Chat
-			platform  string
-			isGroup   int
-			updatedAt int64
+			c          core.Chat
+			platform   string
+			isGroup    int
+			updatedAt  int64
+			lastText   string
+			lastSender string
+			lastOut    int
 		)
-		if err := rows.Scan(&c.ID, &platform, &c.Name, &isGroup, &c.UnreadCount, &updatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &platform, &c.Name, &isGroup, &c.UnreadCount, &updatedAt, &lastText, &lastSender, &lastOut); err != nil {
 			return nil, err
 		}
 		c.Platform = core.Platform(platform)
 		c.IsGroup = isGroup != 0
-		c.UpdatedAt = time.Unix(updatedAt, 0)
+		if updatedAt > 0 {
+			c.UpdatedAt = time.Unix(updatedAt, 0)
+		}
+		if lastText != "" {
+			c.LastMessage = &core.Message{
+				Platform: c.Platform, ChatID: c.ID, Text: lastText,
+				Timestamp: c.UpdatedAt, Out: lastOut != 0,
+				Sender: core.User{DisplayName: lastSender},
+			}
+		}
 		chats = append(chats, c)
 	}
 	return chats, rows.Err()
@@ -156,8 +231,16 @@ func (s *Store) CachedChats() ([]core.Chat, error) {
 
 // CachedMessages reads cached messages for a chat, oldest first.
 func (s *Store) CachedMessages(chatID string) ([]core.Message, error) {
-	rows, err := s.db.Query(`SELECT id, sender_id, sender_name, sender_handle, text, ts, is_out
-		FROM messages WHERE chat_id = ? ORDER BY ts ASC, rowid ASC`, chatID)
+	return s.CachedMessagesFor("", chatID)
+}
+
+// CachedMessagesFor is CachedMessages scoped to one platform, so identical
+// chat IDs on different platforms never mix. Empty platform matches any
+// (legacy callers); the returned messages always carry their real platform.
+func (s *Store) CachedMessagesFor(platform core.Platform, chatID string) ([]core.Message, error) {
+	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out
+		FROM messages WHERE chat_id = ? AND (? = '' OR platform = ?)
+		ORDER BY ts ASC, rowid ASC`, chatID, string(platform), string(platform))
 	if err != nil {
 		return nil, err
 	}
@@ -167,17 +250,18 @@ func (s *Store) CachedMessages(chatID string) ([]core.Message, error) {
 	for rows.Next() {
 		var (
 			m          core.Message
+			plat       string
 			senderID   string
 			senderName string
 			handle     string
 			ts         int64
 			isOut      int
 		)
-		if err := rows.Scan(&m.ID, &senderID, &senderName, &handle, &m.Text, &ts, &isOut); err != nil {
+		if err := rows.Scan(&m.ID, &plat, &senderID, &senderName, &handle, &m.Text, &ts, &isOut); err != nil {
 			return nil, err
 		}
 		m.ChatID = chatID
-		m.Platform = core.PlatformTelegram
+		m.Platform = core.Platform(plat)
 		m.Sender = core.User{ID: senderID, DisplayName: senderName, Handle: handle}
 		m.Timestamp = time.Unix(ts, 0)
 		m.Out = isOut != 0
@@ -188,7 +272,7 @@ func (s *Store) CachedMessages(chatID string) ([]core.Message, error) {
 
 // Close closes the database.
 func (s *Store) Close() error {
-	if s.db == nil {
+	if s == nil || s.db == nil {
 		return nil
 	}
 	return s.db.Close()

@@ -24,17 +24,17 @@ func (m Model) qrView() string {
 	name := metaName(m.activePlat)
 
 	title := lipglossAccent(accent).Render(name) +
-		dimStyle.Render("  //  link your phone")
+		dimStyle.Render("  ·  link your phone")
 
 	if m.qrCode == "" {
 		body := dimStyle.Render("waiting for pairing code…") +
 			"\n\n" + m.spinner.View()
-		return m.splashView(title + "\n\n" + body)
+		return m.centerView(title + "\n\n" + body)
 	}
 
 	grid, err := qrGrid(m.qrCode)
 	if err != nil || len(grid) == 0 {
-		return m.splashView(title + "\n\n" +
+		return m.centerView(title + "\n\n" +
 			dimStyle.Render("failed to render QR — press esc and retry"))
 	}
 
@@ -52,7 +52,7 @@ func (m Model) qrView() string {
 			title,
 			"QR needs", qrW, qrH, "rows — enlarge this window",
 			m.width, m.height,
-			dimStyle.Render("then press esc and pick WHATSAPP again"),
+			dimStyle.Render("then press esc and pick WhatsApp again"),
 		))
 	}
 

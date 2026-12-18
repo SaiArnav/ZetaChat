@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/help"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textarea"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/outbox"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
@@ -40,6 +40,7 @@ const (
 	PaneSidebar Pane = iota // zero value: chats list starts focused
 	PaneMessages
 	PaneComposer
+	PaneInfo
 )
 
 // platformState tracks one platform's connection and account info.
@@ -49,6 +50,7 @@ type platformState struct {
 	err      error
 	selfName string
 	chatN    int
+	unreadN  int
 }
 
 // Model is the root Bubble Tea model for ZetaChat.
@@ -70,6 +72,9 @@ type Model struct {
 
 	sidebarWidth    int
 	sidebarDragging bool
+	sidebarOffset   int
+	narrowChat      bool // single-pane: showing conversation vs list
+	openGen         int  // debounce generation for sidebar j/k opening
 
 	stage   stage
 	spinner spinner.Model
@@ -78,6 +83,7 @@ type Model struct {
 	authPrompt *authPromptState
 
 	chats    []core.Chat
+	allChats []core.Chat // every known chat (palette + counts)
 	chatIdx  int
 	messages []core.Message
 	cached   bool
@@ -86,7 +92,6 @@ type Model struct {
 	focus    Pane // explicit keyboard focus: sidebar/messages/composer
 	composer textarea.Model
 
-	help       help.Model
 	helpOpen   bool // ? overlay across all stages
 	mouseOn    bool // terminal mouse reporting (scroll); off = select/copy
 	confirming bool // send-confirmation bar armed (cfg.ConfirmSend)
@@ -98,23 +103,23 @@ type Model struct {
 	searchIdx     int
 
 	flashUntil time.Time
-	selfName   string
-	qrCode     string
-	km         *keyMap // nil in literal-built models; see keys()
+	flashText  string
+	flashIsErr bool
+
+	paletteOpen  bool
+	paletteInput textinput.Model
+	paletteIdx   int
+
+	outboxItems  []storage.OutboxItem
+	outboxQueued int
+	outboxFailed int
+	editingID    string // outbox item being edited in composer
+	selfName     string
+	qrCode       string
 
 	// readCleared remembers chats opened this session so a live chat-list
 	// refresh can't resurrect their badge before/without a read receipt.
 	readCleared map[string]bool
-}
-
-// keys returns the keymap, building defaults on demand so models
-// constructed as literals (tests) still route keys and render help.
-func (m Model) keys() *keyMap {
-	if m.km == nil {
-		k := newKeyMap()
-		return &k
-	}
-	return m.km
 }
 
 // NewModel builds the root Bubble Tea model.
@@ -147,6 +152,14 @@ func NewModel(cfg *config.Config, adapters map[core.Platform]core.LiveMessenger,
 	search.CharLimit = 200
 	search.TextStyle = baseText
 
+	palette := textinput.New()
+	palette.Prompt = "❯ "
+	palette.PromptStyle = baseText.Bold(true).Foreground(accent)
+	palette.Placeholder = "Jump to chat or action…"
+	palette.PlaceholderStyle = dimStyle
+	palette.CharLimit = 100
+	palette.TextStyle = baseText
+
 	order := platOrder(keysOf(adapters))
 
 	states := make(map[core.Platform]*platformState, len(order))
@@ -170,16 +183,31 @@ func NewModel(cfg *config.Config, adapters map[core.Platform]core.LiveMessenger,
 		activePlat:   active,
 		stage:        stageDashboard, // dashboard first; platforms link in background
 		spinner:      sp,
-		sidebarWidth: 28,
+		sidebarWidth: 32,
 		composer:     composer,
 		search:       search,
+		paletteInput: palette,
 		viewport:     newMessagesViewport(),
 		status:       bootingStatus(order),
-		help:         helpModel(),
 		mouseOn:      true,
 	}
-	k := newKeyMap()
-	m.km = &k
+	// Opening page counts from cache, before any platform connects.
+	if store != nil {
+		_ = store.ResetSendingOutbox()
+		if cached, err := store.CachedChats(); err == nil {
+			m.allChats = cached
+			for _, c := range cached {
+				if st := m.platState[c.Platform]; st != nil {
+					st.chatN++
+					st.unreadN += c.UnreadCount
+				}
+			}
+		}
+		if items, err := store.ListOutbox(); err == nil {
+			m.outboxItems = items
+			m.recountOutbox()
+		}
+	}
 	return m
 }
 
@@ -237,7 +265,7 @@ func (m Model) readyAdapters() []core.Platform {
 // turns on terminal mouse reporting (trackpad/wheel scrolling). "M"
 // toggles it off so native text selection works, like opencode.
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{m.spinner.Tick, bootGraceCmd(), tea.EnableMouseCellMotion}
+	cmds := []tea.Cmd{m.spinner.Tick, bootGraceCmd(), tea.EnableMouseCellMotion, heartbeatCmd(), processOutboxCmd(m)}
 	for _, p := range m.platOrder {
 		a := m.adapters[p]
 		a.Connect(m.ctx)
@@ -378,6 +406,18 @@ type searchResultMsg struct {
 }
 type liveMsg struct{ msg core.Message }
 
+// openChatDebouncedMsg fires after sidebar movement settles.
+type openChatDebouncedMsg struct{ gen int }
+
+// heartbeatMsg drives periodic outbox retries / status refresh.
+type heartbeatMsg struct{}
+
+// outboxDoneMsg carries delivery results + the refreshed queue.
+type outboxDoneMsg struct {
+	results []outbox.Result
+	items   []storage.OutboxItem
+}
+
 // authPromptMsg asks the user for an auth input (phone/code/password/terms).
 type authPromptMsg struct {
 	kind  authPromptKind
@@ -436,27 +476,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		st.ready = true
 		st.err = msg.err
+		st.pairing = false
 		name := metaName(msg.plat)
-
+		var cmds []tea.Cmd
 		if msg.err != nil {
-			m.flash("["+name+"] "+msg.err.Error(), true)
+			m.flash(name+": "+msg.err.Error(), true)
 		} else {
 			st.selfName = m.adapters[msg.plat].SelfName()
-			m.status = "[" + name + "] connected as " + st.selfName
+			m.status = name + " connected as " + st.selfName
+			cmds = append(cmds, processOutboxCmd(m))
 		}
-
+		// A late connection must not yank the user off whatever they are
+		// doing; only the QR screen for this platform advances.
 		if m.stage == stageQR && msg.plat == m.activePlat && msg.err == nil {
 			m.qrCode = ""
 			m.stage = stageDashboard
 		}
-
-		if m.allResolved() {
-			if m.stage != stageQR {
-				m.stage = stageDashboard
-			}
-			m.dashIdx = 0
-		}
-		return m, nil
+		return m, tea.Batch(cmds...)
 
 	case qrMsg:
 		if _, ok := m.adapters[msg.plat]; !ok {
@@ -467,8 +503,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if st := m.platState[msg.plat]; st != nil {
 			st.pairing = true
 		}
-		m.activePlat = msg.plat
-		m.qrCode = msg.code
+		if m.stage == stageQR && m.activePlat == msg.plat {
+			m.qrCode = msg.code
+		} else if m.qrCode == "" {
+			m.qrCode = msg.code
+		}
 		return m, watchQRCmd(msg.plat, m.adapters[msg.plat])
 
 	case authPromptMsg:
@@ -476,6 +515,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.startAuthPrompt(msg)
 
 	case cachedChatsMsg:
+		if len(msg.chats) > 0 {
+			m.allChats = msg.chats
+			m.recountPlatforms()
+		}
+		if m.stage != stageLoading {
+			return m, nil
+		}
 		msg.chats = filterPlatform(msg.chats, m.activePlat)
 		if m.activePlat == core.PlatformAll {
 			sortChatsByRecency(msg.chats)
@@ -495,8 +541,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, openCachedChatCmd(m)
 
 	case chatsLoadedMsg:
-		if msg.err != nil {
-			return m, nil // loadAllChatsCmd already merged partial results
+		if msg.err != nil && len(msg.chats) == 0 {
+			m.flash("Failed to load chats: "+msg.err.Error(), true)
+			if len(m.chats) == 0 {
+				m.stage = stageDashboard
+			} else {
+				m.stage = stageReady
+			}
+			return m, nil
+		}
+		if len(msg.chats) > 0 {
+			m.mergeAllChats(msg.chats)
 		}
 
 		m.chats = filterPlatform(msg.chats, m.activePlat)
@@ -506,11 +561,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.stage = stageReady
 
-		if m.activePlat != core.PlatformAll {
-			if st := m.platState[m.activePlat]; st != nil {
-				st.chatN = len(m.chats)
-			}
-		}
+		m.recountPlatforms()
 
 		// Keep current selection when possible.
 		keep := ""
@@ -552,6 +603,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		m.messages = msg.msgs
+		m = m.mergeOutboxIntoMessages()
 		if len(m.messages) == 0 {
 			m.status = "no messages here yet"
 		} else {
@@ -565,7 +617,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		// Send a read receipt so the platform's own unread counter
 		// clears and the badge doesn't come back on the next refresh.
-		if len(msg.msgs) > 0 && msg.chatID == m.currentChatID() {
+		if len(msg.msgs) > 0 && msg.chatID == m.currentChatID() && m.chatIdx < len(m.chats) {
 			if rm, ok := m.adapterForChat(
 				m.chats[m.chatIdx],
 			).(core.ChatReadMarker); ok {
@@ -582,6 +634,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		m.messages = msg.msgs
+		m = m.mergeOutboxIntoMessages()
 		m.cached = true
 
 		if len(msg.msgs) > 0 {
@@ -627,108 +680,317 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		return m, nil
 
+	case openChatDebouncedMsg:
+		if msg.gen != m.openGen || m.stage != stageReady || len(m.chats) == 0 {
+			return m, nil
+		}
+		return m, openChatCmd(m)
+
+	case heartbeatMsg:
+		return m, tea.Batch(heartbeatCmd(), processOutboxCmd(m))
+
+	case outboxDoneMsg:
+		m.outboxItems = msg.items
+		m.recountOutbox()
+		for _, res := range msg.results {
+			m = m.applyOutboxResult(res)
+		}
+		m = m.mergeOutboxIntoMessages()
+		m = m.refreshMessagesView()
+		return m, nil
+
 	case liveMsg:
 		return m.handleLive(msg.msg)
 
 	case tea.MouseMsg:
-		if m.stage != stageReady || m.searchMode {
-			return m, nil
-		}
-		switch {
-		// Scroll wheel targets the message viewport directly.
-		case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonWheelUp:
-			m.viewport.vp.LineUp(3)
-		case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonWheelDown:
-			m.viewport.vp.LineDown(3)
-		}
-		dividerX := m.sidebarWidth
-		switch {
-		case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft:
-			if msg.X >= dividerX-1 && msg.X <= dividerX+1 {
-				m.sidebarDragging = true
-			}
-		case msg.Action == tea.MouseActionRelease:
-			m.sidebarDragging = false
-		case msg.Action == tea.MouseActionMotion && m.sidebarDragging:
-			newWidth := msg.X
-			if newWidth < 15 {
-				newWidth = 15
-			}
-			if newWidth > m.width-20 {
-				newWidth = m.width - 20
-			}
-			m.sidebarWidth = newWidth
-			m = m.refreshMessagesView()
-		}
-		return m, nil
+		return m.handleMouse(msg)
 	}
 
 	return m, nil
 }
 
-// handleLive routes an incoming live message.
-func (m Model) handleLive(msg core.Message) (tea.Model, tea.Cmd) {
-	rearm := watchUpdates(msg.Platform, m.adapters[msg.Platform])
-	tag := metaName(msg.Platform)
-
-	// Only surface notifications when not focused on that chat.
-	focusedChat := ""
-	if !m.searchMode && m.stage == stageReady &&
-		m.chatIdx >= 0 && m.chatIdx < len(m.chats) {
-		cur := m.chats[m.chatIdx]
-		if cur.Platform == msg.Platform || cur.Platform == "" {
-			focusedChat = cur.ID
+// applyOutboxResult reconciles one delivery outcome with local echoes.
+func (m Model) applyOutboxResult(res outbox.Result) Model {
+	for i := range m.messages {
+		if m.messages[i].ClientID == res.Item.ID {
+			if res.Err == nil {
+				m.messages[i].Status = core.StatusSent
+			} else if res.Permanent {
+				m.messages[i].Status = core.StatusFailed
+			} else {
+				m.messages[i].Status = core.StatusQueued
+			}
 		}
 	}
+	if res.Err != nil && res.Permanent {
+		m.flash("Message failed: "+res.Err.Error()+" (r to retry)", true)
+	}
+	return m
+}
 
-	if msg.ChatID == focusedChat {
-		// The live echo of a message we just sent replaces our local echo,
-		// so the sent message doesn't show up twice.
+// recountPlatforms refreshes per-platform chat/unread counts.
+func (m *Model) recountPlatforms() {
+	for _, st := range m.platState {
+		st.chatN, st.unreadN = 0, 0
+	}
+	for _, c := range m.allChats {
+		if st := m.platState[c.Platform]; st != nil {
+			st.chatN++
+			st.unreadN += c.UnreadCount
+		}
+	}
+}
+
+// mergeAllChats folds freshly loaded chats into allChats by platform+ID.
+func (m *Model) mergeAllChats(chats []core.Chat) {
+	seen := map[string]bool{}
+	for _, c := range chats {
+		seen[string(c.Platform)+"|"+c.ID] = true
+	}
+	out := append([]core.Chat{}, chats...)
+	for _, c := range m.allChats {
+		if !seen[string(c.Platform)+"|"+c.ID] {
+			out = append(out, c)
+		}
+	}
+	m.allChats = out
+}
+
+// handleMouse: click rows/tabs/panes, wheel scrolls the pane under the
+// cursor, drag the sidebar divider.
+func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+	if m.stage != stageReady {
+		return m, nil
+	}
+	l := m.layout()
+	wheel := msg.Action == tea.MouseActionPress &&
+		(msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown)
+	if wheel {
+		delta := 3
+		if msg.Button == tea.MouseButtonWheelUp {
+			delta = -3
+		}
+		switch {
+		case l.SinglePane && l.ShowChats, !l.SinglePane && msg.X < l.SidebarW:
+			// Sidebar: move selection.
+			if len(m.chats) > 0 {
+				m.chatIdx += delta / 3
+				if m.chatIdx < 0 {
+					m.chatIdx = 0
+				}
+				if m.chatIdx >= len(m.chats) {
+					m.chatIdx = len(m.chats) - 1
+				}
+				m.openGen++
+				return m, debounceOpenCmd(m.openGen)
+			}
+		default:
+			if delta > 0 {
+				m.viewport.vp.LineDown(3)
+			} else {
+				m.viewport.vp.LineUp(3)
+			}
+		}
+		return m, nil
+	}
+	switch msg.Action {
+	case tea.MouseActionPress:
+		if msg.Button != tea.MouseButtonLeft {
+			return m, nil
+		}
+		// Header tabs.
+		if msg.Y == 0 {
+			x := displayWidth(" ZetaChat") + 2
+			for _, p := range append([]core.Platform{core.PlatformAll}, m.platOrder...) {
+				w := displayWidth(m.platformTab(p)) + 1
+				if msg.X >= x && msg.X < x+w {
+					return m.switchTo(p)
+				}
+				x += w
+			}
+			return m, nil
+		}
+		dividerX := l.SidebarW
+		if !l.SinglePane && msg.X >= dividerX-1 && msg.X <= dividerX {
+			m.sidebarDragging = true
+			return m, nil
+		}
+		// Sidebar row click opens the chat.
+		sidebarW := l.SidebarW
+		if l.SinglePane && l.ShowChats {
+			sidebarW = l.W
+		}
+		if sidebarW > 0 && msg.X < sidebarW && msg.Y > 1 && msg.Y < 1+l.BodyH {
+			row := (msg.Y - 2) / 2
+			idx := m.sidebarOffset + row
+			// sidebarOffset is computed in view; recompute window start.
+			rowsVisible := (l.BodyH - 2) / 2
+			offset := m.chatIdx - rowsVisible + 1
+			if offset < 0 {
+				offset = 0
+			}
+			if m.chatIdx < rowsVisible {
+				offset = 0
+			}
+			idx = offset + row
+			if idx >= 0 && idx < len(m.chats) {
+				m.chatIdx = idx
+				m.focus = PaneMessages
+				m.narrowChat = true
+				return m, openChatCmd(m)
+			}
+			return m, nil
+		}
+		// Clicks focus panes.
+		msgX := l.SidebarW
+		if l.SinglePane {
+			msgX = 0
+		}
+		switch {
+		case l.InfoW > 0 && msg.X >= l.W-l.InfoW:
+			m.focus = PaneInfo
+			m.composer.Blur()
+		case msg.X >= msgX && msg.Y >= 1+l.MessagesH:
+			m.focus = PaneComposer
+			m.composer.Focus()
+		case msg.X >= msgX:
+			m.focus = PaneMessages
+			m.composer.Blur()
+		}
+	case tea.MouseActionRelease:
+		m.sidebarDragging = false
+	case tea.MouseActionMotion:
+		if m.sidebarDragging && !l.SinglePane {
+			nw := msg.X
+			if nw < 24 {
+				nw = 24
+			}
+			if nw > 40 {
+				nw = 40
+			}
+			if nw > l.W-30 {
+				nw = l.W - 30
+			}
+			m.sidebarWidth = nw
+			m = m.syncComposer()
+			m = m.refreshMessagesView()
+		}
+	}
+	return m, nil
+}
+
+// handleLive routes an incoming live message.
+func (m Model) handleLive(msg core.Message) (tea.Model, tea.Cmd) {
+	var rearm tea.Cmd
+	if a := m.adapters[msg.Platform]; a != nil {
+		rearm = watchUpdates(msg.Platform, a)
+	}
+	// Update chat-list preview/unread wherever the chat lives.
+	for i, c := range m.chats {
+		if c.ID == msg.ChatID && (c.Platform == msg.Platform || c.Platform == "") {
+			last := msg
+			m.chats[i].LastMessage = &last
+			m.chats[i].UpdatedAt = msg.Timestamp
+			if !msg.Out && !(m.stage == stageReady && i == m.chatIdx) {
+				m.chats[i].UnreadCount++
+			}
+		}
+	}
+	m.mergeAllChats(m.chats)
+	m.recountPlatforms()
+
+	focused := m.stage == stageReady && !m.searchMode &&
+		m.chatIdx >= 0 && m.chatIdx < len(m.chats) &&
+		m.chats[m.chatIdx].ID == msg.ChatID &&
+		(m.chats[m.chatIdx].Platform == msg.Platform || m.chats[m.chatIdx].Platform == "")
+	if focused {
+		// Reconcile with our queued/local echo by client ID first.
+		for i := range m.messages {
+			if msg.ClientID != "" && m.messages[i].ClientID == msg.ClientID {
+				m.messages[i] = msg
+				m.messages[i].Status = core.StatusSent
+				m = m.refreshMessagesView()
+				return m, rearm
+			}
+		}
 		if len(m.messages) > 0 {
 			last := &m.messages[len(m.messages)-1]
 			if msg.Out && strings.HasPrefix(last.ID, "local-") &&
 				last.ChatID == msg.ChatID && last.Text == msg.Text &&
-				time.Since(last.Timestamp) < time.Minute {
+				time.Since(last.Timestamp) < 5*time.Minute {
+				clientID := last.ClientID
 				*last = msg
-				m.status = "Sent"
-				m = m.refreshMessagesView().followLatest()
-				return m, tea.Batch(refreshUnread(m), rearm)
+				last.ClientID = clientID
+				last.Status = core.StatusSent
+				m = m.refreshMessagesView()
+				return m, rearm
 			}
 		}
-		// Append if not a duplicate of the last message.
 		if len(m.messages) == 0 || m.messages[len(m.messages)-1].ID != msg.ID {
 			m.messages = append(m.messages, msg)
 		}
-		m.status = fmt.Sprintf("New message from %s", msg.Sender.DisplayName)
-		m = m.refreshMessagesView().followLatest()
-		return m, tea.Batch(refreshUnread(m), rearm)
+		m = m.markRead(msg.ChatID)
+		m = m.refreshMessagesView()
+		return m, rearm
 	}
-
-	// Elsewhere: bump unread + notify (with an audible bell).
-	for i, c := range m.chats {
-		if c.ID == msg.ChatID && (c.Platform == msg.Platform || c.Platform == "") {
-			m.chats[i].UnreadCount++
-			break
+	if !msg.Out {
+		sender := msg.Sender.DisplayName
+		if sender == "" {
+			sender = "Unknown"
 		}
+		m.flash(metaName(msg.Platform)+" · "+sender+": "+truncate(msg.Text, 60), false)
 	}
-	sender := msg.Sender.DisplayName
-	if sender == "" {
-		sender = "Unknown"
-	}
-	m.flash("["+tag+"] "+sender+": "+msg.Text, false)
-	// ASCII bell: rings the terminal on background activity (§1.6).
-	m.status = "\a" + m.status
-	return m, tea.Batch(refreshUnread(m), rearm)
+	return m, rearm
 }
 
 // flash sets a transient notification message.
 func (m *Model) flash(text string, isErr bool) {
-	if isErr {
-		m.status = text
-		return
-	}
 	m.status = text
+	m.flashText = text
+	m.flashIsErr = isErr
 	m.flashUntil = time.Now().Add(6 * time.Second)
+}
+
+// recountOutbox refreshes queued/failed totals from m.outboxItems.
+func (m *Model) recountOutbox() {
+	m.outboxQueued, m.outboxFailed = 0, 0
+	for _, it := range m.outboxItems {
+		if it.Status == core.StatusFailed {
+			m.outboxFailed++
+		} else {
+			m.outboxQueued++
+		}
+	}
+}
+
+// mergeOutboxIntoMessages appends queued/failed items for the open chat
+// that are not already represented (by client ID), in queue order.
+func (m Model) mergeOutboxIntoMessages() Model {
+	c, ok := m.currentChat()
+	if !ok {
+		return m
+	}
+	have := map[string]bool{}
+	for _, msg := range m.messages {
+		if msg.ClientID != "" {
+			have[msg.ClientID] = true
+		}
+	}
+	for _, it := range m.outboxItems {
+		if it.ChatID == c.ID && it.Platform == c.Platform && !have[it.ID] {
+			m.messages = append(m.messages, it.Message())
+		}
+	}
+	return m
+}
+
+// switchTo adapts selectPlatform to (Model, Cmd) for palette/tabs.
+func (m Model) switchTo(p core.Platform) (Model, tea.Cmd) {
+	next, cmd := m.selectPlatform(p)
+	if nm, ok := next.(Model); ok {
+		return nm, cmd
+	}
+	return m, cmd
 }
 
 // refreshUnread persists state; kept as a trivial cmd so the UI re-renders.

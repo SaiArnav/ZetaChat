@@ -24,6 +24,20 @@ type Attachment struct {
 	SizeBytes int64
 }
 
+// MessageStatus is the delivery state of an outgoing message. Incoming
+// and already-delivered history messages use StatusSent (or empty from
+// older cache rows, treated as sent).
+type MessageStatus string
+
+const (
+	StatusQueued    MessageStatus = "queued"
+	StatusSending   MessageStatus = "sending"
+	StatusSent      MessageStatus = "sent"
+	StatusDelivered MessageStatus = "delivered"
+	StatusRead      MessageStatus = "read"
+	StatusFailed    MessageStatus = "failed"
+)
+
 // Message is the platform-agnostic representation every adapter must produce.
 type Message struct {
 	ID          string
@@ -35,4 +49,10 @@ type Message struct {
 	Attachments []Attachment
 	// Out is true when the message was sent by the current account.
 	Out bool
+	// ClientID is the locally generated ID of an outbox message. It is
+	// passed to platforms that support send dedupe (Telegram random_id,
+	// WhatsApp message ID) so a crash-and-retry cannot double-send.
+	ClientID string
+	// Status is the outgoing delivery state (queued clock, ticks, failed).
+	Status MessageStatus
 }

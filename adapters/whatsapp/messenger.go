@@ -3,10 +3,14 @@ package whatsapp
 import (
 	"context"
 	"fmt"
+	"mime"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -97,6 +101,14 @@ func (a *Adapter) Messages(chatID string) ([]core.Message, error) {
 
 // SendMessage delivers a text message to a chat JID.
 func (a *Adapter) SendMessage(chatID string, text string) error {
+	return a.SendMessageWithClientID(chatID, text, "", "")
+}
+
+// SendMessageWithClientID sends with the outbox client ID as the WhatsApp
+// message ID, so a crash-and-retry reuses the same ID and WhatsApp dedupes
+// it. attachmentPath, when set, is uploaded and sent as a document with
+// the text as caption.
+func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error {
 	if err := core.GateSend(chatID, text); err != nil {
 		return err
 	}
@@ -106,7 +118,7 @@ func (a *Adapter) SendMessage(chatID string, text string) error {
 	if !paired || client == nil {
 		return ErrNotAuthorized
 	}
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(text) == "" && attachmentPath == "" {
 		return fmt.Errorf("whatsapp: empty message")
 	}
 
@@ -115,9 +127,37 @@ func (a *Adapter) SendMessage(chatID string, text string) error {
 		return err
 	}
 
-	ts, err := client.SendMessage(a.ctx, jid, &waE2E.Message{
-		Conversation: proto.String(text),
-	})
+	msg := &waE2E.Message{Conversation: proto.String(text)}
+	if attachmentPath != "" {
+		data, err := os.ReadFile(attachmentPath)
+		if err != nil {
+			return fmt.Errorf("whatsapp: read attachment: %w", err)
+		}
+		resp, err := client.Upload(a.ctx, data, whatsmeow.MediaDocument)
+		if err != nil {
+			return fmt.Errorf("whatsapp: upload attachment: %w", err)
+		}
+		mimeType := mime.TypeByExtension(filepath.Ext(attachmentPath))
+		if mimeType == "" {
+			mimeType = "application/octet-stream"
+		}
+		msg = &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
+			URL:           proto.String(resp.URL),
+			DirectPath:    proto.String(resp.DirectPath),
+			MediaKey:      resp.MediaKey,
+			FileSHA256:    resp.FileSHA256,
+			FileEncSHA256: resp.FileEncSHA256,
+			FileLength:    proto.Uint64(resp.FileLength),
+			Mimetype:      proto.String(mimeType),
+			FileName:      proto.String(filepath.Base(attachmentPath)),
+			Caption:       proto.String(text),
+		}}
+	}
+	var extra []whatsmeow.SendRequestExtra
+	if clientID != "" {
+		extra = append(extra, whatsmeow.SendRequestExtra{ID: types.MessageID(clientID)})
+	}
+	ts, err := client.SendMessage(a.ctx, jid, msg, extra...)
 	if err != nil {
 		return fmt.Errorf("whatsapp send: %w", err)
 	}
@@ -130,7 +170,12 @@ func (a *Adapter) SendMessage(chatID string, text string) error {
 		Text:      text,
 		Timestamp: time.Now().UTC(),
 		Out:       true,
+		ClientID:  clientID,
+		Status:    core.StatusSent,
 		Sender:    core.User{DisplayName: a.SelfName()},
+	}
+	if attachmentPath != "" {
+		self.Attachments = []core.Attachment{{FileName: filepath.Base(attachmentPath)}}
 	}
 	a.pushMessage(self)
 	return nil
@@ -204,18 +249,19 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 		for _, msg := range conv.GetMessages() {
 			key := msg.GetMessage().GetKey()
 			wrapped := msg.GetMessage().GetMessage()
-			text := wrapped.GetConversation()
-			if text == "" {
+			text, atts := extractContent(wrapped)
+			if text == "" && len(atts) == 0 {
 				continue
 			}
 			ts := timeFromSeconds(int64(msg.GetMessage().GetMessageTimestamp()))
 			m := core.Message{
-				ID:        chatIDPrefix + key.GetID(),
-				Platform:  core.PlatformWhatsApp,
-				ChatID:    chatIDPrefix + jid.String(),
-				Text:      text,
-				Timestamp: ts,
-				Sender:    core.User{DisplayName: name},
+				ID:          chatIDPrefix + key.GetID(),
+				Platform:    core.PlatformWhatsApp,
+				ChatID:      chatIDPrefix + jid.String(),
+				Text:        text,
+				Attachments: atts,
+				Timestamp:   ts,
+				Sender:      core.User{DisplayName: name},
 			}
 			if key.GetFromMe() {
 				m.Out = true
@@ -238,7 +284,39 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 	}
 }
 
-func (a *Adapter) mapMessage(info types.MessageInfo, text string) core.Message {
+// extractContent pulls display text (or caption) and attachment metadata
+// out of a WhatsApp message protobuf.
+func extractContent(m *waE2E.Message) (string, []core.Attachment) {
+	if m == nil {
+		return "", nil
+	}
+	if t := m.GetConversation(); t != "" {
+		return t, nil
+	}
+	if ext := m.GetExtendedTextMessage(); ext != nil && ext.GetText() != "" {
+		return ext.GetText(), nil
+	}
+	if img := m.GetImageMessage(); img != nil {
+		return img.GetCaption(), []core.Attachment{{FileName: "photo.jpg", MimeType: img.GetMimetype(), SizeBytes: int64(img.GetFileLength())}}
+	}
+	if doc := m.GetDocumentMessage(); doc != nil {
+		name := doc.GetFileName()
+		if name == "" {
+			name = "document"
+		}
+		return doc.GetCaption(), []core.Attachment{{FileName: name, MimeType: doc.GetMimetype(), SizeBytes: int64(doc.GetFileLength())}}
+	}
+	if vid := m.GetVideoMessage(); vid != nil {
+		return vid.GetCaption(), []core.Attachment{{FileName: "video.mp4", MimeType: vid.GetMimetype(), SizeBytes: int64(vid.GetFileLength())}}
+	}
+	if aud := m.GetAudioMessage(); aud != nil {
+		return "", []core.Attachment{{FileName: "audio.ogg", MimeType: aud.GetMimetype(), SizeBytes: int64(aud.GetFileLength())}}
+	}
+	return "", nil
+}
+
+func (a *Adapter) mapMessage(info types.MessageInfo, content *waE2E.Message) core.Message {
+	text, atts := extractContent(content)
 	senderName := info.PushName
 	if senderName == "" {
 		senderName = a.displayNameFor(info.Sender)
@@ -247,12 +325,14 @@ func (a *Adapter) mapMessage(info types.MessageInfo, text string) core.Message {
 	chatID := info.Chat.String()
 
 	return core.Message{
-		ID:        chatIDPrefix + info.ID,
-		Platform:  core.PlatformWhatsApp,
-		ChatID:    chatIDPrefix + chatID,
-		Text:      text,
-		Timestamp: info.Timestamp.UTC(),
-		Out:       info.IsFromMe,
+		ID:          chatIDPrefix + info.ID,
+		Platform:    core.PlatformWhatsApp,
+		ChatID:      chatIDPrefix + chatID,
+		Text:        text,
+		Attachments: atts,
+		Timestamp:   info.Timestamp.UTC(),
+		Status:      core.StatusSent,
+		Out:         info.IsFromMe,
 		Sender: core.User{
 			ID:          info.Sender.String(),
 			DisplayName: senderName,
@@ -298,6 +378,8 @@ func (a *Adapter) rememberChat(msg core.Message) {
 	if msg.Timestamp.After(c.UpdatedAt) {
 		c.UpdatedAt = msg.Timestamp
 	}
+	last := msg
+	c.LastMessage = &last
 	a.chats[id] = c
 }
 

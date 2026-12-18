@@ -41,7 +41,8 @@ func (m *Model) startAuthPrompt(msg authPromptMsg) tea.Cmd {
 
 func (m Model) handleAuthKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.authPrompt == nil {
-		return m.handleGlobalKey(msg)
+		m.quitting = true
+		return m, tea.Quit
 	}
 
 	switch msg.Type {
@@ -72,44 +73,28 @@ func (m Model) authView() string {
 		)
 	}
 
+	w := 60
+	if m.width > 0 && m.width-4 < w {
+		w = m.width - 4
+	}
+	if w < 28 {
+		w = 28
+	}
+	m.authPrompt.input.Width = w - 8
 	card := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(cyan).
+		BorderForeground(accent).
+		Background(bg).
 		Padding(1, 2).
-		Width(60)
+		Width(w)
 
 	content := titleStyle.Render("ZetaChat — "+m.authPrompt.title) +
 		"\n\n" +
-		baseText.Render(m.authPrompt.body) +
+		baseText.Render(strings.Join(wrapText(m.authPrompt.body, w-6), "\n")) +
 		"\n\n" +
 		m.authPrompt.input.View() +
 		"\n\n" +
 		dimStyle.Render("enter: submit    esc: cancel")
 
 	return m.centerView(card.Render(content))
-}
-
-// searchResultsView renders results while search mode is active.
-func (m Model) searchResultsView() string {
-	if len(m.searchResults) == 0 {
-		return dimStyle.Render("Type a query and press enter to search Telegram.")
-	}
-	var b strings.Builder
-	for i, res := range m.searchResults {
-		sender := res.Sender.DisplayName
-		if sender == "" {
-			sender = "?"
-		}
-		ts := res.Timestamp.Format("01/02 15:04")
-		line := dimStyle.Render(ts+" "+sender) + "  " + baseText.Render(res.Text)
-		if i == m.searchIdx {
-			line = lipgloss.NewStyle().
-				Background(lime).
-				Foreground(lipgloss.Color("#111827")).
-				Render(ts + " " + sender + "  " + truncateRight(res.Text, 60))
-		}
-		b.WriteString(line)
-		b.WriteString("\n\n")
-	}
-	return strings.TrimRight(b.String(), "\n")
 }

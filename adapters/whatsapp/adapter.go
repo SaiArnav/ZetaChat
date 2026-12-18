@@ -215,7 +215,7 @@ func (a *Adapter) onEvent(evt interface{}) {
 		a.absorbHistory(e)
 
 	case *events.Message:
-		msg := a.mapMessage(e.Info, e.Message.GetConversation())
+		msg := a.mapMessage(e.Info, e.Message)
 		a.pushMessage(msg)
 		a.rememberChat(msg)
 		a.rememberPushName(e.Info.Sender, e.Info.PushName)

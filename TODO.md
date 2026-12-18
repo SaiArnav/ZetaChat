@@ -1,5 +1,10 @@
 # ZetaChat — Features & TODO
 
+> Status 2026-12-17: Telegram + WhatsApp adapters, unified inbox,
+> power-layout TUI, offline outbox and CLI (incl. `outbox --json`) are
+> implemented. Remaining unchecked items below are future work
+> (Discord/Signal/Matrix, plugins, agent tools, attachment download).
+
 A living checklist. Update as things get built. Grouped by MVP phase, matching SPEC.md.
 
 ---
@@ -7,29 +12,29 @@ A living checklist. Update as things get built. Grouped by MVP phase, matching S
 ## Feature List (What ZetaChat Does)
 
 ### Unified Messaging
-- [ ] Single inbox showing chats from every connected platform, tagged (WA/TG/DC)
-- [ ] Open any chat and read full message history regardless of platform
-- [ ] Send a message to any chat from one composer
-- [ ] Unified search across all connected platforms
+- [x] Single inbox showing chats from every connected platform, tagged (WA/TG/DC)
+- [x] Open any chat and read full message history regardless of platform
+- [x] Send a message to any chat from one composer
+- [x] Unified search across all connected platforms
 - [ ] Unified unread view (`zeta chats --unread`)
 - [ ] Cross-platform notifications (`[TG] @arnav mentioned you`)
 - [ ] View/download attachments shared across platforms
 
 ### Multi-Platform Support
-- [ ] Telegram adapter (first)
+- [x] Telegram adapter (first)
 - [ ] Discord adapter (second)
-- [ ] WhatsApp adapter (investigate WhatsMeow, build later — policy/complexity risk)
+- [x] WhatsApp adapter (investigate WhatsMeow, build later — policy/complexity risk)
 - [ ] Signal adapter (stretch)
 - [ ] Matrix adapter (stretch)
 - [ ] Slack adapter (stretch)
 
 ### Platform System
-- [ ] Every adapter implements the same `Messenger` interface — core/TUI never special-cases a platform
+- [x] Every adapter implements the same `Messenger` interface — core/TUI never special-cases a platform
 - [ ] Plugin install system (`zetachat plugin install telegram`)
 - [ ] Multiple accounts per platform
 
 ### Local-First
-- [ ] SQLite cache for chats/messages (fast startup, partial offline read)
+- [x] SQLite cache for chats/messages (fast startup, partial offline read)
 - [ ] Config file for enabled plugins, data dir, etc.
 
 ### CLI / Scripting
@@ -37,7 +42,7 @@ A living checklist. Update as things get built. Grouped by MVP phase, matching S
 - [ ] `zeta open <platform>:<chat>`
 - [ ] `zeta search "<query>"`
 - [ ] `zeta send <platform>:<chat> "<text>"`
-- [ ] JSON output mode for all commands (machine-readable)
+- [x] JSON output mode for all commands (machine-readable)
 
 ### AI-Agent Integration
 - [ ] Agent tools: `messaging.search`, `messaging.get_chat`, `messaging.get_messages`, `messaging.list_unread`

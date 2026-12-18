@@ -2,12 +2,17 @@ package telegram
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/gotd/td/telegram/message"
+	"github.com/gotd/td/telegram/message/styling"
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 
 	"github.com/SaiArnav/ZetaChat/core"
@@ -183,15 +188,41 @@ func (a *Adapter) mapMessage(cls tg.MessageClass) (core.Message, bool) {
 	}
 	sender, _ := a.senderName(from)
 
+	text := tm.Message
+	atts := messageAttachments(tm)
+	if text == "" && len(atts) == 0 {
+		text = messageSummary(tm)
+	}
 	return core.Message{
-		ID:        fmt.Sprint(tm.ID),
-		Platform:  core.PlatformTelegram,
-		ChatID:    chatID,
-		Sender:    sender,
-		Text:      messageSummary(tm),
-		Timestamp: time.Unix(int64(tm.Date), 0),
-		Out:       tm.Out,
+		ID:          fmt.Sprint(tm.ID),
+		Platform:    core.PlatformTelegram,
+		ChatID:      chatID,
+		Sender:      sender,
+		Text:        text,
+		Timestamp:   time.Unix(int64(tm.Date), 0),
+		Out:         tm.Out,
+		Attachments: atts,
+		Status:      core.StatusSent,
 	}, true
+}
+
+// messageAttachments extracts file/photo metadata from a message.
+func messageAttachments(msg *tg.Message) []core.Attachment {
+	switch media := msg.Media.(type) {
+	case *tg.MessageMediaPhoto:
+		return []core.Attachment{{FileName: "photo.jpg", MimeType: "image/jpeg"}}
+	case *tg.MessageMediaDocument:
+		if d, ok := media.Document.AsNotEmpty(); ok {
+			att := core.Attachment{FileName: "document", MimeType: d.MimeType, SizeBytes: d.Size}
+			for _, attr := range d.Attributes {
+				if f, ok := attr.(*tg.DocumentAttributeFilename); ok && f.FileName != "" {
+					att.FileName = f.FileName
+				}
+			}
+			return []core.Attachment{att}
+		}
+	}
+	return nil
 }
 
 // chatFromDialog maps a dialog + top message to core.Chat.
@@ -441,6 +472,55 @@ func (a *Adapter) SendMessage(chatID string, text string) error {
 		return fmt.Errorf("telegram: send message: %w", err)
 	}
 	return nil
+}
+
+// SendMessageWithClientID sends with a deterministic Telegram random_id
+// derived from the outbox client ID, so a crash-and-retry of the same
+// queued message is deduped by Telegram instead of double-sending.
+// attachmentPath, when set, is uploaded and sent as a document with the
+// text as caption.
+func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error {
+	if err := core.GateSend(chatID, text); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	authed, sender, raw := a.authed, a.sender, a.raw
+	a.mu.Unlock()
+	if !authed {
+		return ErrNotAuthorized
+	}
+	peer, err := a.resolvePeerOrUsername(chatID)
+	if err != nil {
+		return err
+	}
+	b := sender.To(peer).RandomID(randomIDFromClientID(clientID))
+	if attachmentPath != "" {
+		f, err := uploader.NewUploader(raw).FromPath(a.ctx, attachmentPath)
+		if err != nil {
+			return fmt.Errorf("telegram: upload attachment: %w", err)
+		}
+		var caption []message.StyledTextOption
+		if strings.TrimSpace(text) != "" {
+			caption = append(caption, styling.Plain(text))
+		}
+		if _, err := b.File(a.ctx, f, caption...); err != nil {
+			return fmt.Errorf("telegram: send attachment: %w", err)
+		}
+		return nil
+	}
+	if _, err := b.Text(a.ctx, text); err != nil {
+		return fmt.Errorf("telegram: send message: %w", err)
+	}
+	return nil
+}
+
+func randomIDFromClientID(clientID string) int64 {
+	sum := sha256.Sum256([]byte("zetachat:" + clientID))
+	id := int64(binary.BigEndian.Uint64(sum[:8]) & 0x7fffffffffffffff)
+	if id == 0 {
+		id = 1
+	}
+	return id
 }
 
 // MarkChatRead sends a read receipt for chatID up to lastMsgID so the
