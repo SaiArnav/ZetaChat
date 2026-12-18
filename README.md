@@ -54,6 +54,9 @@ Download **ZetaChat-windows.zip**, extract it anywhere, and double-click
 and `ZetaChat.bat` (the launcher). Keep both files in the same folder.
 
 - No Go installation needed when using the zip.
+- **SmartScreen:** the exe is unsigned, so on first run Windows may show
+  "Windows protected your PC". That's expected for a small open-source
+  build, not a virus warning — click **More info → Run anyway**.
 - From a source checkout instead: double-click `ZetaChat.bat` and it
   builds `ZetaChat.exe` automatically if Go is installed, or run
   `build-windows.bat` / `make windows` to build the exe yourself.
