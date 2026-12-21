@@ -167,6 +167,7 @@ func NewModel(cfg *config.Config, adapters map[core.Platform]core.LiveMessenger,
 	states := map[core.Platform]*platformState{
 		core.PlatformTelegram: {},
 		core.PlatformWhatsApp: {},
+		core.PlatformLocal:    {},
 	}
 
 	active := core.PlatformTelegram

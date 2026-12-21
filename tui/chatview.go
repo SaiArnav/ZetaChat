@@ -537,6 +537,9 @@ func (m Model) paneHeader(innerW int) string {
 	if c.Platform != "" {
 		parts = append(parts, chatTag(c.Platform)+" "+dimStyle.Render(metaName(c.Platform)))
 	}
+	if c.Phone != "" && c.Phone != c.Name {
+		parts = append(parts, dimStyle.Render(c.Phone))
+	}
 	if c.IsGroup {
 		parts = append(parts, dimStyle.Render("group"))
 	}
@@ -547,6 +550,20 @@ func (m Model) paneHeader(innerW int) string {
 		parts = append(parts, dimStyle.Render("◷ queued"))
 	}
 	return truncateRight(strings.Join(parts, dimStyle.Render(" · ")), innerW)
+}
+
+// chatSubtitle is the info-panel line under the chat name:
+// "WhatsApp · +91…" for a DM whose number is known (so a saved/push
+// name never hides which number it is), just the platform otherwise.
+func chatSubtitle(c core.Chat) string {
+	parts := []string{metaName(c.Platform)}
+	if c.Phone != "" && c.Phone != c.Name {
+		parts = append(parts, c.Phone)
+	}
+	if c.IsGroup {
+		parts = append(parts, "group")
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (m Model) currentChatName() string {
@@ -603,7 +620,7 @@ func (m Model) infoPane(l Layout) string {
 	}
 	lines := []string{
 		initialsTile(c.Name) + " " + baseText.Bold(true).Render(truncateRight(c.Name, l.InfoW-8)),
-		dimStyle.Render(metaName(c.Platform)),
+		dimStyle.Render(truncateRight(chatSubtitle(c), l.InfoW-4)),
 		"",
 		dimStyle.Render("Unread") + "   " + baseText.Render(strconv.Itoa(c.UnreadCount)),
 		dimStyle.Render("Queued") + "   " + baseText.Render(strconv.Itoa(queued)),

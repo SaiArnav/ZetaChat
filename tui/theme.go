@@ -30,6 +30,7 @@ const (
 
 	colTelegram = "#2AABEE" // Telegram blue
 	colWhatsApp = "#25D366" // WhatsApp green
+	colLocal    = "#D9A441" // Local amber
 
 	colBarBg  = "#2E271E" // title + status bar fill
 	colSelBg  = "#3A3125" // selected rows / outgoing bubbles

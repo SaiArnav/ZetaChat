@@ -19,6 +19,11 @@ type Config struct {
 	// adapter. WhatsApp needs no credentials — it links by QR code.
 	WhatsAppEnabled bool
 
+	// LocalEnabled: offline LAN mode (LOCAL_ENABLED=0 disables).
+	LocalEnabled bool
+	// LocalName overrides the Local display name (LOCAL_NAME).
+	LocalName string
+
 	// ConfirmSend makes the TUI ask for explicit confirmation before
 	// delivering every message (ZETACHAT_CONFIRM_SEND=1). The core
 	// GateSend choke point stays available for agent layers regardless.
@@ -81,12 +86,20 @@ func Load() (*Config, error) {
 		cfg.WhatsAppEnabled = true
 	}
 
+	switch strings.ToLower(envStr("LOCAL_ENABLED")) {
+	case "0", "false", "no", "off":
+		cfg.LocalEnabled = false
+	default:
+		cfg.LocalEnabled = true
+	}
+	cfg.LocalName = envStr("LOCAL_NAME")
+
 	switch strings.ToLower(envStr("ZETACHAT_CONFIRM_SEND")) {
 	case "1", "true", "yes", "on":
 		cfg.ConfirmSend = true
 	}
 
-	if !telegramConfigured && !cfg.WhatsAppEnabled {
+	if !telegramConfigured && !cfg.WhatsAppEnabled && !cfg.LocalEnabled {
 		return nil, fmt.Errorf(
 			"no platform enabled.\n\n" +
 				"Configure at least one platform in .env:\n\n" +

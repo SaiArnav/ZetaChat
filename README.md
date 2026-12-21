@@ -1,6 +1,6 @@
 # ZetaChat
 
-Terminal-first messaging client — Telegram + WhatsApp from the terminal.
+Terminal-first messaging client — Telegram + WhatsApp + offline Local chat from the terminal.
 
 [![CI](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml/badge.svg)](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
@@ -35,8 +35,22 @@ history — all from your terminal.
   retry failed with `r`, inspect with `zetachat outbox [--json]`.
   Queue an attachment by sending a lone existing file path; it is copied
   to `~/.zetachat/outbox/` until delivered.
-- **WhatsApp by QR** — link your phone once with an on-screen QR code;
-  chats arrive via history sync, messages stream live.
+- **WhatsApp by QR** — link your phone once with an on-screen QR code.
+  Pairing requests a **full history sync** from your phone; chats and
+  messages persist in the local SQLite cache, so history survives
+  restarts and stays searchable. Names show your **saved contact name**
+  first, then the person's push name, then their number — and the
+  number itself is always in the info panel (`WhatsApp · +91…`).
+- **Local (offline, Bitchat-style)** — a 4th opening-page card. ZetaChat
+  users on the same Wi-Fi/hotspot find each other automatically (no
+  internet, account, or server) and chat peer-to-peer with end-to-end
+  encryption (ECDH + AES-GCM): 1-to-1 chats, a shared **Local room**,
+  and file sending. Identity is a local keypair + display name in
+  `~/.zetachat/local-identity.json`; set `LOCAL_NAME=Your Name` in
+  `.env` to choose the name, `LOCAL_ENABLED=0` to disable. Messages to
+  an offline peer queue in the outbox and deliver when they reappear.
+  **Windows firewall:** on first run, allow ZetaChat on **private**
+  networks when prompted, or peers won't be discovered.
 - **CLI** — `chats`, `open`, `search`, `send`, `whoami`, `outbox` with
   `--json` output for scripting (chat commands are Telegram; `outbox`
   is local-only and works offline with no login).
@@ -81,9 +95,30 @@ At least one platform must be enabled in `.env`.
 
 2. WhatsApp — needs **no credentials**. On first launch ZetaChat shows a QR
    code; open WhatsApp on your phone → Settings → Linked devices → Link a
-   device and scan it. The session is stored in `~/.zetachat/whatsapp.db`.
-   Note: chat history comes from your phone's history sync plus live
-   messages — WhatsApp has no server-side history API.
+   device and scan it. The session is stored in `~/.zetachat/whatsapp.db`,
+   and chat history in `~/.zetachat/cache.db`.
+
+   **History:** pairing asks your phone for a full history sync, and
+   everything received is saved locally. Opening a chat also asks the
+   phone for the next older chunk of messages (your phone needs to be
+   online; the older messages appear the next time you open the chat).
+   WhatsApp has no server-side history API, so history can never be
+   fetched without your phone. **Already linked before this version?**
+   The fuller history only comes with a fresh pairing: unlink ZetaChat
+   in WhatsApp → Linked devices, then scan the QR code once more.
+   Your existing local cache is kept either way.
+
+   **Names & numbers:** chats show the name you saved in your phone's
+   contacts, falling back to the person's WhatsApp push name, then
+   their number. The number is shown next to the name in the info
+   panel. Contacts WhatsApp only identifies by a hidden ID (LID) are
+   matched back to their number when WhatsApp provides the mapping;
+   otherwise the ID is shown until a mapping arrives.
+
+   Note: live WhatsApp pairing/history behaviour is not yet verified
+   against a real account from the development environment — the
+   first real scan is the test, and `~/.zetachat/zetachat.log` is the
+   file to share if anything looks wrong.
 
 3. Build:
 
@@ -107,7 +142,7 @@ WhatsApp session at `~/.zetachat/whatsapp.db`, and the cache at
 ### TUI keys
 
 Opening page: `←`/`→` (or `j`/`k`) select a card, `enter` opens it,
-`1`-`3` jump straight in, `?` help, `q` quit.
+`1`-`4` jump straight in, `?` help, `q` quit.
 
 Chats:
 

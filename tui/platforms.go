@@ -30,11 +30,16 @@ var platformRegistry = map[core.Platform]platformMeta{
 		tagline: "QR linked account",
 		accent:  colWhatsApp,
 	},
+	core.PlatformLocal: {
+		name:    "Local",
+		tagline: "offline · same Wi-Fi",
+		accent:  colLocal,
+	},
 }
 
 // platOrder is the deterministic display order on the dashboard.
 func platOrder(platforms []core.Platform) []core.Platform {
-	order := []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp}
+	order := []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal}
 	out := make([]core.Platform, 0, len(order))
 	for _, p := range order {
 		for _, q := range platforms {
@@ -51,7 +56,7 @@ func platOrder(platforms []core.Platform) []core.Platform {
 // three destinations, even when a platform is not configured yet
 // (its card explains how to enable it instead of vanishing).
 func dashCards() []core.Platform {
-	return []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp}
+	return []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal}
 }
 
 // sortChatsByRecency orders a merged inbox: most recently updated first;
@@ -78,6 +83,7 @@ func chatTag(p core.Platform) string {
 	short := map[core.Platform]string{
 		core.PlatformTelegram: "TG",
 		core.PlatformWhatsApp: "WA",
+		core.PlatformLocal:    "LO",
 	}[p]
 	if short == "" {
 		short = strings.ToUpper(string(p[:2]))

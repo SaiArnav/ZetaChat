@@ -2,8 +2,10 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -59,7 +61,7 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, err
 	}
@@ -78,42 +80,61 @@ func Open(path string) (*Store, error) {
 // migrate adds columns/tables introduced after the first schema version.
 // Idempotent: safe on every Open.
 func migrate(db *sql.DB) error {
-	cols := map[string]bool{}
-	rows, err := db.Query(`PRAGMA table_info(chats)`)
-	if err != nil {
-		return err
+	for table, add := range map[string]map[string]string{
+		"chats": {
+			"last_text":   `ALTER TABLE chats ADD COLUMN last_text TEXT NOT NULL DEFAULT ''`,
+			"last_sender": `ALTER TABLE chats ADD COLUMN last_sender TEXT NOT NULL DEFAULT ''`,
+			"last_out":    `ALTER TABLE chats ADD COLUMN last_out INTEGER NOT NULL DEFAULT 0`,
+			// handle: DM phone number ("+91…") for WhatsApp chats.
+			"handle": `ALTER TABLE chats ADD COLUMN handle TEXT NOT NULL DEFAULT ''`,
+		},
+		"messages": {
+			// attachments: JSON []core.Attachment (photo/file markers
+			// must survive restart, not just the caption text).
+			"attachments": `ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT ''`,
+		},
+	} {
+		cols, err := tableColumns(db, table)
+		if err != nil {
+			return err
+		}
+		for col, ddl := range add {
+			if !cols[col] {
+				if _, err := db.Exec(ddl); err != nil {
+					return err
+				}
+			}
+		}
 	}
+	_, err := db.Exec(outboxSchema)
+	return err
+}
+
+func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
+	cols := map[string]bool{}
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	for rows.Next() {
 		var cid int
 		var name, typ string
 		var notNull, pk int
 		var dflt interface{}
 		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		cols[name] = true
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for col, ddl := range map[string]string{
-		"last_text":   `ALTER TABLE chats ADD COLUMN last_text TEXT NOT NULL DEFAULT ''`,
-		"last_sender": `ALTER TABLE chats ADD COLUMN last_sender TEXT NOT NULL DEFAULT ''`,
-		"last_out":    `ALTER TABLE chats ADD COLUMN last_out INTEGER NOT NULL DEFAULT 0`,
-	} {
-		if !cols[col] {
-			if _, err := db.Exec(ddl); err != nil {
-				return err
-			}
-		}
-	}
-	_, err = db.Exec(outboxSchema)
-	return err
+	return cols, rows.Err()
 }
 
-// SaveChats upserts chats into the cache.
+// SaveChats upserts chats into the cache. The upsert is monotonic:
+// a stale/partial snapshot (e.g. a group list with no preview, or an
+// older history chunk) must never erase a known name, phone, preview
+// or last-activity time. Empty fields keep the stored value, and
+// updated_at / last_* only move forward.
 func (s *Store) SaveChats(chats []core.Chat) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -121,16 +142,23 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, is_group, unread, updated_at, last_text, last_sender, last_out)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(platform, id) DO UPDATE SET
-			name = excluded.name,
+			name = CASE WHEN excluded.name = '' THEN chats.name ELSE excluded.name END,
+			handle = CASE WHEN excluded.handle = '' THEN chats.handle ELSE excluded.handle END,
 			is_group = excluded.is_group,
 			unread = excluded.unread,
-			updated_at = excluded.updated_at,
-			last_text = excluded.last_text,
-			last_sender = excluded.last_sender,
-			last_out = excluded.last_out`)
+			updated_at = MAX(chats.updated_at, excluded.updated_at),
+			last_text = CASE WHEN excluded.updated_at >= chats.updated_at
+				AND (excluded.last_text <> '' OR excluded.last_sender <> '')
+				THEN excluded.last_text ELSE chats.last_text END,
+			last_sender = CASE WHEN excluded.updated_at >= chats.updated_at
+				AND (excluded.last_text <> '' OR excluded.last_sender <> '')
+				THEN excluded.last_sender ELSE chats.last_sender END,
+			last_out = CASE WHEN excluded.updated_at >= chats.updated_at
+				AND (excluded.last_text <> '' OR excluded.last_sender <> '')
+				THEN excluded.last_out ELSE chats.last_out END`)
 	if err != nil {
 		return err
 	}
@@ -145,10 +173,13 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 				updated = c.LastMessage.Timestamp
 			}
 			lastText = c.LastMessage.Text
+			if lastText == "" && len(c.LastMessage.Attachments) > 0 {
+				lastText = "[file] " + c.LastMessage.Attachments[0].FileName
+			}
 			lastSender = c.LastMessage.Sender.DisplayName
 			lastOut = boolInt(c.LastMessage.Out)
 		}
-		if _, err := stmt.Exec(c.ID, string(c.Platform), c.Name, boolInt(c.IsGroup),
+		if _, err := stmt.Exec(c.ID, string(c.Platform), c.Name, c.Phone, boolInt(c.IsGroup),
 			c.UnreadCount, updated.Unix(), lastText, lastSender, lastOut); err != nil {
 			return err
 		}
@@ -156,7 +187,10 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 	return tx.Commit()
 }
 
-// SaveMessages upserts messages into the cache.
+// SaveMessages upserts messages into the cache. The primary key
+// (platform, chat_id, id) dedupes re-delivered history/live copies of
+// the same message; the upsert keeps known text/sender/attachments
+// when a later copy carries less.
 func (s *Store) SaveMessages(messages []core.Message) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -165,24 +199,32 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 	defer tx.Rollback()
 
 	stmt, err := tx.Prepare(`INSERT INTO messages
-		(id, platform, chat_id, sender_id, sender_name, sender_handle, text, ts, is_out)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		(id, platform, chat_id, sender_id, sender_name, sender_handle, text, ts, is_out, attachments)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(platform, chat_id, id) DO UPDATE SET
-			sender_name = excluded.sender_name,
-			sender_handle = excluded.sender_handle,
-			text = excluded.text,
-			ts = excluded.ts,
-			is_out = excluded.is_out`)
+			sender_id = CASE WHEN excluded.sender_id = '' THEN messages.sender_id ELSE excluded.sender_id END,
+			sender_name = CASE WHEN excluded.sender_name = '' THEN messages.sender_name ELSE excluded.sender_name END,
+			sender_handle = CASE WHEN excluded.sender_handle = '' THEN messages.sender_handle ELSE excluded.sender_handle END,
+			text = CASE WHEN excluded.text = '' THEN messages.text ELSE excluded.text END,
+			ts = CASE WHEN excluded.ts = 0 THEN messages.ts ELSE excluded.ts END,
+			is_out = excluded.is_out,
+			attachments = CASE WHEN excluded.attachments = '' THEN messages.attachments ELSE excluded.attachments END`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 
 	for _, m := range messages {
+		atts := ""
+		if len(m.Attachments) > 0 {
+			if b, err := json.Marshal(m.Attachments); err == nil {
+				atts = string(b)
+			}
+		}
 		if _, err := stmt.Exec(
 			m.ID, string(m.Platform), m.ChatID,
 			m.Sender.ID, m.Sender.DisplayName, m.Sender.Handle,
-			m.Text, m.Timestamp.Unix(), boolInt(m.Out),
+			m.Text, m.Timestamp.Unix(), boolInt(m.Out), atts,
 		); err != nil {
 			return err
 		}
@@ -190,9 +232,22 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 	return tx.Commit()
 }
 
-// CachedChats reads all cached chats.
+// CachedChats reads all cached chats, most recent activity first.
 func (s *Store) CachedChats() ([]core.Chat, error) {
-	rows, err := s.db.Query(`SELECT id, platform, name, is_group, unread, updated_at, last_text, last_sender, last_out FROM chats ORDER BY updated_at DESC`)
+	return s.cachedChats("")
+}
+
+// CachedChatsFor reads cached chats for one platform only (the
+// WhatsApp adapter reloads its own history on start without pulling
+// in Telegram rows).
+func (s *Store) CachedChatsFor(platform core.Platform) ([]core.Chat, error) {
+	return s.cachedChats(platform)
+}
+
+func (s *Store) cachedChats(platform core.Platform) ([]core.Chat, error) {
+	rows, err := s.db.Query(`SELECT id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out
+		FROM chats WHERE (? = '' OR platform = ?) ORDER BY updated_at DESC, name ASC`,
+		string(platform), string(platform))
 	if err != nil {
 		return nil, err
 	}
@@ -202,29 +257,29 @@ func (s *Store) CachedChats() ([]core.Chat, error) {
 	for rows.Next() {
 		var (
 			c          core.Chat
-			platform   string
+			plat       string
 			isGroup    int
 			updatedAt  int64
 			lastText   string
 			lastSender string
 			lastOut    int
 		)
-		if err := rows.Scan(&c.ID, &platform, &c.Name, &isGroup, &c.UnreadCount, &updatedAt, &lastText, &lastSender, &lastOut); err != nil {
+		if err := rows.Scan(&c.ID, &plat, &c.Name, &c.Phone, &isGroup, &c.UnreadCount, &updatedAt, &lastText, &lastSender, &lastOut); err != nil {
 			return nil, err
 		}
-		c.Platform = core.Platform(platform)
+		c.Platform = core.Platform(plat)
 		if c.Platform == "" {
 			c.Platform = core.PlatformTelegram // legacy rows
 		}
 		c.IsGroup = isGroup != 0
 		if updatedAt > 0 {
-			c.UpdatedAt = time.Unix(updatedAt, 0)
+			c.UpdatedAt = time.Unix(updatedAt, 0).UTC()
 		}
-		if lastText != "" {
+		if lastText != "" || lastSender != "" {
 			c.LastMessage = &core.Message{
 				Platform: c.Platform, ChatID: c.ID, Text: lastText,
 				Timestamp: c.UpdatedAt, Out: lastOut != 0,
-				Sender: core.User{DisplayName: lastSender},
+				Sender: core.User{Platform: c.Platform, DisplayName: lastSender},
 			}
 		}
 		chats = append(chats, c)
@@ -241,14 +296,39 @@ func (s *Store) CachedMessages(chatID string) ([]core.Message, error) {
 // chat IDs on different platforms never mix. Empty platform matches any
 // (legacy callers); the returned messages always carry their real platform.
 func (s *Store) CachedMessagesFor(platform core.Platform, chatID string) ([]core.Message, error) {
-	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out
+	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments
 		FROM messages WHERE chat_id = ? AND (? = '' OR platform = ?)
 		ORDER BY ts ASC, rowid ASC`, chatID, string(platform), string(platform))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	return scanMessages(rows, chatID)
+}
 
+// SearchMessages finds cached messages on one platform whose text
+// contains query (case-insensitive), oldest first, capped at limit
+// (<=0 means 500). This is what makes persisted WhatsApp history
+// searchable beyond the adapter's bounded in-memory window.
+func (s *Store) SearchMessages(platform core.Platform, query string, limit int) ([]core.Message, error) {
+	if limit <= 0 {
+		limit = 500
+	}
+	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
+	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, chat_id
+		FROM messages WHERE platform = ? AND text LIKE ? ESCAPE '\'
+		ORDER BY ts ASC, rowid ASC LIMIT ?`,
+		string(platform), "%"+esc+"%", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanMessages(rows, "")
+}
+
+// scanMessages reads message rows; chatID, when non-empty, is the
+// known chat for every row (otherwise each row carries its own).
+func scanMessages(rows *sql.Rows, chatID string) ([]core.Message, error) {
 	msgs := make([]core.Message, 0, 64)
 	for rows.Next() {
 		var (
@@ -259,15 +339,30 @@ func (s *Store) CachedMessagesFor(platform core.Platform, chatID string) ([]core
 			handle     string
 			ts         int64
 			isOut      int
+			atts       string
+			rowChatID  string
 		)
-		if err := rows.Scan(&m.ID, &plat, &senderID, &senderName, &handle, &m.Text, &ts, &isOut); err != nil {
+		dest := []interface{}{&m.ID, &plat, &senderID, &senderName, &handle, &m.Text, &ts, &isOut, &atts}
+		if chatID == "" {
+			dest = append(dest, &rowChatID)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
 		m.ChatID = chatID
+		if m.ChatID == "" {
+			m.ChatID = rowChatID
+		}
 		m.Platform = core.Platform(plat)
-		m.Sender = core.User{ID: senderID, DisplayName: senderName, Handle: handle}
-		m.Timestamp = time.Unix(ts, 0)
+		m.Sender = core.User{ID: senderID, Platform: m.Platform, DisplayName: senderName, Handle: handle}
+		if ts > 0 {
+			m.Timestamp = time.Unix(ts, 0).UTC()
+		}
 		m.Out = isOut != 0
+		m.Status = core.StatusSent
+		if atts != "" {
+			_ = json.Unmarshal([]byte(atts), &m.Attachments)
+		}
 		msgs = append(msgs, m)
 	}
 	return msgs, rows.Err()

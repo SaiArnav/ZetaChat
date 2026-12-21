@@ -245,6 +245,8 @@ func (m Model) selectPlatform(p core.Platform) (tea.Model, tea.Cmd) {
 	if a == nil {
 		if p == core.PlatformTelegram {
 			m.flash("Telegram is not set up — add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, then restart", true)
+		} else if p == core.PlatformLocal {
+			m.flash("Local is disabled — remove LOCAL_ENABLED=0 from .env, then restart", true)
 		} else {
 			m.flash(metaName(p)+" is disabled — set WHATSAPP_ENABLED=1 in .env, then restart", true)
 		}
@@ -254,7 +256,7 @@ func (m Model) selectPlatform(p core.Platform) (tea.Model, tea.Cmd) {
 		st = &platformState{}
 		m.platState[p] = st
 	}
-	if !st.ready {
+	if !st.ready && p == core.PlatformWhatsApp {
 		m.activePlat = p
 		m.stage = stageQR
 		return m, nil

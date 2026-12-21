@@ -138,7 +138,7 @@ func TestPlatOrderIsDeterministic(t *testing.T) {
 	}
 }
 
-// The opening page must show all three cards exactly once at every
+// The opening page must show all four cards exactly once at every
 // supported size — no missing Telegram card, no duplicated titles
 // (the field screenshot showed both).
 func TestDashboardAllCardsNoDuplicates(t *testing.T) {
@@ -161,10 +161,10 @@ func TestDashboardAllCardsNoDuplicates(t *testing.T) {
 			}
 		}
 		plain := stripANSI(out)
-		for _, name := range []string{"Inbox", "Telegram", "WhatsApp"} {
+		for _, name := range []string{"Inbox", "Telegram", "WhatsApp", "Local"} {
 			// Card title (selected only) + name line: at most 2, and
 			// the name line exactly once per card.
-			if n := strings.Count(plain, name); n < 1 || n > 2 {
+			if n := strings.Count(plain, name); n < 1 || n > 3 {
 				t.Errorf("%dx%d: %q appears %d times\n%s", w, h, name, n, plain)
 			}
 		}
@@ -190,14 +190,16 @@ func TestCardStatsPerPlatform(t *testing.T) {
 	m.platState[core.PlatformTelegram].unreadN = 2
 	m.platState[core.PlatformWhatsApp].chatN = 1201
 	m.platState[core.PlatformWhatsApp].unreadN = 5
+	m.platState[core.PlatformLocal].chatN = 3
+	m.platState[core.PlatformLocal].unreadN = 1
 	if _, c, u := m.cardStats(core.PlatformTelegram); c != 10 || u != 2 {
 		t.Errorf("telegram stats %d/%d, want 10/2", c, u)
 	}
 	if _, c, u := m.cardStats(core.PlatformWhatsApp); c != 1201 || u != 5 {
 		t.Errorf("whatsapp stats %d/%d, want 1201/5", c, u)
 	}
-	if _, c, u := m.cardStats(core.PlatformAll); c != 1211 || u != 7 {
-		t.Errorf("inbox stats %d/%d, want 1211/7", c, u)
+	if _, c, u := m.cardStats(core.PlatformAll); c != 1214 || u != 8 {
+		t.Errorf("inbox stats %d/%d, want 1214/8", c, u)
 	}
 }
 

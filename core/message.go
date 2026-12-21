@@ -8,6 +8,7 @@ type Platform string
 const (
 	PlatformTelegram Platform = "telegram"
 	PlatformWhatsApp Platform = "whatsapp"
+	PlatformLocal    Platform = "local"
 	PlatformDiscord  Platform = "discord"
 
 	// PlatformAll is a pseudo-platform: the unified inbox view that

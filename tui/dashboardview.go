@@ -22,7 +22,7 @@ func (m Model) dashboardView() string {
 	}
 
 	head := titleStyle.Render(" ZetaChat ") +
-		dimStyle.Render("  Telegram + WhatsApp in your terminal")
+		dimStyle.Render("  Telegram + WhatsApp + Local offline")
 	statusLine := m.spinner.View() + "  " + baseText.Render(m.bootSummary())
 	if q := m.outboxQueued + m.outboxFailed; q > 0 {
 		statusLine += dimStyle.Render(fmt.Sprintf("  ·  %d queued", q))
@@ -30,12 +30,12 @@ func (m Model) dashboardView() string {
 	if m.flashText != "" && m.flashIsErr {
 		statusLine = errorStyle.Render(truncateRight(m.flashText, max(10, l.W-4)))
 	}
-	hints := dimStyle.Render("←/→ select · enter open · 1-3 jump · ? help · q quit")
+	hints := dimStyle.Render("←/→ select · enter open · 1-4 jump · ? help · q quit")
 
-	// Card width: three cards + two 2-cell gaps inside the frame.
-	cardW := (l.W - 4 - 4) / 3
-	if cardW > 38 {
-		cardW = 38
+	// Card width: four cards + three 2-cell gaps inside the frame.
+	cardW := (l.W - 4 - 6) / 4
+	if cardW > 34 {
+		cardW = 34
 	}
 	// Logo height from terminal height; card = logo + blank + 4 text
 	// lines + 2 border rows, page adds head/status/hints + gaps (6).
@@ -140,6 +140,8 @@ func shortTag(p core.Platform) string {
 		return "TG"
 	case core.PlatformWhatsApp:
 		return "WA"
+	case core.PlatformLocal:
+		return "LO"
 	default:
 		return "Z"
 	}
@@ -157,7 +159,7 @@ func (m Model) configured(p core.Platform) bool {
 func (m Model) cardStats(p core.Platform) (string, int, int) {
 	if p == core.PlatformAll {
 		online, chats, unread := 0, 0, 0
-		for _, q := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp} {
+		for _, q := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal} {
 			if st := m.platState[q]; st != nil {
 				if m.configured(q) && st.ready && st.err == nil {
 					online++
@@ -177,10 +179,22 @@ func (m Model) cardStats(p core.Platform) (string, int, int) {
 		if p == core.PlatformTelegram {
 			return "add keys to .env", chats, unread
 		}
+		if p == core.PlatformLocal {
+			return "LOCAL_ENABLED=0", chats, unread
+		}
 		return "disabled in .env", chats, unread
 	}
 	if st == nil {
 		return "not configured", chats, unread
+	}
+	if p == core.PlatformLocal {
+		if pc, ok := m.adapters[p].(interface{ PeerCount() int }); ok {
+			n := pc.PeerCount()
+			if n == 0 {
+				return "no peers nearby yet", chats, unread
+			}
+			return pluralize(n, "peer") + " nearby", chats, unread
+		}
 	}
 	account := st.selfName
 	if account == "" {

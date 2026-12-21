@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/SaiArnav/ZetaChat/adapters/local"
 	"github.com/SaiArnav/ZetaChat/adapters/telegram"
 	"github.com/SaiArnav/ZetaChat/adapters/whatsapp"
 	"github.com/SaiArnav/ZetaChat/config"
@@ -45,7 +46,7 @@ func main() {
 	// Library logs go to ~/.zetachat/zetachat.log — never to the
 	// terminal the TUI owns.
 	logOut := applog.Setup(cfg.DataDir)
-	adapters := buildAdapters(cfg)
+	adapters := buildAdapters(cfg, store)
 	if a, ok := adapters[core.PlatformWhatsApp].(*whatsapp.Adapter); ok {
 		a.SetLogWriter(logOut)
 	}
@@ -64,13 +65,18 @@ func main() {
 }
 
 // buildAdapters instantiates every enabled platform adapter.
-func buildAdapters(cfg *config.Config) map[core.Platform]core.LiveMessenger {
-	out := make(map[core.Platform]core.LiveMessenger, 2)
+func buildAdapters(cfg *config.Config, store *storage.Store) map[core.Platform]core.LiveMessenger {
+	out := make(map[core.Platform]core.LiveMessenger, 3)
 
 	if cfg.AppID != 0 && cfg.AppHash != "" {
 		out[core.PlatformTelegram] = telegram.New(
 			cfg.AppID, cfg.AppHash, cfg.SessionPath, nil,
 		)
+	}
+	if cfg.LocalEnabled {
+		out[core.PlatformLocal] = local.New(local.Options{
+			DataDir: cfg.DataDir, DisplayName: cfg.LocalName, Store: store,
+		})
 	}
 	if cfg.WhatsAppEnabled {
 		out[core.PlatformWhatsApp] = whatsapp.New(

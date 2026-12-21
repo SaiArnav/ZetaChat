@@ -85,3 +85,78 @@ func TestChatCountsGroupedByPlatform(t *testing.T) {
 		t.Errorf("whatsapp counts = %+v, want 1 chat/5 unread", got)
 	}
 }
+
+func TestSaveMessagesDedupeAndAttachments(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "cache.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ts := time.Unix(1700000000, 0).UTC()
+	msg := core.Message{
+		ID: "wa-M1", Platform: core.PlatformWhatsApp, ChatID: "wa-91@s.whatsapp.net",
+		Text: "look", Timestamp: ts,
+		Sender:      core.User{ID: "91@s.whatsapp.net", DisplayName: "Priya", Handle: "+91"},
+		Attachments: []core.Attachment{{FileName: "photo.jpg", MimeType: "image/jpeg", SizeBytes: 42}},
+	}
+	// Same message re-delivered (history + live) with less metadata:
+	// one row, known fields preserved.
+	dupe := msg
+	dupe.Text = ""
+	dupe.Sender = core.User{}
+	dupe.Attachments = nil
+	if err := s.SaveMessages([]core.Message{msg, dupe}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveMessages([]core.Message{dupe}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.CachedMessagesFor(core.PlatformWhatsApp, msg.ChatID)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("cached = %+v err=%v, want 1 deduped row", got, err)
+	}
+	if got[0].Text != "look" || got[0].Sender.DisplayName != "Priya" || got[0].Sender.Handle != "+91" {
+		t.Errorf("fields lost on dupe upsert: %+v", got[0])
+	}
+	if len(got[0].Attachments) != 1 || got[0].Attachments[0].FileName != "photo.jpg" {
+		t.Errorf("attachments lost: %+v", got[0].Attachments)
+	}
+	found, err := s.SearchMessages(core.PlatformWhatsApp, "LOOK", 0)
+	if err != nil || len(found) != 1 || found[0].ChatID != msg.ChatID {
+		t.Errorf("search = %+v err=%v", found, err)
+	}
+}
+
+func TestSaveChatsMonotonicAndPhone(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "cache.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ts := time.Unix(1700000000, 0).UTC()
+	full := core.Chat{
+		ID: "wa-91@s.whatsapp.net", Platform: core.PlatformWhatsApp,
+		Name: "Priya Sharma", Phone: "+919876543210", UpdatedAt: ts,
+		LastMessage: &core.Message{Text: "hello", Timestamp: ts, Sender: core.User{DisplayName: "Priya Sharma"}},
+	}
+	if err := s.SaveChats([]core.Chat{full}); err != nil {
+		t.Fatal(err)
+	}
+	// A stale partial snapshot (group-list style: no preview, older
+	// time, no phone) must not erase name/phone/preview/activity.
+	stale := core.Chat{ID: full.ID, Platform: core.PlatformWhatsApp, UpdatedAt: ts.Add(-time.Hour)}
+	if err := s.SaveChats([]core.Chat{stale}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.CachedChatsFor(core.PlatformWhatsApp)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("cached = %+v err=%v", got, err)
+	}
+	c := got[0]
+	if c.Name != "Priya Sharma" || c.Phone != "+919876543210" || !c.UpdatedAt.Equal(ts) {
+		t.Errorf("chat regressed: %+v", c)
+	}
+	if c.LastMessage == nil || c.LastMessage.Text != "hello" {
+		t.Errorf("preview erased: %+v", c.LastMessage)
+	}
+}

@@ -27,6 +27,8 @@ func logoPixel(p core.Platform, x, y float64) string {
 		return telegramPixel(x, y)
 	case core.PlatformWhatsApp:
 		return whatsAppPixel(x, y)
+	case core.PlatformLocal:
+		return localPixel(x, y)
 	default:
 		return inboxPixel(x, y)
 	}
@@ -97,6 +99,34 @@ func handset(x, y float64) bool {
 		poly[i] = pt{0.5 + (q.x-0.5)*0.78, 0.47 + (q.y-0.47)*0.78}
 	}
 	return inPolygon(x, y, poly)
+}
+
+// Local: white house with a signal dot, on an amber rounded square.
+func localPixel(x, y float64) string {
+	if !inRoundedRect(x, y, 0.03, 0.05, 0.97, 0.95, 0.14) {
+		return colBg
+	}
+	// Roof: thick chevron.
+	if distToSegment(x, y, pt{0.16, 0.52}, pt{0.5, 0.18}) < 0.055 ||
+		distToSegment(x, y, pt{0.5, 0.18}, pt{0.84, 0.52}) < 0.055 {
+		return "#FFFFFF"
+	}
+	// Walls.
+	if (x > 0.24 && x < 0.31 || x > 0.69 && x < 0.76) && y > 0.46 && y < 0.84 {
+		return "#FFFFFF"
+	}
+	if y > 0.77 && y < 0.84 && x > 0.24 && x < 0.76 {
+		return "#FFFFFF"
+	}
+	// Signal dot + arc inside.
+	if dist(x, y, 0.5, 0.68) < 0.055 {
+		return "#FFFFFF"
+	}
+	d := dist(x, y, 0.5, 0.68)
+	if d > 0.12 && d < 0.165 && y < 0.68 {
+		return "#FFFFFF"
+	}
+	return colLocal
 }
 
 // Inbox: white envelope on an ember rounded square.
