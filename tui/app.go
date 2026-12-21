@@ -279,6 +279,7 @@ func (m Model) Init() tea.Cmd {
 			waitReady(p, a),
 			watchUpdates(p, a),
 			watchQRCmd(p, a),
+			watchPresence(p, a),
 		)
 	}
 	return tea.Batch(cmds...)
@@ -316,6 +317,22 @@ func watchUpdates(p core.Platform, a core.LiveMessenger) tea.Cmd {
 			return nil
 		}
 		return liveMsg{msg: msg}
+	}
+}
+
+// watchPresence relays live peer join/leave events (Local discovery)
+// into the UI, re-armed after every event like watchUpdates.
+func watchPresence(p core.Platform, a core.LiveMessenger) tea.Cmd {
+	ps, ok := a.(core.PresenceStreamer)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		ev, ok := <-ps.Presence()
+		if !ok {
+			return nil
+		}
+		return presenceMsg{ev: ev}
 	}
 }
 
@@ -411,6 +428,7 @@ type searchResultMsg struct {
 	err   error
 }
 type liveMsg struct{ msg core.Message }
+type presenceMsg struct{ ev core.PresenceEvent }
 
 // openChatDebouncedMsg fires after sidebar movement settles.
 type openChatDebouncedMsg struct{ gen int }
@@ -712,6 +730,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case liveMsg:
 		return m.handleLive(msg.msg)
 
+	case presenceMsg:
+		return m.handlePresence(msg.ev)
+
 	case tea.MouseMsg:
 		return m.handleMouse(msg)
 	}
@@ -891,6 +912,57 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// handlePresence applies a live peer join/leave (Local) to the UI:
+// home card counts, merged inbox, and the open Local/Inbox list all
+// update in place — no navigation, no manual refresh. The chat row
+// itself stays after a leave (history remains readable offline).
+func (m Model) handlePresence(ev core.PresenceEvent) (tea.Model, tea.Cmd) {
+	var rearm tea.Cmd
+	if a := m.adapters[ev.Platform]; a != nil {
+		rearm = watchPresence(ev.Platform, a)
+	}
+	// Fold into allChats (counts + palette) preserving unread/preview.
+	found := false
+	for i, c := range m.allChats {
+		if c.ID == ev.Chat.ID && c.Platform == ev.Platform {
+			if ev.Chat.Name != "" {
+				m.allChats[i].Name = ev.Chat.Name
+			}
+			found = true
+		}
+	}
+	if !found && ev.Online {
+		m.allChats = append(m.allChats, ev.Chat)
+	}
+	m.recountPlatforms()
+	// Open list: insert a newly-seen peer live when viewing Local/Inbox.
+	if ev.Online && m.stage == stageReady &&
+		(m.activePlat == ev.Platform || m.activePlat == core.PlatformAll) {
+		inList := false
+		for _, c := range m.chats {
+			if c.ID == ev.Chat.ID && c.Platform == ev.Platform {
+				inList = true
+			}
+		}
+		if !inList {
+			keepID := m.currentChatID()
+			m.chats = append(m.chats, ev.Chat)
+			sortChatsByRecency(m.chats)
+			for i, c := range m.chats {
+				if c.ID == keepID {
+					m.chatIdx = i
+					break
+				}
+			}
+			m = m.refreshMessagesView()
+		}
+	}
+	if ev.Online && ev.Chat.Name != "" {
+		m.flash(metaName(ev.Platform)+" · "+ev.Chat.Name+" is nearby", false)
+	}
+	return m, rearm
 }
 
 // handleLive routes an incoming live message.

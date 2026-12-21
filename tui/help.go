@@ -16,7 +16,7 @@ func (m Model) helpView() string {
 		{"/", "search messages in this chat"},
 		{"ctrl+k", "jump to chat / action palette"},
 		{"e", "edit latest queued message"},
-		{"r", "retry latest failed message"},
+		{"r", "retry failed message · rescan Local peers (home/Local list)"},
 		{"d", "delete latest queued/failed message"},
 		{"M", "toggle mouse (for text selection)"},
 		{"g / G", "top / bottom of messages"},

@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net"
 	"os"
@@ -39,7 +40,8 @@ const (
 	RoomChatID   = chatPrefix + "room"
 	defaultDisc  = 47821
 	maxFrame     = 24 << 20 // 24 MiB encrypted frame cap (files included)
-	peerExpiry   = 15 * time.Second
+	peerExpiry   = 12 * time.Second
+	netCheckTick = 2 * time.Second
 	announceTick = 3 * time.Second
 )
 
@@ -56,6 +58,16 @@ type Options struct {
 	// Dial overrides TCP dialing (tests use net.Pipe where loopback TCP
 	// is unavailable). Nil = net.DialTimeout.
 	Dial func(addr string) (net.Conn, error)
+	// Interfaces overrides local IPv4 interface enumeration (tests
+	// simulate Wi-Fi switches). Nil = real interfaces.
+	Interfaces func() []IfaceAddr
+}
+
+// IfaceAddr is one local IPv4 address + subnet mask, used for
+// subnet-directed broadcast and network-change detection.
+type IfaceAddr struct {
+	IP   net.IP
+	Mask net.IPMask
 }
 
 type peer struct {
@@ -64,6 +76,7 @@ type peer struct {
 	Addr     string // host:port of TCP listener
 	Pub      []byte // P-256 public key bytes
 	LastSeen time.Time
+	Manual   bool // AddPeer: exempt from expiry / network-drop
 }
 
 type identity struct {
@@ -86,6 +99,8 @@ type Adapter struct {
 	seen     map[string]bool
 	ready    chan struct{}
 	updates  chan core.Message
+	presence chan core.PresenceEvent
+	ifaceKey string // snapshot of interface IPs at last check
 	ctx      context.Context
 	cancel   context.CancelFunc
 	tcpLn    net.Listener
@@ -103,11 +118,30 @@ func New(opts Options) *Adapter {
 		peers: map[string]*peer{}, chats: map[string]core.Chat{},
 		messages: map[string][]core.Message{}, seen: map[string]bool{},
 		ready: make(chan struct{}), updates: make(chan core.Message, 256),
+		presence: make(chan core.PresenceEvent, 64),
 	}
 }
 
 func (a *Adapter) PlatformName() core.Platform { return core.PlatformLocal }
 func (a *Adapter) Updates() <-chan core.Message { return a.updates }
+
+// Presence streams peer join/leave events for live UI refresh.
+func (a *Adapter) Presence() <-chan core.PresenceEvent { return a.presence }
+
+// Refresh rescans now: re-checks the network (rebinding discovery if
+// it changed) and bursts announcements so peers answer immediately.
+func (a *Adapter) Refresh() {
+	if !a.checkNetwork() {
+		a.mu.Lock()
+		down := a.udpConn == nil && !a.opts.DisableDisc && a.ctx != nil
+		a.mu.Unlock()
+		if down {
+			a.startDiscovery() // retry a failed bind; bursts itself
+			return
+		}
+	}
+	a.announceBurst()
+}
 func (a *Adapter) Ready() <-chan struct{}       { return a.ready }
 func (a *Adapter) AuthErr() error {
 	a.mu.Lock()
@@ -126,9 +160,11 @@ func (a *Adapter) SelfName() string {
 // PeerCount reports currently-discovered nearby peers (card presence).
 func (a *Adapter) PeerCount() int {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.pruneLocked()
-	return len(a.peers)
+	removed := a.pruneLocked()
+	n := len(a.peers)
+	a.mu.Unlock()
+	a.emitLeaves(removed)
+	return n
 }
 
 // TCPAddr is the listening address (tests / manual peering).
@@ -154,9 +190,14 @@ func (a *Adapter) Identity() (string, string, []byte) {
 // AddPeer registers a peer manually (loopback tests, future QR/manual add).
 func (a *Adapter) AddPeer(id, name, addr string, pub []byte) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.peers[id] = &peer{ID: id, Name: name, Addr: addr, Pub: pub, LastSeen: time.Now().Add(time.Hour)}
-	a.ensureChatLocked(chatPrefix+id, name, false)
+	_, known := a.peers[id]
+	a.peers[id] = &peer{ID: id, Name: name, Addr: addr, Pub: pub, LastSeen: time.Now(), Manual: true}
+	c := a.ensureChatLocked(chatPrefix+id, name, false)
+	n := len(a.peers)
+	a.mu.Unlock()
+	if !known {
+		a.emitPresence(c, true, n)
+	}
 }
 
 func (a *Adapter) Login() error {
@@ -216,8 +257,11 @@ func (a *Adapter) run() {
 	a.mu.Unlock()
 	go a.acceptLoop(ln)
 	if !a.opts.DisableDisc {
+		a.ifaceKey = ifaceSnapshot(a.interfaces())
 		a.startDiscovery()
+		go a.networkMonitor()
 	}
+	go a.peerReaper()
 	close(a.ready)
 }
 
@@ -324,11 +368,57 @@ func (a *Adapter) ensureChatLocked(id, name string, group bool) core.Chat {
 	return c
 }
 
-func (a *Adapter) pruneLocked() {
+// pruneLocked drops peers silent past peerExpiry, returning them so
+// callers can emit leave events after unlocking.
+func (a *Adapter) pruneLocked() []*peer {
 	now := time.Now()
+	var removed []*peer
 	for id, p := range a.peers {
-		if now.Sub(p.LastSeen) > peerExpiry && p.LastSeen.Before(now) {
+		if !p.Manual && now.Sub(p.LastSeen) > peerExpiry {
 			delete(a.peers, id)
+			removed = append(removed, p)
+		}
+	}
+	return removed
+}
+
+func (a *Adapter) emitPresence(c core.Chat, online bool, peerCount int) {
+	select {
+	case a.presence <- core.PresenceEvent{Platform: core.PlatformLocal, Chat: c, Online: online, PeerCount: peerCount}:
+	default: // UI not listening yet; next event/render reconciles
+	}
+}
+
+func (a *Adapter) emitLeaves(removed []*peer) {
+	if len(removed) == 0 {
+		return
+	}
+	a.mu.Lock()
+	n := len(a.peers)
+	chats := make([]core.Chat, 0, len(removed))
+	for _, p := range removed {
+		chats = append(chats, a.ensureChatLocked(chatPrefix+p.ID, p.Name, false))
+	}
+	a.mu.Unlock()
+	for _, c := range chats {
+		a.emitPresence(c, false, n)
+	}
+}
+
+// peerReaper expires silent peers promptly and notifies the UI, so a
+// friend closing ZetaChat disappears live instead of lingering.
+func (a *Adapter) peerReaper() {
+	ticker := time.NewTicker(netCheckTick)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-a.ctx.Done():
+			return
+		case <-ticker.C:
+			a.mu.Lock()
+			removed := a.pruneLocked()
+			a.mu.Unlock()
+			a.emitLeaves(removed)
 		}
 	}
 }
@@ -337,8 +427,9 @@ func (a *Adapter) pruneLocked() {
 // sorted by last activity.
 func (a *Adapter) Chats() ([]core.Chat, error) {
 	a.mu.Lock()
+	removed := a.pruneLocked()
+	defer a.emitLeaves(removed)
 	defer a.mu.Unlock()
-	a.pruneLocked()
 	a.ensureChatLocked(RoomChatID, "Local room", true)
 	for _, p := range a.peers {
 		a.ensureChatLocked(chatPrefix+p.ID, p.Name, false)
@@ -506,6 +597,26 @@ func (a *Adapter) serveConn(conn net.Conn) {
 	if err != nil {
 		return
 	}
+	if pub, err := base64.StdEncoding.DecodeString(peerHello.Pub); err == nil {
+		if host, _, err := net.SplitHostPort(conn.RemoteAddr().String()); err == nil && host != "" {
+			// Their TCP port is unknown from an inbound conn; keep any
+			// discovered addr, else record host so presence shows.
+			a.mu.Lock()
+			existing := a.peers[peerHello.ID]
+			addr := host
+			if existing != nil && existing.Addr != "" {
+				addr = existing.Addr
+			}
+			known := existing != nil
+			a.peers[peerHello.ID] = &peer{ID: peerHello.ID, Name: peerHello.Name, Addr: addr, Pub: pub, LastSeen: time.Now(), Manual: known && existing.Manual}
+			c := a.ensureChatLocked(chatPrefix+peerHello.ID, peerHello.Name, false)
+			n := len(a.peers)
+			a.mu.Unlock()
+			if !known {
+				a.emitPresence(c, true, n)
+			}
+		}
+	}
 	for {
 		payload, err := readFrame(br, gcm)
 		if err != nil {
@@ -617,7 +728,8 @@ func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath
 	}
 
 	a.mu.Lock()
-	a.pruneLocked()
+	removed := a.pruneLocked()
+	defer a.emitLeaves(removed)
 	var targets []*peer
 	if wm.Room {
 		for _, p := range a.peers {
@@ -722,10 +834,21 @@ type announce struct {
 }
 
 func (a *Adapter) startDiscovery() {
+	// Close the old socket first: rebinding the same port while it is
+	// still bound fails with "address already in use".
+	a.mu.Lock()
+	old := a.udpConn
+	a.udpConn = nil
+	a.mu.Unlock()
+	if old != nil {
+		old.Close()
+	}
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: a.opts.DiscoveryPort})
 	if err != nil {
 		// Discovery unavailable (port taken / restricted): Local still
 		// works for known peers; don't fail the whole platform.
+		// Refresh()/network change retries the bind.
+		log.Printf("local: discovery listen failed: %v", err)
 		return
 	}
 	a.mu.Lock()
@@ -733,6 +856,7 @@ func (a *Adapter) startDiscovery() {
 	a.mu.Unlock()
 	go a.discoveryRead(conn)
 	go a.discoveryAnnounce(conn)
+	a.announceBurst()
 }
 
 func (a *Adapter) discoveryRead(conn *net.UDPConn) {
@@ -749,34 +873,162 @@ func (a *Adapter) discoveryRead(conn *net.UDPConn) {
 func (a *Adapter) discoveryAnnounce(conn *net.UDPConn) {
 	ticker := time.NewTicker(announceTick)
 	defer ticker.Stop()
-	send := func() {
-		a.mu.Lock()
-		ln := a.tcpLn
-		me := announce{V: 1, ID: a.id, Name: a.name,
-			Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes())}
-		a.mu.Unlock()
-		if ln == nil {
-			return
-		}
-		me.TCP = ln.Addr().(*net.TCPAddr).Port
-		data, _ := json.Marshal(me)
-		targets := []string{fmt.Sprintf("255.255.255.255:%d", a.opts.DiscoveryPort)}
-		targets = append(targets, a.opts.AnnounceTo...)
-		for _, t := range targets {
-			if addr, err := net.ResolveUDPAddr("udp4", t); err == nil {
-				conn.WriteToUDP(data, addr)
-			}
-		}
-	}
-	send()
 	for {
 		select {
 		case <-a.ctx.Done():
 			return
 		case <-ticker.C:
-			send()
+			a.announceNow()
 		}
 	}
+}
+
+// interfaces lists usable local IPv4 addresses (up, non-loopback).
+func (a *Adapter) interfaces() []IfaceAddr {
+	if a.opts.Interfaces != nil {
+		return a.opts.Interfaces()
+	}
+	var out []IfaceAddr
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return out
+	}
+	for _, ifc := range ifaces {
+		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := ifc.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, ad := range addrs {
+			ipnet, ok := ad.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip4 := ipnet.IP.To4()
+			if ip4 == nil || ip4.IsLinkLocalUnicast() {
+				continue
+			}
+			out = append(out, IfaceAddr{IP: ip4, Mask: ipnet.Mask})
+		}
+	}
+	return out
+}
+
+func ifaceSnapshot(ifaces []IfaceAddr) string {
+	parts := make([]string, 0, len(ifaces))
+	for _, ia := range ifaces {
+		parts = append(parts, ia.IP.String()+"/"+net.IP(ia.Mask).String())
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ",")
+}
+
+// broadcastTargets: global broadcast PLUS each subnet's directed
+// broadcast. On Windows with several interfaces the global broadcast
+// often leaves via the wrong adapter; directed broadcasts reach the
+// Wi-Fi/hotspot subnet the peer is actually on.
+func (a *Adapter) broadcastTargets() []string {
+	targets := []string{fmt.Sprintf("255.255.255.255:%d", a.opts.DiscoveryPort)}
+	seen := map[string]bool{targets[0]: true}
+	for _, ia := range a.interfaces() {
+		ip4 := ia.IP.To4()
+		if ip4 == nil || len(ia.Mask) != net.IPv4len {
+			continue
+		}
+		bc := make(net.IP, net.IPv4len)
+		for i := 0; i < net.IPv4len; i++ {
+			bc[i] = ip4[i] | ^ia.Mask[i]
+		}
+		t := fmt.Sprintf("%s:%d", bc.String(), a.opts.DiscoveryPort)
+		if !seen[t] {
+			seen[t] = true
+			targets = append(targets, t)
+		}
+	}
+	return append(targets, a.opts.AnnounceTo...)
+}
+
+// announceNow sends one discovery datagram to every broadcast target.
+func (a *Adapter) announceNow() {
+	a.mu.Lock()
+	conn, ln := a.udpConn, a.tcpLn
+	a.mu.Unlock()
+	if conn == nil || ln == nil {
+		return
+	}
+	data := a.announceBytes()
+	for _, t := range a.broadcastTargets() {
+		if addr, err := net.ResolveUDPAddr("udp4", t); err == nil {
+			conn.WriteToUDP(data, addr)
+		}
+	}
+}
+
+// announceBurst announces immediately a few times so a peer who just
+// joined (or a network that just changed) is found in ~1s, not on the
+// next 3s tick.
+func (a *Adapter) announceBurst() {
+	if a.opts.DisableDisc || a.ctx == nil {
+		return
+	}
+	go func() {
+		a.announceNow()
+		for _, d := range []time.Duration{300 * time.Millisecond, 700 * time.Millisecond} {
+			select {
+			case <-a.ctx.Done():
+				return
+			case <-time.After(d):
+				a.announceNow()
+			}
+		}
+	}()
+}
+
+// networkMonitor watches for Wi-Fi switches (college Wi-Fi -> hotspot):
+// the discovery socket and peer table from the old network are useless
+// on the new one, so rebind + re-announce the moment IPs change.
+func (a *Adapter) networkMonitor() {
+	ticker := time.NewTicker(netCheckTick)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-a.ctx.Done():
+			return
+		case <-ticker.C:
+			a.checkNetwork()
+		}
+	}
+}
+
+// checkNetwork detects an interface-IP change and, on change, drops
+// old-network peers, rebinds discovery, and bursts announcements.
+// Returns true when a change was handled.
+func (a *Adapter) checkNetwork() bool {
+	if a.opts.DisableDisc {
+		return false
+	}
+	snap := ifaceSnapshot(a.interfaces())
+	a.mu.Lock()
+	if snap == a.ifaceKey {
+		a.mu.Unlock()
+		return false
+	}
+	old := a.ifaceKey
+	a.ifaceKey = snap
+	var removed []*peer
+	for id, p := range a.peers {
+		if !p.Manual {
+			delete(a.peers, id)
+			removed = append(removed, p)
+		}
+	}
+	a.mu.Unlock()
+	log.Printf("local: network changed (%q -> %q); rescanning for peers", old, snap)
+	a.emitLeaves(removed)
+	a.startDiscovery() // rebinds socket + bursts
+	return true
 }
 
 // handleAnnounce registers a peer from one discovery datagram.
@@ -791,9 +1043,17 @@ func (a *Adapter) handleAnnounce(data []byte, srcIP string) {
 	}
 	addr := net.JoinHostPort(srcIP, fmt.Sprint(ann.TCP))
 	a.mu.Lock()
-	a.peers[ann.ID] = &peer{ID: ann.ID, Name: ann.Name, Addr: addr, Pub: pub, LastSeen: time.Now()}
-	a.ensureChatLocked(chatPrefix+ann.ID, ann.Name, false)
+	existing := a.peers[ann.ID]
+	changed := existing == nil || existing.Addr != addr || existing.Name != ann.Name
+	manual := existing != nil && existing.Manual
+	a.peers[ann.ID] = &peer{ID: ann.ID, Name: ann.Name, Addr: addr, Pub: pub, LastSeen: time.Now(), Manual: manual}
+	c := a.ensureChatLocked(chatPrefix+ann.ID, ann.Name, false)
+	n := len(a.peers)
 	a.mu.Unlock()
+	if changed {
+		log.Printf("local: peer nearby: %s (%s)", ann.Name, addr)
+		a.emitPresence(c, true, n)
+	}
 }
 
 // announceBytes builds this adapter's discovery datagram.

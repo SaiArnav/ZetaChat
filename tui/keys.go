@@ -204,6 +204,15 @@ func (m Model) dashCardAt() core.Platform {
 	return cards[m.dashIdx]
 }
 
+// refreshLocal rescans for nearby Local peers now (re-announce +
+// network re-check) instead of waiting for the discovery timer.
+func (m *Model) refreshLocal() {
+	if a, ok := m.adapters[core.PlatformLocal].(core.Refresher); ok {
+		a.Refresh()
+		m.flash("Local · scanning for nearby peers…", false)
+	}
+}
+
 func (m Model) handleDashboardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	cards := dashCards()
 	n := len(cards)
@@ -214,6 +223,8 @@ func (m Model) handleDashboardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		m.quitting = true
 		return m, tea.Quit
+	case "r":
+		m.refreshLocal()
 	case "down", "j", "right", "l":
 		if n > 0 {
 			m.dashIdx = (m.dashIdx + 1) % n
@@ -265,6 +276,11 @@ func (m Model) selectPlatform(p core.Platform) (tea.Model, tea.Cmd) {
 		// Still enter with cached chats so history + outbox stay usable
 		// offline; the footer shows the offline state.
 		m.flash(metaName(p)+" offline ("+st.err.Error()+") — cached chats", true)
+	}
+	if p == core.PlatformLocal {
+		if r, ok := a.(core.Refresher); ok {
+			r.Refresh() // announce burst: peers answer immediately
+		}
 	}
 	m.activePlat = p
 	m.stage = stageLoading
@@ -345,6 +361,14 @@ func (m Model) handleSidebarKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.narrowChat = true
 			m.openGen++
 			return m, openChatCmd(m)
+		}
+	case "r":
+		if m.activePlat == core.PlatformLocal || m.activePlat == core.PlatformAll {
+			m.refreshLocal()
+			if m.activePlat == core.PlatformAll {
+				return m, loadAllChatsCmd(m)
+			}
+			return m, loadChatsCmd(m.activeAdapter(), m.store)
 		}
 	case "R":
 		if m.activePlat == core.PlatformAll {

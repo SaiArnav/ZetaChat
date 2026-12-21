@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -27,10 +28,14 @@ func (m Model) dashboardView() string {
 	if q := m.outboxQueued + m.outboxFailed; q > 0 {
 		statusLine += dimStyle.Render(fmt.Sprintf("  ·  %d queued", q))
 	}
-	if m.flashText != "" && m.flashIsErr {
-		statusLine = errorStyle.Render(truncateRight(m.flashText, max(10, l.W-4)))
+	if m.flashText != "" && time.Now().Before(m.flashUntil) {
+		if m.flashIsErr {
+			statusLine = errorStyle.Render(truncateRight(m.flashText, max(10, l.W-4)))
+		} else {
+			statusLine = flashStyle.Render(truncateRight(m.flashText, max(10, l.W-4)))
+		}
 	}
-	hints := dimStyle.Render("←/→ select · enter open · 1-4 jump · ? help · q quit")
+	hints := dimStyle.Render("←/→ select · enter open · 1-4 jump · r scan local · ? help · q quit")
 
 	// Card width: four cards + three 2-cell gaps inside the frame.
 	cardW := (l.W - 4 - 6) / 4

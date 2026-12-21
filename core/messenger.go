@@ -63,6 +63,29 @@ type QRStreamer interface {
 	QRCodes() <-chan string
 }
 
+// PresenceEvent reports a peer/chat appearing or disappearing live
+// (Local discovery). Chat is the affected conversation; PeerCount is
+// the adapter's current nearby-peer total after the change.
+type PresenceEvent struct {
+	Platform  Platform
+	Chat      Chat
+	Online    bool
+	PeerCount int
+}
+
+// PresenceStreamer is an optional adapter capability: live peer
+// join/leave events so the UI refreshes like a live message arrival,
+// with no navigation or manual reload.
+type PresenceStreamer interface {
+	Presence() <-chan PresenceEvent
+}
+
+// Refresher is an optional adapter capability: rescan now (Local:
+// re-announce + re-check the network) instead of waiting for a timer.
+type Refresher interface {
+	Refresh()
+}
+
 // Reconnector is an optional adapter capability: tear down a failed
 // connection attempt and start a fresh one (pairing-screen retry).
 type Reconnector interface {

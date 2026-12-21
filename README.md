@@ -49,6 +49,13 @@ history — all from your terminal.
   `~/.zetachat/local-identity.json`; set `LOCAL_NAME=Your Name` in
   `.env` to choose the name, `LOCAL_ENABLED=0` to disable. Messages to
   an offline peer queue in the outbox and deliver when they reappear.
+  Discovery refreshes **live, like WhatsApp/Telegram**: peers appear
+  and disappear on the home card and in the Local list automatically,
+  switching Wi-Fi (e.g. college Wi-Fi → phone hotspot) is detected
+  within seconds and rescanned on the new network, and pressing `r`
+  on the home page or in Local forces an immediate rescan. Note
+  college/office Wi-Fi often blocks device-to-device traffic (AP
+  isolation) — use a phone hotspot there.
   **Windows firewall:** on first run, allow ZetaChat on **private**
   networks when prompted, or peers won't be discovered.
 - **CLI** — `chats`, `open`, `search`, `send`, `whoami`, `outbox` with
