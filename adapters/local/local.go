@@ -122,7 +122,7 @@ func New(opts Options) *Adapter {
 	}
 }
 
-func (a *Adapter) PlatformName() core.Platform { return core.PlatformLocal }
+func (a *Adapter) PlatformName() core.Platform  { return core.PlatformLocal }
 func (a *Adapter) Updates() <-chan core.Message { return a.updates }
 
 // Presence streams peer join/leave events for live UI refresh.
@@ -142,7 +142,7 @@ func (a *Adapter) Refresh() {
 	}
 	a.announceBurst()
 }
-func (a *Adapter) Ready() <-chan struct{}       { return a.ready }
+func (a *Adapter) Ready() <-chan struct{} { return a.ready }
 func (a *Adapter) AuthErr() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

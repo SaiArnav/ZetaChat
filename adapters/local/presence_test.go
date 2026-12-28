@@ -2,10 +2,10 @@ package local
 
 import (
 	"context"
-	"sync"
 	"encoding/base64"
 	"encoding/json"
 	"net"
+	"sync"
 	"testing"
 	"time"
 

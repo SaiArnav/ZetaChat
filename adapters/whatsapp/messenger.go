@@ -3,19 +3,13 @@ package whatsapp
 import (
 	"context"
 	"fmt"
-	"mime"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"go.mau.fi/whatsmeow"
-	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -26,26 +20,13 @@ import (
 // there, so nothing is lost when the window trims.
 const memoryWindow = 1000
 
-// Login waits until pairing + connecting finished.
+// Login waits until connecting finished and reports the outcome.
 func (a *Adapter) Login() error {
-	if a.ctx == nil {
-		return ErrNotAuthorized
+	<-a.Ready()
+	if err := a.AuthErr(); err != nil {
+		return err
 	}
-	ctx, cancel := context.WithCancel(a.ctx)
-	defer cancel()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-a.Ready():
-	}
-
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.runErr != nil {
-		return a.runErr
-	}
-	if !a.paired {
+	if !a.isPaired() {
 		return ErrNotAuthorized
 	}
 	return nil
@@ -65,8 +46,8 @@ func (a *Adapter) Logout() error {
 	}
 	a.mu.Lock()
 	a.paired = false
-	a.authed = false
 	a.mu.Unlock()
+	a.markFailed(core.ErrNeedsLink)
 	return nil
 }
 
@@ -107,7 +88,7 @@ func sortChats(chats []core.Chat) {
 	})
 }
 
-// Messages returns the full locally stored history for one chat,
+// Messages returns the newest locally stored history for one chat,
 // oldest first: persisted messages merged with the in-memory window,
 // deduped by message ID. Opening a chat also asks the phone for the
 // next older chunk (on-demand history sync) when connected; the
@@ -127,7 +108,7 @@ func (a *Adapter) Messages(chatID string) ([]core.Message, error) {
 
 	var stored []core.Message
 	if cache != nil {
-		if msgs, err := cache.CachedMessagesFor(core.PlatformWhatsApp, chatIDPrefix+jid); err == nil {
+		if msgs, err := cache.RecentMessages(a.plat, chatIDPrefix+jid, memoryWindow); err == nil {
 			stored = msgs
 		} else {
 			a.logf("whatsapp cache read %s: %v", chatID, err)
@@ -222,95 +203,6 @@ func (a *Adapter) requestOlderHistory(chatID string, msgs []core.Message) {
 	}()
 }
 
-// SendMessage delivers a text message to a chat JID.
-func (a *Adapter) SendMessage(chatID string, text string) error {
-	return a.SendMessageWithClientID(chatID, text, "", "")
-}
-
-// SendMessageWithClientID sends with the outbox client ID as the WhatsApp
-// message ID, so a crash-and-retry reuses the same ID and WhatsApp dedupes
-// it. attachmentPath, when set, is uploaded and sent as a document with
-// the text as caption.
-func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error {
-	if err := core.GateSend(chatID, text); err != nil {
-		return err
-	}
-	a.mu.Lock()
-	client, paired := a.client, a.paired
-	a.mu.Unlock()
-	if !paired || client == nil {
-		return ErrNotAuthorized
-	}
-	if strings.TrimSpace(text) == "" && attachmentPath == "" {
-		return fmt.Errorf("whatsapp: empty message")
-	}
-
-	jid, err := parseJID(strings.TrimPrefix(chatID, chatIDPrefix))
-	if err != nil {
-		return err
-	}
-
-	msg := &waE2E.Message{Conversation: proto.String(text)}
-	if attachmentPath != "" {
-		data, err := os.ReadFile(attachmentPath)
-		if err != nil {
-			return fmt.Errorf("whatsapp: read attachment: %w", err)
-		}
-		resp, err := client.Upload(a.context(), data, whatsmeow.MediaDocument)
-		if err != nil {
-			return fmt.Errorf("whatsapp: upload attachment: %w", err)
-		}
-		mimeType := mime.TypeByExtension(filepath.Ext(attachmentPath))
-		if mimeType == "" {
-			mimeType = "application/octet-stream"
-		}
-		msg = &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
-			URL:           proto.String(resp.URL),
-			DirectPath:    proto.String(resp.DirectPath),
-			MediaKey:      resp.MediaKey,
-			FileSHA256:    resp.FileSHA256,
-			FileEncSHA256: resp.FileEncSHA256,
-			FileLength:    proto.Uint64(resp.FileLength),
-			Mimetype:      proto.String(mimeType),
-			FileName:      proto.String(filepath.Base(attachmentPath)),
-			Caption:       proto.String(text),
-		}}
-	}
-	var extra []whatsmeow.SendRequestExtra
-	if clientID != "" {
-		extra = append(extra, whatsmeow.SendRequestExtra{ID: types.MessageID(clientID)})
-	}
-	ts, err := client.SendMessage(a.context(), jid, msg, extra...)
-	if err != nil {
-		return fmt.Errorf("whatsapp send: %w", err)
-	}
-
-	// Record our own send (persisted, chat preview updated) so it
-	// shows up without waiting for an echo.
-	when := ts.Timestamp
-	if when.IsZero() {
-		when = time.Now()
-	}
-	self := core.Message{
-		ID:        chatIDPrefix + ts.ID,
-		Platform:  core.PlatformWhatsApp,
-		ChatID:    chatIDPrefix + jid.ToNonAD().String(),
-		Text:      text,
-		Timestamp: when.UTC(),
-		Out:       true,
-		ClientID:  clientID,
-		Status:    core.StatusSent,
-		Sender:    a.selfUser(),
-	}
-	if attachmentPath != "" {
-		self.Attachments = []core.Attachment{{FileName: filepath.Base(attachmentPath)}}
-	}
-	a.ingestMessage(self, types.MessageInfo{MessageSource: types.MessageSource{
-		Chat: jid.ToNonAD(), IsFromMe: true, IsGroup: jid.Server == types.GroupServer,
-	}})
-	return nil
-}
-
 // Search filters all stored WhatsApp messages by query, including
 // persisted history beyond the in-memory window.
 func (a *Adapter) Search(query string) ([]core.Message, error) {
@@ -337,7 +229,7 @@ func (a *Adapter) Search(query string) ([]core.Message, error) {
 
 	var stored []core.Message
 	if cache != nil {
-		if msgs, err := cache.SearchMessages(core.PlatformWhatsApp, q, 0); err == nil {
+		if msgs, err := cache.SearchMessages(a.plat, q, 0); err == nil {
 			stored = msgs
 		} else {
 			a.logf("whatsapp cache search: %v", err)
@@ -629,7 +521,7 @@ func (a *Adapter) selfUser() core.User {
 	a.mu.Lock()
 	selfJID := a.selfJID
 	a.mu.Unlock()
-	u := core.User{Platform: core.PlatformWhatsApp, DisplayName: a.SelfName()}
+	u := core.User{Platform: a.plat, DisplayName: a.SelfName()}
 	if !selfJID.IsEmpty() {
 		u.ID = selfJID.ToNonAD().String()
 		if selfJID.Server == types.DefaultUserServer {
@@ -681,7 +573,7 @@ func (a *Adapter) mergeChatLocked(id, name, phone string, isGroup bool,
 	last *core.Message, activity time.Time, unread *int) core.Chat {
 	c, ok := a.chats[id]
 	if !ok {
-		c = core.Chat{ID: id, Platform: core.PlatformWhatsApp}
+		c = core.Chat{ID: id, Platform: a.plat}
 	}
 	if phone != "" {
 		c.Phone = phone
@@ -732,9 +624,15 @@ func (a *Adapter) ingestMessage(msg core.Message, info types.MessageInfo) {
 		idn := a.resolveIdentity(chatJID, alt, hint)
 		name, phone = idn.name, idn.phone
 	}
-	a.pushMessage(msg)
+	fresh := a.pushMessage(msg)
 	a.mu.Lock()
-	c := a.mergeChatLocked(msg.ChatID, name, phone, isGroup, &msg, msg.Timestamp, nil)
+	unread := a.chats[msg.ChatID].UnreadCount
+	if fresh && !msg.Out {
+		unread++
+	} else if msg.Out {
+		unread = 0 // answering, here or on the phone, means it was read
+	}
+	c := a.mergeChatLocked(msg.ChatID, name, phone, isGroup, &msg, msg.Timestamp, &unread)
 	a.mu.Unlock()
 	a.persistMessages([]core.Message{msg})
 	a.persistChats([]core.Chat{c})
@@ -769,7 +667,7 @@ func (a *Adapter) fetchGroupName(jid types.JID) {
 // order, deduped by message ID (a re-delivered copy refreshes the
 // stored one). The window keeps the newest memoryWindow messages;
 // older ones remain in SQLite.
-func (a *Adapter) pushMessage(msg core.Message) {
+func (a *Adapter) pushMessage(msg core.Message) (fresh bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	jid := strings.TrimPrefix(msg.ChatID, chatIDPrefix)
@@ -778,7 +676,7 @@ func (a *Adapter) pushMessage(msg core.Message) {
 		if msgs[i].ID == msg.ID {
 			msgs[i] = msg
 			a.messages[jid] = msgs
-			return
+			return false
 		}
 	}
 	at := sort.Search(len(msgs), func(i int) bool {
@@ -791,6 +689,7 @@ func (a *Adapter) pushMessage(msg core.Message) {
 		msgs = append([]core.Message(nil), msgs[n-memoryWindow:]...)
 	}
 	a.messages[jid] = msgs
+	return true
 }
 
 // absorbHistory ingests a history-sync payload: initial full/recent
@@ -851,7 +750,9 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 			continue
 		}
 		jid = jid.ToNonAD()
-		chatID := chatIDPrefix + jid.String()
+		if jid.Server == types.BroadcastServer {
+			continue // status updates are not a conversation
+		}
 		isGroup := jid.Server == types.GroupServer
 
 		// Alternate address + name hints carried by the conversation.
@@ -862,6 +763,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 				a.rememberLIDMapping(jid, alt)
 			}
 		}
+		chatID := a.chatID(jid, alt)
 		name, phone := "", ""
 		var chatIdentity identity
 		if isGroup {
@@ -885,19 +787,31 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 			if key.GetID() == "" {
 				continue
 			}
-			text, atts := extractContent(web.GetMessage())
+			content := unwrap(web.GetMessage())
+			text, atts := extractContent(content)
 			if text == "" && len(atts) == 0 {
 				continue
 			}
 			m := core.Message{
 				ID:          chatIDPrefix + key.GetID(),
-				Platform:    core.PlatformWhatsApp,
+				Platform:    a.plat,
 				ChatID:      chatID,
 				Text:        text,
 				Attachments: atts,
 				Timestamp:   timeFromSeconds(int64(web.GetMessageTimestamp())),
-				Status:      core.StatusSent,
+				Status:      historyStatus(web.GetStatus()),
 				Out:         key.GetFromMe(),
+			}
+			a.addContext(&m, content)
+			for _, r := range web.GetReactions() {
+				rk := r.GetKey()
+				who := rk.GetParticipant()
+				if who == "" {
+					who = jid.String()
+				}
+				if r.GetText() != "" {
+					m.Reactions = append(m.Reactions, core.Reaction{Emoji: r.GetText(), Count: 1, Mine: rk.GetFromMe(), UserID: mustParseJID(who).ToNonAD().String()})
+				}
 			}
 			switch {
 			case m.Out:
@@ -909,7 +823,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 				}
 				pJID, err := parseJID(participant)
 				if err != nil || pJID.IsEmpty() {
-					m.Sender = core.User{Platform: core.PlatformWhatsApp,
+					m.Sender = core.User{Platform: a.plat,
 						DisplayName: pickName("", web.GetPushName(), "", "unknown")}
 					break
 				}
@@ -919,10 +833,10 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 					idn = a.resolveIdentity(pJID, types.JID{}, web.GetPushName())
 					senders[pJID.String()] = idn
 				}
-				m.Sender = core.User{ID: pJID.String(), Platform: core.PlatformWhatsApp,
+				m.Sender = core.User{ID: pJID.String(), Platform: a.plat,
 					DisplayName: idn.name, Handle: idn.phone}
 			default:
-				m.Sender = core.User{ID: jid.String(), Platform: core.PlatformWhatsApp,
+				m.Sender = core.User{ID: jid.String(), Platform: a.plat,
 					DisplayName: chatIdentity.name, Handle: chatIdentity.phone}
 			}
 			msgs = append(msgs, m)
@@ -948,6 +862,19 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 		}
 		a.mu.Lock()
 		c := a.mergeChatLocked(chatID, name, phone, isGroup, last, activity, unread)
+		if conv.Pinned != nil {
+			c.Pinned = conv.GetPinned() > 0
+		}
+		if conv.Archived != nil {
+			c.Archived = conv.GetArchived()
+		}
+		if conv.MuteEndTime != nil {
+			c.MutedUntil = muteTime(conv.GetMuteEndTime() != 0, int64(conv.GetMuteEndTime()))
+		}
+		if conv.MarkedAsUnread != nil {
+			c.MarkedUnread = conv.GetMarkedAsUnread()
+		}
+		a.chats[chatID] = c
 		a.mu.Unlock()
 		allChats = append(allChats, c)
 	}
@@ -956,6 +883,9 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 	if len(data.GetPushnames()) > 0 || len(data.GetInlineContacts()) > 0 {
 		// Names just landed in bulk; re-resolve existing chats.
 		a.scheduleRefreshAllChatNames()
+	}
+	if len(allChats) > 0 {
+		a.emit(core.Event{Kind: core.EventReload})
 	}
 }
 
@@ -969,65 +899,6 @@ func (a *Adapter) scheduleRefreshAllChatNames() {
 		a.nameRefreshTimer.Stop()
 	}
 	a.nameRefreshTimer = time.AfterFunc(2*time.Second, a.refreshAllChatNames)
-}
-
-// extractContent pulls display text (or caption) and attachment metadata
-// out of a WhatsApp message protobuf.
-func extractContent(m *waE2E.Message) (string, []core.Attachment) {
-	if m == nil {
-		return "", nil
-	}
-	if t := m.GetConversation(); t != "" {
-		return t, nil
-	}
-	if ext := m.GetExtendedTextMessage(); ext != nil && ext.GetText() != "" {
-		return ext.GetText(), nil
-	}
-	if img := m.GetImageMessage(); img != nil {
-		return img.GetCaption(), []core.Attachment{{FileName: "photo.jpg", MimeType: img.GetMimetype(), SizeBytes: int64(img.GetFileLength())}}
-	}
-	if doc := m.GetDocumentMessage(); doc != nil {
-		name := doc.GetFileName()
-		if name == "" {
-			name = "document"
-		}
-		return doc.GetCaption(), []core.Attachment{{FileName: name, MimeType: doc.GetMimetype(), SizeBytes: int64(doc.GetFileLength())}}
-	}
-	if vid := m.GetVideoMessage(); vid != nil {
-		return vid.GetCaption(), []core.Attachment{{FileName: "video.mp4", MimeType: vid.GetMimetype(), SizeBytes: int64(vid.GetFileLength())}}
-	}
-	if aud := m.GetAudioMessage(); aud != nil {
-		return "", []core.Attachment{{FileName: "audio.ogg", MimeType: aud.GetMimetype(), SizeBytes: int64(aud.GetFileLength())}}
-	}
-	return "", nil
-}
-
-// mapMessage converts a live event, resolving the sender name with
-// the same saved -> push -> +number order (group participants too).
-func (a *Adapter) mapMessage(info types.MessageInfo, content *waE2E.Message) core.Message {
-	text, atts := extractContent(content)
-	msg := core.Message{
-		ID:          chatIDPrefix + info.ID,
-		Platform:    core.PlatformWhatsApp,
-		ChatID:      chatIDPrefix + info.Chat.ToNonAD().String(),
-		Text:        text,
-		Attachments: atts,
-		Timestamp:   info.Timestamp.UTC(),
-		Status:      core.StatusSent,
-		Out:         info.IsFromMe,
-	}
-	if info.IsFromMe {
-		msg.Sender = a.selfUser()
-	} else {
-		idn := a.resolveIdentity(info.Sender, info.SenderAlt, info.PushName)
-		msg.Sender = core.User{
-			ID:          info.Sender.ToNonAD().String(),
-			Platform:    core.PlatformWhatsApp,
-			DisplayName: idn.name,
-			Handle:      idn.phone,
-		}
-	}
-	return msg
 }
 
 // ---------------------------------------------------------------------------

@@ -20,14 +20,17 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 
 	_ "modernc.org/sqlite"
 
@@ -37,13 +40,14 @@ import (
 
 var (
 	// ErrNotAuthorized is returned when an operation needs a paired session.
-	ErrNotAuthorized = errors.New("whatsapp: not linked yet — scan the QR code")
+	ErrNotAuthorized = errors.New("WhatsApp is not linked yet")
 )
 
 const chatIDPrefix = "wa-"
 
 // Adapter implements core.LiveMessenger for WhatsApp.
 type Adapter struct {
+	plat      core.Platform // carries the account number
 	storePath string
 	logOut    io.Writer // library logs go here (file), never stdout
 
@@ -57,8 +61,11 @@ type Adapter struct {
 	cancel     context.CancelFunc
 	qrCodes    chan string
 	updates    chan core.Message
+	events     chan core.Event
+	container  *sqlstore.Container
+	linkCancel context.CancelFunc // set while pairing
+	quiet      bool               // do not tell senders their messages were read
 	closed     bool
-	qrSent     bool // a pairing code reached the UI (watchdog disarms)
 	selfName   string
 	selfJID    types.JID
 	chats      map[string]core.Chat      // chatID -> chat metadata
@@ -89,6 +96,8 @@ type Adapter struct {
 // the chat/message cache is cache.db in the same directory.
 func New(storePath string) *Adapter {
 	return &Adapter{
+		plat:       core.PlatformWhatsApp,
+		events:     make(chan core.Event, 512),
 		storePath:  storePath,
 		ready:      make(chan struct{}),
 		qrCodes:    make(chan string, 4),
@@ -112,8 +121,22 @@ func (a *Adapter) SetLogWriter(w io.Writer) {
 	a.logOut = w
 }
 
+// SetAccount makes this adapter serve another account of the platform.
+// Call before Connect; storePath must be unique per account.
+func (a *Adapter) SetAccount(p core.Platform) { a.plat = p }
+
+// SetReadReceipts chooses whether senders see that you read their messages.
+func (a *Adapter) SetReadReceipts(on bool) {
+	a.mu.Lock()
+	a.quiet = !on
+	a.mu.Unlock()
+}
+
 // PlatformName reports the platform served by this adapter.
-func (a *Adapter) PlatformName() core.Platform { return core.PlatformWhatsApp }
+func (a *Adapter) PlatformName() core.Platform { return a.plat }
+
+// Events streams ticks, edits, reactions, typing and connection changes.
+func (a *Adapter) Events() <-chan core.Event { return a.events }
 
 // QRCodes streams pairing codes until the device is linked.
 func (a *Adapter) QRCodes() <-chan string { return a.qrCodes }
@@ -143,42 +166,6 @@ func (a *Adapter) SelfName() string {
 		return a.selfName
 	}
 	return "linked device"
-}
-
-// Connect opens the WebSocket to WhatsApp in the background. If no session
-// exists yet it starts the QR pairing flow and streams codes on QRCodes().
-func (a *Adapter) Connect(ctx context.Context) {
-	a.ctx, a.cancel = context.WithCancel(ctx)
-	go a.run()
-}
-
-// Reconnect tears down the current attempt and starts a fresh one
-// (used by the pairing screen's retry key after a connect failure).
-func (a *Adapter) Reconnect(ctx context.Context) {
-	a.mu.Lock()
-	if a.cancel != nil {
-		a.cancel()
-	}
-	if a.client != nil {
-		a.client.Disconnect()
-		a.client = nil
-	}
-	a.ready = make(chan struct{})
-	a.runErr = nil
-	a.authed = false
-	a.paired = false
-	a.qrSent = false
-	a.closed = false
-	a.mu.Unlock()
-	// Drain stale pairing codes so the UI doesn't show an expired QR.
-	for {
-		select {
-		case <-a.qrCodes:
-		default:
-			a.Connect(ctx)
-			return
-		}
-	}
 }
 
 // refreshWAVersion fetches the current WhatsApp Web version and adopts
@@ -257,7 +244,7 @@ func (a *Adapter) loadCached() {
 	if cache == nil {
 		return
 	}
-	chats, err := cache.CachedChatsFor(core.PlatformWhatsApp)
+	chats, err := cache.CachedChatsFor(a.plat)
 	if err != nil {
 		a.logf("whatsapp cache load: %v", err)
 		return
@@ -292,203 +279,87 @@ func (a *Adapter) context() context.Context {
 	return ctx
 }
 
-// connectWatchdog fails the attempt if nothing terminal happens and no
-// pairing code was ever produced, so the UI never spins forever on
-// "waiting for pairing code…". Once a QR code is shown the user may
-// take as long as they like, so the watchdog disarms.
-func (a *Adapter) connectWatchdog(ready chan struct{}) {
-	select {
-	case <-ready:
-	case <-time.After(45 * time.Second):
-		a.mu.Lock()
-		qrSent := a.qrSent
-		a.mu.Unlock()
-		if !qrSent {
-			a.markReady(errors.New("whatsapp: connection timed out — check your internet, then press r to retry"))
-		}
-	}
-}
-
-func (a *Adapter) run() {
-	requestFullHistorySync()
-	a.openCache()
-	a.loadCached()
-	refreshWAVersion(a.ctx)
-	a.mu.Lock()
-	logOut, ready := a.logOut, a.ready
-	a.mu.Unlock()
-	go a.connectWatchdog(ready)
-	container, err := sqlstore.New(context.Background(), "sqlite",
-		"file:"+a.storePath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
-		newFileLogger(logOut, "store", "ERROR"))
-	if err != nil {
-		a.markReady(fmt.Errorf("whatsapp store open: %w", err))
-		return
-	}
-	device, err := container.GetFirstDevice(a.ctx)
-	if err != nil {
-		a.markReady(fmt.Errorf("whatsapp device load: %w", err))
-		return
-	}
-
-	client := whatsmeow.NewClient(device, newFileLogger(logOut, "client", "WARN"))
-	client.AddEventHandler(a.onEvent)
-
-	a.mu.Lock()
-	a.client = client
-	a.names = clientNameStore{dev: client.Store}
-	if client.Store.ID != nil {
-		a.selfJID = client.Store.ID.ToNonAD()
-		if a.selfName == "" {
-			a.selfName = "linked: +" + a.selfJID.User
-		}
-	}
-	unpaired := client.Store.ID == nil
-	a.mu.Unlock()
-
-	if unpaired {
-		qrChan, err := client.GetQRChannel(a.ctx)
-		if err != nil {
-			a.markReady(fmt.Errorf("whatsapp qr channel: %w", err))
-			return
-		}
-		if err := client.Connect(); err != nil {
-			a.markReady(fmt.Errorf("whatsapp connect: %w", err))
-			return
-		}
-		for evt := range qrChan {
-			switch evt.Event {
-			case "code":
-				a.mu.Lock()
-				a.qrSent = true
-				a.mu.Unlock()
-				select {
-				case a.qrCodes <- evt.Code:
-				case <-a.ctx.Done():
-					a.markReady(nil)
-					return
-				}
-			case "success":
-				// pairing succeeded; onEvent(PairSuccess/Connected) finishes up
-			case "timeout":
-				a.markReady(errors.New("whatsapp: QR expired — press r to get a new code"))
-				return
-			case "error":
-				if evt.Error != nil {
-					a.markReady(fmt.Errorf("whatsapp pairing failed: %w — press r to retry", evt.Error))
-					return
-				}
-			default:
-			}
-		}
-		return
-	}
-
-	if err := client.Connect(); err != nil {
-		a.markReady(fmt.Errorf("whatsapp connect: %w", err))
-		return
-	}
-}
-
-// isReady reports whether the terminal state was already reached.
-func (a *Adapter) isReady() bool {
-	a.mu.Lock()
-	ready := a.ready
-	a.mu.Unlock()
-	select {
-	case <-ready:
-		return true
-	default:
-		return false
-	}
-}
-
-func (a *Adapter) markConnected() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.paired && !a.authed {
-		a.authed = true
-		close(a.ready)
-	}
-}
-
-func (a *Adapter) markReady(err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	select {
-	case <-a.ready:
-		return // already closed
-	default:
-	}
-	if err != nil {
-		a.runErr = err
-	}
-	a.authed = true // terminal state reached either way
-	close(a.ready)
-}
-
 // onEvent processes connection lifecycle, message and name events.
 func (a *Adapter) onEvent(evt interface{}) {
 	switch e := evt.(type) {
 
 	case *events.PairSuccess:
 		a.mu.Lock()
-		a.paired = true
 		a.selfJID = e.ID.ToNonAD()
-		a.selfName = "linked: +" + e.ID.User
+		a.selfName = "+" + e.ID.User
 		a.mu.Unlock()
+		// The server restarts the stream now; Connected follows.
+
+	case *events.Connected:
 		a.markConnected()
 		go a.refreshChats()
 
-	case events.Connected:
-		a.mu.Lock()
-		a.paired = true
-		a.mu.Unlock()
-		a.markConnected()
-		go a.refreshChats()
+	case *events.Disconnected, *events.KeepAliveTimeout:
+		a.emit(core.Event{Kind: core.EventConn})
+
+	case *events.KeepAliveRestored:
+		a.emit(core.Event{Kind: core.EventConn, On: true})
 
 	case *events.LoggedOut:
-		a.markReady(errors.New("whatsapp session logged out — press r to re-link"))
+		a.mu.Lock()
+		a.paired = false
+		a.mu.Unlock()
+		a.markFailed(fmt.Errorf("%w: this device was unlinked from your phone", core.ErrNeedsLink))
+
+	case *events.StreamReplaced:
+		a.markFailed(errors.New("ZetaChat is open somewhere else with this WhatsApp account. Close it there, then retry"))
+
+	case *events.TemporaryBan:
+		a.markFailed(fmt.Errorf("WhatsApp has temporarily blocked this account: %s", e))
+
+	case *events.ClientOutdated:
+		a.markFailed(errOutdated)
 
 	case *events.ConnectFailure:
-		// e.g. 405 client-outdated. whatsmeow will not recover on its
-		// own before first connect, so surface it instead of spinning.
-		if !a.isReady() {
-			msg := e.Reason.String()
-			if e.Reason == events.ConnectFailureClientOutdated {
-				msg = "client version outdated (405) — update ZetaChat, then press r to retry"
-			}
-			a.markReady(fmt.Errorf("whatsapp connect failed: %s", msg))
-		}
-
-	case *events.StreamError:
-		if !a.isReady() {
-			a.markReady(fmt.Errorf("whatsapp stream error (%s) — press r to retry", e.Code))
-		}
+		a.markFailed(fmt.Errorf("WhatsApp refused the connection (%s). Retry in a minute", e.Reason))
 
 	case *events.HistorySync:
 		a.absorbHistory(e)
 
 	case *events.Message:
-		a.rememberPushName(e.Info.Sender, e.Info.PushName)
-		if !e.Info.SenderAlt.IsEmpty() {
-			a.rememberPushName(e.Info.SenderAlt, e.Info.PushName)
-			a.rememberLIDMapping(e.Info.Sender, e.Info.SenderAlt)
+		a.onMessage(e)
+
+	case *events.UndecryptableMessage:
+		if !e.IsUnavailable || e.UnavailableType == "" {
+			// The sender's phone resends it; the real one replaces this.
+			a.onMessage(&events.Message{Info: e.Info, Message: &waE2E.Message{
+				Conversation: proto.String("Waiting for this message. Open WhatsApp on your phone if it does not appear.")}})
 		}
-		if !e.Info.RecipientAlt.IsEmpty() {
-			a.rememberLIDMapping(e.Info.Chat, e.Info.RecipientAlt)
-		}
-		msg := a.mapMessage(e.Info, e.Message)
-		if msg.Text == "" && len(msg.Attachments) == 0 {
-			return // protocol/reaction/etc. with nothing to show
-		}
-		a.ingestMessage(msg, e.Info)
-		// Relay to the TUI; without this live WhatsApp messages
-		// never appeared until the chat list was reloaded.
-		select {
-		case a.updates <- msg:
-		default: // UI far behind; history is persisted regardless
-		}
+
+	case *events.Receipt:
+		a.onReceipt(e)
+
+	case *events.ChatPresence:
+		a.emit(core.Event{Kind: core.EventTyping, ChatID: a.chatID(e.Chat, e.SenderAlt), On: e.State == types.ChatPresenceComposing,
+			User: core.User{DisplayName: a.resolveIdentity(e.Sender, e.SenderAlt, "").name}})
+
+	case *events.Presence:
+		a.emit(core.Event{Kind: core.EventPresence, ChatID: a.chatID(e.From, types.JID{}), On: !e.Unavailable, At: e.LastSeen})
+
+	case *events.Pin:
+		a.updateChat(e.JID, func(c *core.Chat) { c.Pinned = e.Action.GetPinned() })
+	case *events.Archive:
+		a.updateChat(e.JID, func(c *core.Chat) { c.Archived = e.Action.GetArchived() })
+	case *events.Mute:
+		a.updateChat(e.JID, func(c *core.Chat) { c.MutedUntil = muteTime(e.Action.GetMuted(), e.Action.GetMuteEndTimestamp()) })
+	case *events.MarkChatAsRead:
+		a.updateChat(e.JID, func(c *core.Chat) {
+			c.MarkedUnread = !e.Action.GetRead()
+			if e.Action.GetRead() {
+				c.UnreadCount = 0
+			}
+		})
+	case *events.DeleteForMe:
+		a.hide(a.chatID(e.ChatJID, types.JID{}), chatIDPrefix+e.MessageID)
+	case *events.ClearChat:
+		a.clear(a.chatID(e.JID, types.JID{}), e.Timestamp)
+	case *events.DeleteChat:
+		a.clear(a.chatID(e.JID, types.JID{}), e.Timestamp)
 
 	case *events.Contact:
 		// Saved-contact name added/changed/removed on the phone.
@@ -517,8 +388,23 @@ func (a *Adapter) onEvent(evt interface{}) {
 		if e.Name != nil && e.Name.Name != "" {
 			a.setGroupName(e.JID, e.Name.Name)
 		}
+		for _, j := range e.Leave {
+			if a.isSelf(j) {
+				a.updateChat(e.JID, func(c *core.Chat) { c.Left = true })
+			}
+		}
+		for _, j := range e.Join {
+			if a.isSelf(j) {
+				a.updateChat(e.JID, func(c *core.Chat) { c.Left = false })
+			}
+		}
+		if e.Announce != nil {
+			ro := e.Announce.IsAnnounce
+			a.updateChat(e.JID, func(c *core.Chat) { c.ReadOnly = ro })
+		}
 
 	case *events.JoinedGroup:
+		a.updateChat(e.JID, func(c *core.Chat) { c.IsGroup, c.Left = true, false })
 		if e.Name != "" {
 			a.setGroupName(e.JID, e.Name)
 		}
@@ -579,7 +465,7 @@ func (a *Adapter) setGroupName(jid types.JID, name string) {
 	a.mu.Lock()
 	c, ok := a.chats[id]
 	if !ok {
-		c = core.Chat{ID: id, Platform: core.PlatformWhatsApp, IsGroup: true}
+		c = core.Chat{ID: id, Platform: a.plat, IsGroup: true}
 	}
 	c.Name = name
 	c.IsGroup = true
@@ -612,7 +498,7 @@ func (a *Adapter) refreshChats() {
 				a.mu.Lock()
 				c, ok := a.chats[id]
 				if !ok {
-					c = core.Chat{ID: id, Platform: core.PlatformWhatsApp}
+					c = core.Chat{ID: id, Platform: a.plat}
 				}
 				// Only a real group name replaces a known one; the
 				// placeholder never downgrades it. UpdatedAt and
@@ -621,16 +507,31 @@ func (a *Adapter) refreshChats() {
 				if c.Name == "" || !isGroupPlaceholder(name) {
 					c.Name = name
 				}
-				c.IsGroup = true
+				c.IsGroup, c.Left = true, false
+				c.ReadOnly = g.IsAnnounce && !a.adminLocked(g.Participants)
 				a.chats[id] = c
 				a.mu.Unlock()
 				changed = append(changed, c)
 			}
+			joined := map[string]bool{}
+			for _, c := range changed {
+				joined[c.ID] = true
+			}
+			a.mu.Lock()
+			for id, c := range a.chats {
+				if c.IsGroup && !joined[id] && !c.Left && strings.HasSuffix(id, "@"+types.GroupServer) {
+					c.Left = true
+					a.chats[id] = c
+					changed = append(changed, c)
+				}
+			}
+			a.mu.Unlock()
 			a.persistChats(changed)
 		}
 		// Best effort: DMs come from history/live events anyway.
 	}
 	a.refreshAllChatNames()
+	a.emit(core.Event{Kind: core.EventReload})
 }
 
 func isGroupPlaceholder(name string) bool {
