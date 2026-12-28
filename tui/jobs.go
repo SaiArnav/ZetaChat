@@ -68,7 +68,7 @@ type chatGetter interface {
 func (m *Model) listenAll() []tea.Cmd {
 	var out []tea.Cmd
 	for p, a := range m.plats {
-		out = append(out, m.listen(p, a), m.listenEvents(p, a), m.listenPresence(p, a))
+		out = append(out, m.listen(p, a), m.listenEvents(p, a), m.listenPresence(p, a), m.listenCodes(p, a))
 	}
 	return out
 }

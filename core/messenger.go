@@ -61,7 +61,7 @@ type LiveMessenger interface {
 
 // QRStreamer is implemented by adapters that pair by scanning a QR code
 // (e.g. WhatsApp). The TUI renders each streamed code on screen until the
-// user scans it.
+// user scans it; an empty string means that a phone has scanned the code.
 type QRStreamer interface {
 	QRCodes() <-chan string
 }

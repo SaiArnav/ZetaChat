@@ -45,7 +45,7 @@ func (m *Model) regions() Regions {
 
 // petVisible: is there a penguin on screen that can move?
 func (m *Model) petVisible() bool {
-	if !m.pet.on || !m.focused || m.w < minW || m.h < minH {
+	if m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
 		return false
 	}
 	if m.home {
@@ -68,6 +68,12 @@ func (m *Model) draw() *Canvas {
 	}
 	if m.home {
 		t.skin.home(c, Rect{0, 1, m.w, m.h - 2}, m.homeView())
+		m.drawHeader(c)
+		m.drawFooter(c)
+		return c
+	}
+	if m.link != nil {
+		m.drawLink(c)
 		m.drawHeader(c)
 		m.drawFooter(c)
 		return c
@@ -241,7 +247,7 @@ func (m *Model) drawHeader(c *Canvas) {
 		c.fill(r, t.Bar)
 	}
 	x := 2
-	if !m.home && shapeFor(m.w) == Single {
+	if m.link != nil || !m.home && shapeFor(m.w) == Single {
 		n := c.text(1, 0, "‹ Back", fg(t.Muted))
 		c.zone(Rect{0, 0, n + 2, 1}, "back", 0)
 		x = n + 4
@@ -292,6 +298,8 @@ func (m *Model) drawFooter(c *Canvas) {
 	}
 	var hs []hint
 	switch {
+	case m.link != nil:
+		hs = []hint{{"r", "try again"}, {"esc", "back"}}
 	case m.home:
 		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {"q", "quit"}}
 	case m.finding:
@@ -301,7 +309,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.focus == focusComposer:
 		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "pick a message"}, {m.key("switch"), "chats"}, {"esc", "back"}}
 	default:
-		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(filterNames[(m.filter+1)%3])}, {m.key("find"), "find"}, {m.key("rescan"), "rescan nearby"}, {"esc", "back"}}
+		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(filterNames[(m.filter+1)%3])}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
 	}
 	c.hints(Rect{2, y, c.W - 4, 1}, t, hs)
 }

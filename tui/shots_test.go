@@ -209,3 +209,23 @@ func TestPetFrames(t *testing.T) {
 		savePNG(t, filepath.Join(dir, "pets-"+theme+"-"+mode+".png"), picture(c, f))
 	})
 }
+
+// TestLinkShots pictures the WhatsApp screen with a made-up code.
+func TestLinkShots(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	for _, s := range []struct {
+		w, h        int
+		theme, name string
+	}{{80, 24, "aurora", "80x24"}, {120, 35, "aurora", "120x35"}, {120, 35, "ledger", "120x35"}, {120, 35, "frame", "120x35"}, {150, 45, "aurora", "150x45"}} {
+		a := linkable(t, s.w, s.h)
+		a.m.setTheme(s.theme, "dark")
+		a.press("3")
+		a.wa.codes <- sampleCode
+		a.pump()
+		savePNG(t, filepath.Join(dir, "link-"+s.theme+"-"+s.name+".png"), picture(a.m.draw(), f))
+	}
+}

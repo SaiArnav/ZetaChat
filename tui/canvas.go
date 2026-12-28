@@ -3,6 +3,7 @@ package tui
 import (
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/mattn/go-runewidth"
@@ -461,9 +462,14 @@ type seqKey struct {
 	p  termenv.Profile
 }
 
-var seqCache = map[seqKey]string{} // only the UI goroutine draws
+var (
+	seqCache = map[seqKey]string{}
+	seqMu    sync.Mutex
+)
 
 func seq(c Color, bg bool, p termenv.Profile) string {
+	seqMu.Lock()
+	defer seqMu.Unlock()
 	k := seqKey{c, bg, p}
 	if s, ok := seqCache[k]; ok {
 		return s

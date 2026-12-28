@@ -190,6 +190,10 @@ func (a *Adapter) pair(ctx context.Context) {
 					return
 				}
 			case item.Event == whatsmeow.QRChannelSuccess.Event:
+				select {
+				case a.qrCodes <- "":
+				default:
+				}
 				return // Connected arrives on the event handler
 			case item.Event == whatsmeow.QRChannelClientOutdated.Event:
 				fail(errOutdated)

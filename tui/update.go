@@ -77,6 +77,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 			return m.markRead()
 		}
+	case codeMsg:
+		return tea.Batch(m.listenCodes(msg.plat, m.plats[msg.plat]), m.onCode(msg))
 	case groupMsg:
 		m.groups[msg.key] = msg.info
 	case connMsg:
@@ -205,6 +207,19 @@ func (m *Model) onConn(c connMsg) tea.Cmd {
 		m.names[c.plat] = c.name
 	}
 	m.petOffline()
+	switch {
+	case m.link != nil && m.link.plat == c.plat:
+		m.linkConn(c.st)
+	case m.needsScan(c.plat):
+		if !m.home && m.open == nil && !m.finding && m.plat == c.plat && (!was.known || len(m.visibleChats()) == 0) {
+			return m.showLink(c.plat) // chosen before it was known
+		}
+		if was.on {
+			m.say(true, "%s is no longer linked. Open it from home to link it again", platformTitle(c.plat))
+		}
+	case c.st.err != nil && !isNotLinked(c.st.err) && (was.err == nil || was.err.Error() != c.st.err.Error()):
+		m.say(true, "%s: %v", platformTitle(c.plat), c.st.err)
+	}
 	if !c.st.on || was.on {
 		return nil
 	}

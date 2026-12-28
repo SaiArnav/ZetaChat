@@ -29,6 +29,9 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 		m.goHome()
 		return nil
 	}
+	if m.link != nil {
+		return m.linkKey(s)
+	}
 	if m.home {
 		return m.homeKey(s)
 	}
@@ -42,6 +45,7 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) goHome() {
+	m.leaveLink()
 	m.closeChat()
 	m.home, m.finding, m.listQuery = true, false, ""
 }
@@ -78,7 +82,11 @@ func (m *Model) openPlatform(i int) tea.Cmd {
 	if i < 0 || i >= len(platformsInOrder) {
 		return nil
 	}
+	m.leaveLink()
 	m.card, m.plat = i, platformsInOrder[i]
+	if m.needsScan(m.plat) {
+		return m.showLink(m.plat)
+	}
 	m.home, m.focus, m.listTop, m.follow = false, focusList, 0, true
 	if l := m.visibleChats(); len(l) > 0 {
 		m.sel = m.keyOf(l[0])
@@ -171,6 +179,14 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 }
 
 func (m *Model) rescan() tea.Cmd {
+	if p := m.plat; m.plats[p] != nil && m.conn[p].known && !m.conn[p].on {
+		if r, ok := m.plats[p].(core.Reconnector); ok {
+			m.conn[p] = connState{}
+			m.say(false, "Connecting to %s again…", platformTitle(p))
+			m.job(func() { r.Reconnect(m.ctx) })
+			return nil
+		}
+	}
 	r, ok := m.plats[core.PlatformLocal].(core.Refresher)
 	if !ok {
 		return nil
@@ -339,7 +355,7 @@ func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
 	if wheel != 0 {
 		g := m.regions()
 		switch {
-		case m.home:
+		case m.home, m.link != nil:
 		case g.listBox.in(e.X, e.Y):
 			m.listTop = max(0, m.listTop-wheel)
 		default:
@@ -400,4 +416,11 @@ func (m *Model) click(z Zone) tea.Cmd {
 		m.goHome()
 	}
 	return nil
+}
+
+func (m *Model) rescanHint() string {
+	if st := m.conn[m.plat]; m.plats[m.plat] != nil && st.known && !st.on {
+		return "connect again"
+	}
+	return "rescan nearby"
 }

@@ -84,6 +84,8 @@ type Model struct {
 	listQuery string
 	finding   bool // typing into listQuery
 
+	link     *linkView // set while linking an account
+	jobs     chan func()
 	open     *conversation
 	edit     editor
 	replyTo  *core.Message
@@ -125,6 +127,8 @@ func New(o Options) *Model {
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
 		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{},
 	}
+	m.jobs = make(chan func(), 16)
+	go m.runJobs()
 	m.applySettings()
 	m.worker = &outbox.Worker{Store: m.store, Send: map[core.Platform]outbox.Sender{}}
 	for p, a := range m.plats {
@@ -230,6 +234,9 @@ func (m *Model) platformState(p core.Platform) (ok bool, s string) {
 		return false, "Not linked. Open to sign in"
 	case !st.known:
 		return true, "Connecting…"
+	}
+	if st.err != nil {
+		return false, "Offline: " + st.err.Error()
 	}
 	return false, "Offline. Messages will wait"
 }
@@ -347,6 +354,7 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	m.leaveLink()
 	m.saveDraft()
 	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
 	cv := &conversation{chat: *c, limit: 100, picked: -1}
