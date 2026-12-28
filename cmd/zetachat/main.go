@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,60 +9,104 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/term"
+	"github.com/muesli/termenv"
 
+	"github.com/SaiArnav/ZetaChat/adapters/demo"
 	"github.com/SaiArnav/ZetaChat/adapters/local"
 	"github.com/SaiArnav/ZetaChat/adapters/telegram"
 	"github.com/SaiArnav/ZetaChat/adapters/whatsapp"
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/applog"
+	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
 	"github.com/SaiArnav/ZetaChat/tui"
 )
 
-func main() {
-	if len(os.Args) > 1 {
-		if err := runCLI(os.Args[1:]); err != nil {
-			fmt.Fprintln(os.Stderr, "zetachat:", err)
-			os.Exit(1)
-		}
-		return
-	}
+// version is set when a release is built: -ldflags "-X main.version=1.2.3".
+var version = "dev"
 
-	cfg, err := config.Load()
+func main() {
+	args := os.Args[1:]
+	demoMode := len(args) == 1 && args[0] == "--demo"
+	var err error
+	if len(args) > 0 && !demoMode {
+		err = runCLI(args)
+	} else {
+		err = runUI(demoMode)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "zetachat:", err)
 		os.Exit(1)
+	}
+}
+
+// runUI opens the interface. The demo uses made-up chats and a folder that is
+// deleted afterwards; it never touches real data.
+func runUI(demoMode bool) error {
+	cfg := &config.Config{}
+	if demoMode {
+		dir, err := os.MkdirTemp("", "zetachat-demo-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		cfg.DataDir = dir
+	} else {
+		var err error
+		if cfg, err = config.Load(); err != nil {
+			return err
+		}
 	}
 	store, err := storage.Open(filepath.Join(cfg.DataDir, "cache.db"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "zetachat:", err)
-		os.Exit(1)
+		return err
 	}
 	defer store.Close()
-
-	// Library logs go to ~/.zetachat/zetachat.log — never to the
-	// terminal the TUI owns.
+	// Every log line goes to a file: the screen belongs to the interface.
 	logOut := applog.Setup(cfg.DataDir)
-	adapters := buildAdapters(cfg, store)
+	set, setErr := settings.Load(filepath.Join(cfg.DataDir, "settings.json"))
+
+	var adapters map[core.Platform]core.LiveMessenger
+	if demoMode {
+		adapters = map[core.Platform]core.LiveMessenger{}
+		for _, p := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal} {
+			adapters[p] = demo.New(p, nil)
+		}
+	} else {
+		if set.LocalName != "" {
+			cfg.LocalName = set.LocalName
+		}
+		adapters = buildAdapters(cfg, store)
+	}
 	if a, ok := adapters[core.PlatformWhatsApp].(*whatsapp.Adapter); ok {
 		a.SetLogWriter(logOut)
 	}
-	model := tui.NewModel(cfg, adapters, store)
-	program := tea.NewProgram(model, tea.WithAltScreen())
-
-	// The Telegram adapter asks for auth inputs through the TUI prompt.
-	if a, ok := adapters[core.PlatformTelegram].(*telegram.Adapter); ok {
-		a.SetPrompter(&tui.UIPrompter{Program: program})
+	defer func() {
+		for _, a := range adapters {
+			_ = a.Close()
+		}
+	}()
+	model := tui.New(tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()})
+	for _, w := range []string{cfg.Warning, errText(setErr)} {
+		if w != "" {
+			model.Warn(w)
+		}
 	}
+	_, err = tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
+	return err
+}
 
-	if _, err := program.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "zetachat:", err)
-		os.Exit(1)
+func errText(err error) string {
+	if err == nil {
+		return ""
 	}
+	return err.Error()
 }
 
 // buildAdapters instantiates every enabled platform adapter.
@@ -70,7 +115,7 @@ func buildAdapters(cfg *config.Config, store *storage.Store) map[core.Platform]c
 
 	if cfg.AppID != 0 && cfg.AppHash != "" {
 		out[core.PlatformTelegram] = telegram.New(
-			cfg.AppID, cfg.AppHash, cfg.SessionPath, nil,
+			cfg.AppID, cfg.AppHash, cfg.SessionPath,
 		)
 	}
 	if cfg.LocalEnabled {
@@ -94,25 +139,38 @@ func runCLI(args []string) error {
 		return nil
 	}
 
+	if cmd == "version" || cmd == "--version" || cmd == "-v" {
+		fmt.Println("zetachat " + version)
+		return nil
+	}
+
 	// Outbox inspection is local-only: no login, no credentials needed.
 	if cmd == "outbox" {
 		return cliOutbox(args[1:])
+	}
+
+	if !slices.Contains([]string{"chats", "open", "search", "send", "whoami"}, cmd) {
+		usage()
+		return fmt.Errorf("unknown command %q", cmd)
 	}
 
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+	if cfg.AppID == 0 || cfg.AppHash == "" {
+		return errors.New("Telegram is not set up: these commands need an API ID and hash in the .env file")
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	adapter := telegram.New(cfg.AppID, cfg.AppHash, cfg.SessionPath, nil)
+	adapter := telegram.New(cfg.AppID, cfg.AppHash, cfg.SessionPath)
 	adapter.Connect(ctx)
-	if err := adapter.Login(); err != nil {
-		return fmt.Errorf("login: %w", err)
-	}
 	defer adapter.Close()
+	if err := signIn(ctx, adapter); err != nil {
+		return fmt.Errorf("sign in: %w", err)
+	}
 
 	switch cmd {
 	case "chats":
@@ -132,10 +190,60 @@ func runCLI(args []string) error {
 	}
 }
 
-func usage() {
-	fmt.Println(`ZetaChat — Telegram from the terminal.
+// signIn waits for the connection. An account that is not linked yet is asked
+// for its phone number, code and password here in the terminal.
+func signIn(ctx context.Context, a *telegram.Adapter) error {
+	<-a.Ready()
+	err := a.AuthErr()
+	if !errors.Is(err, core.ErrNeedsLink) {
+		return err
+	}
+	if !isTTY() {
+		return errors.New("Telegram is not linked yet: run zetachat and open Telegram first")
+	}
+	a.StartLink(ctx)
+	in := bufio.NewReader(os.Stdin)
+	for {
+		select {
+		case p := <-a.Prompts():
+			if p.Error != "" {
+				fmt.Fprintln(os.Stderr, p.Error)
+			}
+			fmt.Fprintf(os.Stderr, "Telegram %s: ", p.Kind)
+			var line string
+			if p.Kind == core.PromptPassword {
+				b, err := term.ReadPassword(os.Stdin.Fd())
+				fmt.Fprintln(os.Stderr)
+				if err != nil {
+					return err
+				}
+				line = string(b)
+			} else if line, err = in.ReadString('\n'); err != nil {
+				return err
+			}
+			p.Reply <- strings.TrimSpace(line)
+		case ev := <-a.Events():
+			if ev.Kind != core.EventConn {
+				continue
+			}
+			if ev.On {
+				return nil
+			}
+			if ev.Err != nil && !errors.Is(ev.Err, core.ErrNeedsLink) {
+				return ev.Err
+			}
+		}
+	}
+}
 
-  zetachat                     launch the TUI
+func usage() {
+	fmt.Println(`ZetaChat: Telegram, WhatsApp and people on your Wi-Fi, in the terminal.
+
+  zetachat                     open the interface
+  zetachat --demo              try it with sample chats, no account needed
+  zetachat --version           print the version
+
+These commands use Telegram:
   zetachat chats               list chats          (--json)
   zetachat open <chat>         show recent messages (--json)
   zetachat search <query>      search globally     (--json)

@@ -1,0 +1,211 @@
+package tui
+
+import (
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+
+	"github.com/SaiArnav/ZetaChat/core"
+)
+
+// Pictures of real frames, for looking at and for the README:
+//
+//	ZETA_SHOTS=/some/folder go test ./tui -run TestShots
+const cellW, cellH = 12, 24
+
+type fonts struct{ normal, bold, other font.Face }
+
+func loadFonts(t *testing.T) fonts {
+	face := func(names ...string) font.Face {
+		for _, dir := range []string{os.Getenv("ZETA_FONTS"), "/usr/share/fonts", "/usr/local/share/fonts"} {
+			var found string
+			_ = filepath.Walk(dir, func(p string, i os.FileInfo, err error) error {
+				if err == nil {
+					for _, n := range names {
+						if i.Name() == n {
+							found = p
+						}
+					}
+				}
+				return nil
+			})
+			if found == "" {
+				continue
+			}
+			b, err := os.ReadFile(found)
+			if err != nil {
+				continue
+			}
+			f, err := opentype.Parse(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fc, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 19.8, DPI: 72, Hinting: font.HintingFull})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fc
+		}
+		t.Skipf("font %v is not installed", names)
+		return nil
+	}
+	return fonts{face("JetBrainsMono-Regular.ttf", "DejaVuSansMono.ttf"), face("JetBrainsMono-Bold.ttf", "DejaVuSansMono-Bold.ttf"), face("DejaVuSansMono.ttf")}
+}
+
+func nrgba(c Color) color.NRGBA {
+	r, g, b := c.parts()
+	return color.NRGBA{uint8(r), uint8(g), uint8(b), 255}
+}
+
+func picture(c *Canvas, f fonts) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, c.W*cellW, c.H*cellH))
+	fill := func(x0, y0, x1, y1 int, col Color) {
+		draw.Draw(img, image.Rect(x0, y0, x1, y1), image.NewUniform(nrgba(col)), image.Point{}, draw.Src)
+	}
+	for y := 0; y < c.H; y++ {
+		for x := 0; x < c.W; x++ {
+			cl := c.cells[y*c.W+x]
+			X, Y := x*cellW, y*cellH
+			if cl.s == "" {
+				continue
+			}
+			w := cellW
+			if cl.wide {
+				w *= 2
+			}
+			fill(X, Y, X+w, Y+cellH, cl.st.BG)
+			switch cl.s {
+			case " ":
+			case "▀":
+				fill(X, Y, X+w, Y+cellH/2, cl.st.FG)
+			case "▄":
+				fill(X, Y+cellH/2, X+w, Y+cellH, cl.st.FG)
+			case "▌":
+				fill(X, Y, X+w/2, Y+cellH, cl.st.FG)
+			case "▐":
+				fill(X+w/2, Y, X+w, Y+cellH, cl.st.FG)
+			case "│", "┃":
+				d := 1
+				if cl.s == "┃" {
+					d = 2
+				}
+				fill(X+w/2-d, Y, X+w/2+d, Y+cellH, cl.st.FG)
+			case "─":
+				fill(X, Y+cellH/2-1, X+w, Y+cellH/2+1, cl.st.FG)
+			default:
+				fc := f.normal
+				if cl.st.Bold {
+					fc = f.bold
+				}
+				if _, ok := fc.GlyphAdvance([]rune(cl.s)[0]); !ok {
+					fc = f.other
+				}
+				d := font.Drawer{Dst: img, Src: image.NewUniform(nrgba(cl.st.FG)), Face: fc, Dot: fixed.P(X, Y+cellH*3/4+1)}
+				d.DrawString(cl.s)
+				if cl.st.Under {
+					fill(X, Y+cellH-3, X+w, Y+cellH-2, cl.st.FG)
+				}
+			}
+		}
+	}
+	return img
+}
+
+func savePNG(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShots(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	for _, size := range sizes[:3] {
+		a := newApp(t, size[0], size[1], allPlatforms...)
+		shot := func(name string) {
+			savePNG(t, filepath.Join(dir, name+".png"), picture(a.m.draw(), f))
+		}
+		eachLook(func(theme, mode string) {
+			a.m.goHome()
+			a.m.setTheme(theme, mode)
+			tag := theme + "-" + mode + "-" + map[int]string{80: "80x24", 120: "120x35", 150: "150x45"}[size[0]]
+			a.m.pet = newPet(a.clock)
+			a.m.applySettings()
+			a.m.card = 0
+			shot("home-" + tag)
+			if size[0] == 80 {
+				a.keys("1")
+				shot("list-" + tag)
+			}
+			a.m.chat(chatKey{Platform: core.PlatformWhatsApp, ChatID: "trek"}).UnreadCount = 3
+			a.open(core.PlatformWhatsApp, "trek")
+			a.m.edit.set("On it, six seats by the window")
+			a.m.replyTo = &a.m.open.msgs[5]
+			a.m.pet = newPet(a.clock)
+			a.m.applySettings()
+			a.m.pet.event(petMessage, "3 new", a.clock)
+			now := a.clock
+			a.clock = now.Add(1200 * time.Millisecond)
+			shot("chat-" + tag)
+			a.clock = now
+			a.m.edit.set("")
+			a.m.replyTo = nil
+		})
+	}
+}
+
+// TestPetFrames writes every penguin in every state, as drawn on the
+// composer's edge, frame by frame.
+func TestPetFrames(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	states := []string{"idle", "typing", "message", "peer", "sent", "offline", "poke", "asleep"}
+	const W, H = 26, 8
+	eachLook(func(theme, mode string) {
+		th := newTheme(theme, mode, "auto")
+		c := newCanvas(W*4+2, (H+1)*2*3, th.Bg)
+		for k, kind := range []string{"pebble", "ziggy", "bloc"} {
+			for i, st := range states {
+				ox, oy := i%4*W+1, (k*2+i/4)*(H+1)
+				border := Rect{ox, oy + H - 1, W - 1, 1}
+				if th.Border == BorderNone {
+					c.hline(border.X, border.Y, border.W, "▄", Style{FG: th.Raised})
+				} else {
+					c.hline(border.X, border.Y, border.W, "─", fg(th.Faint))
+				}
+				c.text(ox, oy+H, st, fg(th.Muted))
+				start := time.Unix(1000, 0)
+				p := newPet(start)
+				p.kind = kind
+				petEvents[st](p, start)
+				d := 250 * time.Millisecond
+				if st == "typing" {
+					d = 170 * time.Millisecond
+				}
+				p.drawPerched(c, Rect{ox, oy, W - 1, H - 1}, border, false, th, start.Add(d))
+			}
+		}
+		savePNG(t, filepath.Join(dir, "pets-"+theme+"-"+mode+".png"), picture(c, f))
+	})
+}

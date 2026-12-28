@@ -10,16 +10,16 @@ import (
 func TestRoundTripAndPermissions(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	s, err := Load(p)
-	if err != nil || s.Theme != "dark" || !s.Notify.On || !s.Pet.On || !s.Privacy.ReadReceipts {
+	if err != nil || s.Theme != "aurora" || s.Mode != "dark" || !s.Notify.On || !s.Pet.On || !s.Privacy.ReadReceipts {
 		t.Fatalf("defaults: %+v %v", s, err)
 	}
-	s.Theme = "light"
+	s.Theme, s.Mode = "ledger", "light"
 	s.Keys = map[string]string{"search": "ctrl+g"}
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(p)
-	if err != nil || got.Theme != "light" || got.Keys["search"] != "ctrl+g" {
+	if err != nil || got.Theme != "ledger" || got.Mode != "light" || got.Keys["search"] != "ctrl+g" {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
@@ -31,7 +31,7 @@ func TestCorruptFileFallsBackAndIsKept(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	_ = os.WriteFile(p, []byte(`{"theme": "light", oops`), 0o600)
 	s, err := Load(p)
-	if err == nil || s == nil || s.Theme != "dark" {
+	if err == nil || s == nil || s.Theme != "aurora" {
 		t.Fatalf("%+v %v", s, err)
 	}
 	if b, _ := os.ReadFile(p + ".broken"); len(b) == 0 {
@@ -46,7 +46,7 @@ func TestNonsenseValuesAreRepaired(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	_ = os.WriteFile(p, []byte(`{"theme":"neon","accent":"x","pet":{"on":true,"size":"huge"},"accounts":{"whatsapp":-3},"notify":{"quiet_from":"25:99"}}`), 0o600)
 	s, err := Load(p)
-	if err != nil || s.Theme != "dark" || s.Pet.Size != "auto" || s.Accounts["whatsapp"] != 0 || s.Notify.QuietFrom != "" {
+	if err != nil || s.Theme != "aurora" || s.Pet.Size != "auto" || s.Accounts["whatsapp"] != 0 || s.Notify.QuietFrom != "" {
 		t.Fatalf("%+v %v", s, err)
 	}
 }
@@ -81,5 +81,14 @@ func TestPIN(t *testing.T) {
 	_ = s.SetPIN("")
 	if s.Privacy.PIN != "" {
 		t.Fatal("PIN not removed")
+	}
+}
+
+func TestUnknownThemeKeepsOtherSettings(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.json")
+	_ = os.WriteFile(p, []byte(`{"theme":"gone","mode":"light","pet":{"on":true,"kind":"cat"},"local_name":"Nila"}`), 0o600)
+	s, err := Load(p)
+	if err != nil || s.Theme != "aurora" || s.Mode != "light" || s.Pet.Kind != "pebble" || s.LocalName != "Nila" {
+		t.Fatalf("%+v %v", s, err)
 	}
 }

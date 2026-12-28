@@ -295,3 +295,11 @@ func (a *Adapter) Group(chatID string) (core.GroupInfo, error) {
 
 func (a *Adapter) LeaveGroup(string) error { return core.ErrUnsupported }
 func (a *Adapter) JoinGroup(string) error  { return core.ErrUnsupported }
+
+// Chat returns one chat as it is now; its unread count is the true one.
+func (a *Adapter) Chat(id string) (core.Chat, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	c, ok := a.chats[id]
+	return c, ok
+}

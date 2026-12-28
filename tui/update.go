@@ -1,0 +1,281 @@
+package tui
+
+import (
+	"slices"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/SaiArnav/ZetaChat/core"
+)
+
+func (m *Model) Init() tea.Cmd {
+	cmds := m.listenAll()
+	for _, a := range m.plats {
+		a := a
+		cmds = append(cmds, func() tea.Msg { a.Connect(m.ctx); return nil })
+	}
+	return tea.Batch(append(cmds, heartbeat(), m.animate())...)
+}
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	cmd := m.update(msg)
+	if m.quitting {
+		return m, tea.Quit
+	}
+	return m, tea.Batch(cmd, m.animate())
+}
+
+func (m *Model) update(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h, m.follow = msg.Width, msg.Height, true
+	case tea.FocusMsg:
+		m.focused, m.pet.focused = true, true
+		return m.markRead()
+	case tea.BlurMsg:
+		m.focused, m.pet.focused = false, false
+	case tickMsg:
+		if msg.gen == m.tickGen {
+			m.tickAt = time.Time{}
+		}
+	case heartbeatMsg:
+		if m.waiting() > 0 {
+			return tea.Batch(heartbeat(), m.deliver())
+		}
+		return heartbeat()
+	case tea.KeyMsg:
+		return m.onKey(msg)
+	case tea.MouseMsg:
+		return m.onMouse(msg)
+
+	case incomingMsg:
+		again := m.listen(msg.plat, m.plats[msg.plat])
+		return tea.Batch(again, m.onIncoming(msg))
+	case eventMsg:
+		again := m.listenEvents(msg.plat, m.plats[msg.plat])
+		return tea.Batch(again, m.onEvent(msg.plat, msg.ev))
+	case presenceMsg:
+		again := m.listenPresence(msg.plat, m.plats[msg.plat])
+		m.onPresence(msg.ev)
+		if msg.ev.Online { // someone we have messages for is back
+			return tea.Batch(again, m.wake(msg.plat, msg.ev.Chat.ID))
+		}
+		return again
+	case chatsMsg:
+		if msg.err != nil {
+			m.say(true, "%s: the chats could not be loaded", platformTitle(msg.plat))
+			return nil
+		}
+		m.putChats(msg.chats...)
+		m.reload()
+	case historyMsg:
+		if msg.key == m.openKey() {
+			m.reload()
+			if m.open.newShort > 0 {
+				m.open.findNew()
+			}
+			return m.markRead()
+		}
+	case groupMsg:
+		m.groups[msg.key] = msg.info
+	case connMsg:
+		return m.onConn(msg)
+	case sentMsg:
+		m.onSent(msg)
+	case errMsg:
+		m.say(true, "%s: %v", msg.what, msg.err)
+	}
+	return nil
+}
+
+// putChats adds or replaces chats by platform and ID.
+func (m *Model) putChats(cs ...core.Chat) {
+	for _, c := range cs {
+		if old := m.chat(m.keyOf(c)); old != nil {
+			if c.LastMessage == nil || old.LastMessage != nil && old.LastMessage.Timestamp.After(c.LastMessage.Timestamp) {
+				c.LastMessage = old.LastMessage
+			}
+			if c.Name == "" {
+				c.Name = old.Name
+			}
+			*old = c
+		} else {
+			m.chats = append(m.chats, c)
+		}
+	}
+	m.follow = true
+}
+
+func (m *Model) onIncoming(in incomingMsg) tea.Cmd {
+	msg := in.m
+	k := chatKey{Platform: msg.Platform, ChatID: msg.ChatID}
+	if in.chat != nil {
+		m.putChats(*in.chat)
+	} else if c := m.chat(k); c != nil {
+		c.LastMessage, c.UpdatedAt = &msg, msg.Timestamp
+		if !msg.Out {
+			c.UnreadCount++
+		}
+	} else {
+		return m.loadChats(in.plat)
+	}
+	if t := m.typing[k]; t != nil {
+		delete(t, msg.Sender.DisplayName)
+	}
+	c := m.chat(k)
+	if !msg.Out && !c.Muted(m.now()) && !c.Archived {
+		n := 1
+		if m.openKey() != k || !m.focused {
+			n = max(1, c.UnreadCount)
+		}
+		m.pet.event(petMessage, countText(n)+" new", m.now())
+	}
+	if m.openKey() == k {
+		m.reload()
+		return m.markRead()
+	}
+	return nil
+}
+
+func (m *Model) onPresence(ev core.PresenceEvent) {
+	m.peers = ev.PeerCount
+	k := m.keyOf(ev.Chat)
+	if k.Platform == "" {
+		k.Platform = ev.Platform
+	}
+	was := m.online[k].On
+	m.online[k] = core.Event{Kind: core.EventPresence, On: ev.Online, At: m.now()}
+	if ev.Chat.ID == "" {
+		return
+	}
+	ev.Chat.Platform = k.Platform
+	m.putChats(ev.Chat)
+	if ev.Online && !was {
+		m.pet.event(petPeer, cut(ev.Chat.Name, 12)+" is nearby", m.now())
+	}
+}
+
+func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
+	k := chatKey{Platform: ev.Platform, ChatID: ev.ChatID}
+	switch ev.Kind {
+	case core.EventConn:
+		st := connState{known: true, on: ev.On, err: ev.Err}
+		a := m.plats[p]
+		return func() tea.Msg {
+			c := connMsg{plat: p, st: st}
+			if st.on {
+				c.name = a.SelfName()
+			}
+			return c
+		}
+	case core.EventTyping:
+		if m.typing[k] == nil {
+			m.typing[k] = map[string]time.Time{}
+		}
+		if ev.On {
+			m.typing[k][ev.User.DisplayName] = m.now().Add(8 * time.Second)
+			return tea.Tick(8*time.Second+50*time.Millisecond, func(time.Time) tea.Msg { return nil })
+		}
+		delete(m.typing[k], ev.User.DisplayName)
+	case core.EventPresence:
+		m.online[k] = ev
+	case core.EventChat:
+		if ev.Chat != nil {
+			m.putChats(*ev.Chat)
+			m.reload()
+		}
+	case core.EventReload:
+		return m.loadChats(p)
+	default:
+		if ev.ChatID == "" || k == m.openKey() {
+			m.reload()
+		}
+		if c := m.chat(k); c != nil && c.LastMessage != nil {
+			ev.Apply(c.LastMessage)
+		}
+	}
+	return nil
+}
+
+func (m *Model) onConn(c connMsg) tea.Cmd {
+	was := m.conn[c.plat]
+	m.conn[c.plat] = c.st
+	if c.name != "" {
+		m.names[c.plat] = c.name
+	}
+	m.petOffline()
+	if !c.st.on || was.on {
+		return nil
+	}
+	cmds := []tea.Cmd{m.loadChats(c.plat), m.wake(c.plat, "")}
+	if m.open != nil && m.open.chat.Platform == c.plat {
+		cmds = append(cmds, m.fetchHistory(m.openKey()), m.watch(m.open.chat))
+	}
+	return tea.Batch(cmds...)
+}
+
+// wake makes waiting messages due now.
+func (m *Model) wake(p core.Platform, chatID string) tea.Cmd {
+	if !slices.ContainsFunc(m.queue, func(it itemT) bool { return it.Platform == p && (chatID == "" || it.ChatID == chatID) }) {
+		return nil
+	}
+	return tea.Sequence(func() tea.Msg { _ = m.store.WakeOutbox(p, chatID); return nil }, m.deliver())
+}
+
+func (m *Model) onSent(s sentMsg) {
+	waited := m.waited
+	m.setQueue(s.items, s.err)
+	for _, r := range s.results {
+		k := chatKey{Platform: r.Item.Platform, ChatID: r.Item.ChatID}
+		c := m.chat(k)
+		name := "the chat"
+		if c != nil {
+			name = c.Name
+		}
+		switch {
+		case r.Err == nil:
+			if c != nil && c.LastMessage != nil && c.LastMessage.ClientID == r.Item.ID {
+				c.LastMessage.Status = core.StatusSent
+			}
+			if waited[r.Item.ID] {
+				m.pet.event(petSent, "sent to "+cut(name, 12)+"!", m.now())
+			}
+		case r.Permanent:
+			m.say(true, "Not sent to %s: %v", name, r.Err)
+			if c != nil && c.LastMessage != nil && c.LastMessage.ClientID == r.Item.ID {
+				c.LastMessage.Status = core.StatusFailed
+			}
+		}
+	}
+	m.reload()
+}
+
+func (m *Model) send() tea.Cmd {
+	cv := m.open
+	text := trimMessage(m.edit.text)
+	if cv == nil || text == "" && m.attached == "" {
+		return nil
+	}
+	reply := ""
+	if m.replyTo != nil {
+		reply = m.replyTo.ID
+	}
+	it, err := m.store.EnqueueOutbox(cv.chat.Platform, cv.chat.ID, text, m.attached, reply)
+	if err != nil {
+		m.say(true, "Not sent, your text is still here: %v", err)
+		return nil
+	}
+	m.edit.set("")
+	m.attached, m.replyTo = "", nil
+	m.saveDraft()
+	m.queue = append(m.queue, it)
+	if c := m.chat(m.openKey()); c != nil {
+		msg := it.Message()
+		c.LastMessage, c.UpdatedAt = &msg, it.CreatedAt
+	}
+	m.reload()
+	cv.scroll, cv.keep, cv.newCount = 0, false, 0
+	m.follow = true
+	return tea.Batch(m.sendTyping(false), m.deliver())
+}

@@ -399,3 +399,11 @@ func (a *Adapter) Logout() error {
 	a.mu.Unlock()
 	return os.Remove(a.sessionPath)
 }
+
+// Chat returns one chat as it is now; its unread count is the true one.
+func (a *Adapter) Chat(id string) (core.Chat, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	c, ok := a.chats[id]
+	return c, ok
+}

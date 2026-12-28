@@ -537,3 +537,11 @@ func (a *Adapter) refreshChats() {
 func isGroupPlaceholder(name string) bool {
 	return len(name) > 6 && name[:6] == "group-"
 }
+
+// Chat returns one chat as it is now; its unread count is the true one.
+func (a *Adapter) Chat(id string) (core.Chat, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	c, ok := a.chats[id]
+	return c, ok
+}

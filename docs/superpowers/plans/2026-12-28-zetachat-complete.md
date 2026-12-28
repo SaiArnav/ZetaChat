@@ -97,30 +97,30 @@ The chat penguin has no region: it is drawn last, over free cells above the comp
 Every task: write the named tests, run them and see them fail, implement, run `go test ./...` for the packages that build, commit.
 
 ### T7 Canvas and six palettes
-- [ ] Tests in `canvas_test.go`: wide character cut at the clip edge leaves no half cell; `"\x1b[31mhi"` draws `hi` only; `hit` returns the topmost zone; encoding for 256 and no colour contains no 24-bit sequence.
-- [ ] Tests in `theme_test.go`, for all six: `Text` on every plane has contrast of at least 4.5, `Muted` at least 4.5 on `Bg`, `Surface` and `Sel`, platform text at least 4.5 on `Bg` and `Surface`, `Accent` on `Bg` at least 3; accent override changes `Accent` only.
-- [ ] Rework `theme.go` to `newTheme(name, mode, accent)` with `Look`. Colours come from the tables in `docs/design/generator/ui.py`.
-- [ ] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`; update the four old tests that use `dark`/`light` as the theme to use `Mode`.
+- [x] Tests in `canvas_test.go`: wide character cut at the clip edge leaves no half cell; `"\x1b[31mhi"` draws `hi` only; `hit` returns the topmost zone; encoding for 256 and no colour contains no 24-bit sequence.
+- [x] Tests in `theme_test.go`, for all six: `Text` on every plane has contrast of at least 4.5, `Muted` at least 4.5 on `Bg`, `Surface` and `Sel`, platform text at least 4.5 on `Bg` and `Surface`, `Accent` on `Bg` at least 3; accent override changes `Accent` only.
+- [x] Rework `theme.go` to `newTheme(name, mode, accent)` with `Look`. Colours come from the tables in `docs/design/generator/ui.py`.
+- [x] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`; update the four old tests that use `dark`/`light` as the theme to use `Mode`.
 
 ### T8 Art
-- [ ] Port logos and the large home penguins from `docs/design/generator/lib.py`, and and new 8x8 pixel sprites for the perched penguin, to `art.go`. The Aurora rail becomes 14 columns so the Local logo has a margin.
-- [ ] Tests: every row of a sprite has equal width; every penguin has every state; penguin pixels never equal the sky colour next to them, both modes.
+- [x] Port logos and the large home penguins from `docs/design/generator/lib.py`, and and new 8x8 pixel sprites for the perched penguin, to `art.go`. The Aurora rail becomes 14 columns so the Local logo has a margin.
+- [x] Tests: every row of a sprite has equal width; every penguin has every state; penguin pixels never equal the sky colour next to them, both modes.
 - [ ] `shots_test.go` in the package (runs only with `ZETA_SHOTS=<folder>`): writes any screen as a PNG for checking and for the README. Delete `docs/design/generator` afterwards.
 
 ### T9 Demo platform and program start
-- [ ] `Chat(id string) (core.Chat, bool)` on the three adapters, with tests; unread totals come from here.
-- [ ] `adapters/demo`: implements `LiveMessenger`, `Deliverer`, `Reactor`, `Editor`, `Deleter`, `TypingSender`; fixed sample data, replies after a delay. Marked DEMO in the header.
+- [x] `Chat(id string) (core.Chat, bool)` on the three adapters, with tests; unread totals come from here.
+- [x] `adapters/demo`: implements `LiveMessenger`, `Deliverer`, `Reactor`, `Editor`, `Deleter`, `TypingSender`; fixed sample data, replies after a delay. Marked DEMO in the header.
 - [ ] `cmd/zetachat/main.go`: `--demo`, `--version`; commands `chats/open/search/send/whoami` link and answer prompts on stdin. Test `TestVersionFlag`. The whole repo builds again after T10.
 
 ### T10 Model, kit and first skin (Aurora)
-- [ ] `model.go`, `update.go`, `jobs.go`, `kit.go`, home, chat list, transcript, composer with the Aurora skin; remove old `tui/`, rename `tui2` to `tui`.
-- [ ] Port the 38 old interface tests; where a test named the old layout, keep what it proves.
-- [ ] Tests: home cards open by click, by 1 to 4 and by arrows with enter; four cards with nothing set up, each with a hint; pasted lines are inserted, not sent; 30x8 shows a notice; draft survives leaving a chat.
+- [x] `model.go`, `update.go`, `jobs.go`, `kit.go`, home, chat list, transcript, composer with the Aurora skin; remove old `tui/`, rename `tui2` to `tui`.
+- [ ] (old tests: `git show 5cbc409:tui/<file>_test.go`) Port the 38 old interface tests; where a test named the old layout, keep what it proves.
+- [x] Tests: home cards open by click, by 1 to 4 and by arrows with enter; four cards with nothing set up, each with a hint; pasted lines are inserted, not sent; 30x8 shows a notice; draft survives leaving a chat.
 
 ### T11 Ledger and Frame skins
-- [ ] `skin_ledger.go`, `skin_frame.go` after `docs/design/ui-2-ledger.png`, `ui-3-frame.png`.
-- [ ] `TestEverySkin` (runs all 6 variants x 3 sizes x every screen): frame is exactly w x h; one title per card; the set of zone IDs equals Aurora's; regions never overlap; no text runs into a border.
-- [ ] `TestMessageHeightMatchesDrawing` for every skin and message kind.
+- [x] `skin_ledger.go`, `skin_frame.go` after `docs/design/ui-2-ledger.png`, `ui-3-frame.png`.
+- [x] `TestEverySkin` (runs all 6 variants x 3 sizes x every screen): frame is exactly w x h; one title per card; the set of zone IDs equals Aurora's; regions never overlap; no text runs into a border.
+- [x] `TestMessageHeightMatchesDrawing` for every skin and message kind.
 
 ### T12 Choosing a theme
 - [ ] `(m *Model) setTheme(name, mode string)`: applies at once, keeps open chat, scroll, selection and draft, saves settings. Test `TestSwitchKeepsPlace`.
@@ -135,10 +135,10 @@ Every task: write the named tests, run them and see them fail, implement, run `g
 ### T14 Penguin, perched on the composer
 The user's words: "tiny, perched ON TOP of the chatbox top edge, feet on the border, walking along it, sometimes carrying a little mail icon". About 8 cells wide and 4 rows tall. No dome, no panel. Built together with T10, so the first checkpoint shows its real size.
 
-- [ ] `pet.go`: `event(e petEvent, now time.Time)`, `next(now time.Time) time.Duration` (0 = no timer), `drawPerched(c *Canvas, border Rect, t *Theme)`, `drawHome(c *Canvas, r Rect, t *Theme)`.
-- [ ] Feet on the composer's top border. Around the body only a thin ice-blue outline.
-- [ ] It takes no rows from messages or composer. It stands only on **free cells**: it looks at the rows above the border and picks the free stretch nearest the right end. A message arriving there makes it walk aside. With no room for the whole body it peeks over the border (head only); with no room for that it waits out of sight.
-- [ ] Motion: `github.com/charmbracelet/harmonica` springs for hop, bob and walking.
+- [x] `pet.go`: `event(e petEvent, now time.Time)`, `next(now time.Time) time.Duration` (0 = no timer), `drawPerched(c *Canvas, border Rect, t *Theme)`, `drawHome(c *Canvas, r Rect, t *Theme)`.
+- [x] Feet on the composer's top border. Around the body only a thin ice-blue outline.
+- [x] It takes no rows from messages or composer. It stands only on **free cells**: it looks at the rows above the border and picks the free stretch nearest the right end. A message arriving there makes it walk aside. With no room for the whole body it peeks over the border (head only); with no room for that it waits out of sight.
+- [x] Motion: `github.com/charmbracelet/harmonica` springs for hop, bob and walking.
 
 | State | When | Moves | Frames a second | Bubble |
 |---|---|---|---|---|
@@ -151,14 +151,14 @@ The user's words: "tiny, perched ON TOP of the chatbox top edge, feet on the bor
 | poke | click, `/pet`, `/pet feed` | squeak hop, 1 s | 12 | "squeak!" / "yum!" |
 | asleep | nothing for 3 minutes | slumped on the border, Zzz | 1 | none |
 
-- [ ] A stronger event interrupts a weaker one: poke, sent, message, peer, typing, offline, asleep, idle. The bubble is tiny, above or beside the penguin, on free cells only; 4 s, at most one every 20 s; a poke always answers.
-- [ ] No timer while unfocused, off or covered. Reduced motion: one still pose per state. No colour or ASCII icons: a text penguin.
+- [x] A stronger event interrupts a weaker one: poke, sent, message, peer, typing, offline, asleep, idle. The bubble is tiny, above or beside the penguin, on free cells only; 4 s, at most one every 20 s; a poke always answers.
+- [x] No timer while unfocused, off or covered. Reduced motion: one still pose per state. No colour or ASCII icons: a text penguin.
 - [ ] Settings: penguin, on/off, size (`auto`/`small` 8x4, `large` 12x6 when the window has 45 rows or more), bubbles. Home keeps the big one on the ice strip.
-- [ ] Hidden when the window is a single pane under 30 rows high.
-- [ ] Clicks use the canvas zones. They do for free-form cells what bubblezone does for strings, so bubblezone is not added.
-- [ ] Tests: `TestPetNeverCoversText` (all skins, sizes, states: every non-blank cell without the pet is the same with it), `TestPetTakesNoSpace`, `TestPetPriority`, `TestPetStopsWithoutFocus`, `TestPetReducedMotionHasNoTimer`, `TestBubbleRateLimit`, `TestPetClickPokes`.
+- [x] Hidden when the window is a single pane under 30 rows high.
+- [x] Clicks use the canvas zones. They do for free-form cells what bubblezone does for strings, so bubblezone is not added.
+- [x] Tests: `TestPetNeverCoversText` (all skins, sizes, states: every non-blank cell without the pet is the same with it), `TestPetTakesNoSpace`, `TestPetPriority`, `TestPetStopsWithoutFocus`, `TestPetReducedMotionHasNoTimer`, `TestBubbleRateLimit`, `TestPetClickPokes`.
 - [ ] Measure CPU with the pet idle and typing in tmux; target under 1% idle. Report the number.
-- [ ] **Look** at every screen in all 6 variants x 3 sizes and fix until clean. Send the user a set of the results; go on without waiting.
+- [x] **Look** at every screen in all 6 variants x 3 sizes and fix until clean. Send the user a set of the results; go on without waiting.
 
 ## Phase 3 — daily features (each in all three skins through shared code)
 

@@ -1,0 +1,418 @@
+// Package tui is ZetaChat's interface. The model holds what is going on; a
+// theme's skin decides where it goes; a Canvas turns it into text.
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/muesli/termenv"
+
+	"github.com/SaiArnav/ZetaChat/config"
+	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/outbox"
+	"github.com/SaiArnav/ZetaChat/settings"
+	"github.com/SaiArnav/ZetaChat/storage"
+)
+
+type chatKey = storage.DraftKey
+
+type focus int
+
+const (
+	focusList focus = iota
+	focusComposer
+	focusMessages
+)
+
+type Options struct {
+	Config   *config.Config
+	Settings *settings.Settings
+	Store    *storage.Store
+	Adapters map[core.Platform]core.LiveMessenger
+	Demo     bool
+	Profile  termenv.Profile
+	Now      func() time.Time // nil = time.Now
+}
+
+type connState struct {
+	known, on bool
+	err       error
+}
+
+type conversation struct {
+	chat     core.Chat
+	msgs     []core.Message
+	limit    int
+	scroll   int // rows from the bottom
+	rows     int // rows at the last drawing
+	keep     bool
+	atTop    bool
+	picked   int // selected message, -1 = none
+	reveal   bool
+	newFrom  string
+	newCount int
+	newShort int // unread messages that are not here yet
+}
+
+type Model struct {
+	opt    Options
+	set    *settings.Settings
+	store  *storage.Store
+	plats  map[core.Platform]core.LiveMessenger
+	worker *outbox.Worker
+	ctx    context.Context
+	stop   context.CancelFunc
+
+	theme *Theme
+	pet   *pet
+	w, h  int
+
+	home   bool
+	card   int
+	plat   core.Platform
+	filter int
+	focus  focus
+
+	chats     []core.Chat
+	sel       chatKey
+	listTop   int
+	follow    bool // scroll the list to the selection
+	listQuery string
+	finding   bool // typing into listQuery
+
+	open     *conversation
+	edit     editor
+	replyTo  *core.Message
+	attached string
+	drafts   map[chatKey]storage.Draft
+
+	conn   map[core.Platform]connState
+	names  map[core.Platform]string
+	typing map[chatKey]map[string]time.Time
+	online map[chatKey]core.Event
+	groups map[chatKey]core.GroupInfo
+	peers  int
+	queue  []storage.OutboxItem
+	waited map[string]bool // queued messages that could not go out at once
+
+	toast      string
+	toastBad   bool
+	toastUntil time.Time
+	lastTyping time.Time
+
+	canvas   *Canvas
+	tickAt   time.Time
+	tickGen  int
+	focused  bool
+	quitting bool
+}
+
+func New(o Options) *Model {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Settings == nil {
+		o.Settings = settings.Default()
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	m := &Model{
+		opt: o, set: o.Settings, store: o.Store, plats: o.Adapters, ctx: ctx, stop: stop,
+		home: true, plat: core.PlatformAll, focused: true, pet: newPet(o.Now()),
+		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
+		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{},
+	}
+	m.applySettings()
+	m.worker = &outbox.Worker{Store: m.store, Send: map[core.Platform]outbox.Sender{}}
+	for p, a := range m.plats {
+		m.worker.Send[p] = outbox.AdapterSender(a, func(msg core.Message) { _ = m.store.SaveMessages([]core.Message{msg}) })
+	}
+	_ = m.store.ResetSendingOutbox()
+	if d, err := m.store.Drafts(); err == nil {
+		m.drafts = d
+	}
+	m.chats, _ = m.store.CachedChats()
+	m.setQueue(m.store.ListOutbox())
+	return m
+}
+
+func (m *Model) setQueue(items []storage.OutboxItem, err error) {
+	if err != nil {
+		return
+	}
+	m.queue, m.waited = items, map[string]bool{}
+	for _, it := range items {
+		m.waited[it.ID] = true
+	}
+}
+
+func (m *Model) now() time.Time { return m.opt.Now() }
+
+// applySettings makes every setting that can be seen take effect now.
+func (m *Model) applySettings() {
+	s := m.set
+	m.theme = newTheme(s.Theme, s.Mode, s.Accent)
+	p := m.pet
+	p.kind, p.on, p.bubbles, p.still = s.Pet.Kind, s.Pet.On, s.Pet.Bubbles, s.ReducedMotion
+}
+
+func (m *Model) keyOf(c core.Chat) chatKey { return chatKey{Platform: c.Platform, ChatID: c.ID} }
+
+func (m *Model) openKey() chatKey {
+	if m.open == nil {
+		return chatKey{}
+	}
+	return m.keyOf(m.open.chat)
+}
+
+func (m *Model) chat(k chatKey) *core.Chat {
+	for i := range m.chats {
+		if m.keyOf(m.chats[i]) == k {
+			return &m.chats[i]
+		}
+	}
+	return nil
+}
+
+func (m *Model) selfName() string {
+	if m.set.LocalName != "" {
+		return m.set.LocalName
+	}
+	for _, p := range platformsInOrder {
+		if n := m.names[p]; n != "" {
+			return strings.Fields(n)[0]
+		}
+	}
+	return ""
+}
+
+func (m *Model) waiting() int {
+	n := 0
+	for _, it := range m.queue {
+		if it.Status != core.StatusFailed {
+			n++
+		}
+	}
+	return n
+}
+
+// platformState says in words how a service is doing. ok is false when the
+// user can do something about it.
+func (m *Model) platformState(p core.Platform) (ok bool, s string) {
+	if m.plats[p] == nil {
+		switch p.Base() {
+		case core.PlatformTelegram:
+			return false, "Not set up. Open to start"
+		case core.PlatformWhatsApp:
+			return false, "Turned off in .env"
+		}
+		return false, "Turned off in .env"
+	}
+	st := m.conn[p]
+	switch {
+	case st.on && p.Base() == core.PlatformLocal:
+		if m.peers == 0 {
+			return true, "Nobody nearby yet"
+		}
+		return true, plural(m.peers, "person nearby", "people nearby")
+	case st.on:
+		if n := m.names[p]; n != "" {
+			return true, "Connected as " + n
+		}
+		return true, "Connected"
+	case isNotLinked(st.err):
+		if p.Base() == core.PlatformWhatsApp {
+			return false, "Not linked. Open to scan"
+		}
+		return false, "Not linked. Open to sign in"
+	case !st.known:
+		return true, "Connecting…"
+	}
+	return false, "Offline. Messages will wait"
+}
+
+func (m *Model) typingText(k chatKey, group bool) string {
+	var who []string
+	for n, until := range m.typing[k] {
+		if until.After(m.now()) {
+			who = append(who, n)
+		}
+	}
+	switch {
+	case len(who) == 0:
+		return ""
+	case !group:
+		return "typing…"
+	case len(who) == 1 && who[0] != "":
+		return who[0] + " is typing…"
+	}
+	return plural(len(who), "person is typing…", "people are typing…")
+}
+
+// chatStatus is the line under a chat's name.
+func (m *Model) chatStatus(c core.Chat) (s string, good bool) {
+	k := m.keyOf(c)
+	if s := m.typingText(k, c.IsGroup); s != "" {
+		return s, true
+	}
+	if ok, s := m.platformState(c.Platform); !m.conn[c.Platform].on {
+		_ = ok
+		return s, false
+	}
+	if c.IsGroup {
+		if g, ok := m.groups[k]; ok && g.Total > 0 {
+			return plural(g.Total, "member", "members"), false
+		}
+		return "Group", false
+	}
+	if ev, ok := m.online[k]; ok {
+		if ev.On {
+			return "online", true
+		}
+		if !ev.At.IsZero() {
+			return "last seen " + shortTime(ev.At, m.now()), false
+		}
+		return "away", false
+	}
+	return c.Phone, false
+}
+
+func (m *Model) say(bad bool, format string, a ...any) {
+	m.toast, m.toastBad, m.toastUntil = fmt.Sprintf(format, a...), bad, m.now().Add(5*time.Second)
+}
+
+// reload reads the open chat again: what is stored, then what still waits.
+func (m *Model) reload() {
+	cv := m.open
+	if cv == nil {
+		return
+	}
+	var last string
+	if n := len(cv.msgs); n > 0 {
+		last = cv.msgs[n-1].ID
+	}
+	var picked string
+	if cv.picked >= 0 && cv.picked < len(cv.msgs) {
+		picked = cv.msgs[cv.picked].ID
+	}
+	msgs, err := m.store.RecentMessages(cv.chat.Platform, cv.chat.ID, cv.limit)
+	if err != nil {
+		m.say(true, "The chat could not be read: %v", err)
+		return
+	}
+	waiting, _ := m.store.OutboxForChat(cv.chat.Platform, cv.chat.ID)
+	for _, it := range waiting {
+		w := it.Message()
+		if w.ReplyTo != nil {
+			if q, ok := m.store.Message(it.Platform, it.ChatID, it.ReplyTo); ok {
+				w.ReplyTo.Sender, w.ReplyTo.Text = msgView{m: q}.name(), q.Preview()
+			}
+		}
+		msgs = append(msgs, w)
+	}
+	cv.msgs, cv.picked = msgs, -1
+	for i := range msgs {
+		if picked != "" && msgs[i].ID == picked {
+			cv.picked = i
+		}
+	}
+	if n := len(msgs); n > 0 && msgs[n-1].ID != last {
+		cv.keep = true // stay where the user is reading
+	}
+	if c := m.chat(m.keyOf(cv.chat)); c != nil {
+		cv.chat = *c
+	}
+}
+
+// findNew puts the "new messages" line above the first unread message. When
+// the stored messages do not reach back that far, it is called again once
+// the platform has sent the rest.
+func (cv *conversation) findNew() {
+	n := cv.newCount
+	for i := len(cv.msgs) - 1; i >= 0 && n > 0; i-- {
+		if !cv.msgs[i].Out {
+			cv.newFrom = cv.msgs[i].ID
+			n--
+		}
+	}
+	cv.newShort = n
+}
+
+// openChat shows a chat; everything slow happens in the returned command.
+func (m *Model) openChat(k chatKey) tea.Cmd {
+	c := m.chat(k)
+	if c == nil {
+		return nil
+	}
+	m.saveDraft()
+	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
+	cv := &conversation{chat: *c, limit: 100, picked: -1}
+	m.open = cv
+	m.reload()
+	cv.newCount = c.UnreadCount
+	cv.findNew()
+	d := m.drafts[k]
+	m.edit.set(d.Text)
+	m.attached, m.replyTo = d.Attachment, nil
+	if d.ReplyTo != "" {
+		if q, ok := m.store.Message(k.Platform, k.ChatID, d.ReplyTo); ok {
+			m.replyTo = &q
+		}
+	}
+	m.petOffline()
+	return tea.Batch(m.markRead(), m.fetchHistory(k), m.watch(*c))
+}
+
+func (m *Model) closeChat() {
+	m.saveDraft()
+	m.open, m.focus, m.replyTo, m.attached = nil, focusList, nil, ""
+	m.edit.set("")
+	m.petOffline()
+}
+
+func (m *Model) saveDraft() {
+	if m.open == nil {
+		return
+	}
+	k := m.openKey()
+	d := storage.Draft{Text: m.edit.text, Attachment: m.attached}
+	if m.replyTo != nil {
+		d.ReplyTo = m.replyTo.ID
+	}
+	if m.drafts[k] == d {
+		return
+	}
+	if d == (storage.Draft{}) {
+		delete(m.drafts, k)
+	} else {
+		m.drafts[k] = d
+	}
+	if err := m.store.SaveDraft(k.Platform, k.ChatID, d); err != nil {
+		m.say(true, "The draft could not be saved: %v", err)
+	}
+}
+
+func (m *Model) petOffline() {
+	off := m.open != nil && m.conn[m.open.chat.Platform].known && !m.conn[m.open.chat.Platform].on
+	m.pet.setOffline(off, m.now())
+}
+
+// setTheme changes the whole look at once. Nothing else moves.
+func (m *Model) setTheme(name, mode string) {
+	m.set.Theme, m.set.Mode = name, mode
+	m.applySettings()
+	m.follow = true
+	m.saveSettings()
+}
+
+func (m *Model) saveSettings() {
+	if err := m.set.Save(); err != nil {
+		m.say(true, "Settings could not be saved: %v", err)
+	}
+}
+
+// Warn shows a problem found before the interface started.
+func (m *Model) Warn(s string) { m.say(true, "%s", s) }

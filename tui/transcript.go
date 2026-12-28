@@ -1,0 +1,330 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/SaiArnav/ZetaChat/core"
+)
+
+type msgView struct {
+	t     *Theme
+	m     core.Message
+	first bool // first of a group by the same person
+	gap   bool // leave a free row above
+	sel   bool
+	group bool
+	now   time.Time
+}
+
+func (v msgView) name() string {
+	if v.m.Out {
+		return "You"
+	}
+	if n := v.m.Sender.DisplayName; n != "" {
+		return n
+	}
+	if n := v.m.Sender.Handle; n != "" {
+		return n
+	}
+	return "Unknown"
+}
+
+func (v msgView) clock() string {
+	if v.m.Timestamp.IsZero() {
+		return ""
+	}
+	return v.m.Timestamp.In(v.now.Location()).Format("15:04")
+}
+
+// state is how far an own message got: a word where it matters, else ticks.
+func (v msgView) state() (string, Color) {
+	if !v.m.Out || v.m.Deleted {
+		return "", 0
+	}
+	switch v.m.Status {
+	case core.StatusQueued:
+		return "waiting", v.t.Warn
+	case core.StatusSending:
+		return "sending", v.t.Muted
+	case core.StatusFailed:
+		return "not sent", v.t.Bad
+	case core.StatusDelivered:
+		return "✓✓", v.t.Muted
+	case core.StatusRead:
+		return "✓✓", v.t.Link
+	}
+	return "✓", v.t.Muted
+}
+
+type lineKind int
+
+const (
+	lineText lineKind = iota
+	lineNote
+	lineQuoteName
+	lineQuote
+	lineMedia
+	lineMediaInfo
+	lineReact
+)
+
+type bodyLine struct {
+	kind lineKind
+	s    string
+}
+
+func mediaTitle(a core.Attachment) string {
+	switch a.Kind {
+	case core.KindPhoto:
+		return "Photo"
+	case core.KindVideo:
+		return "Video"
+	case core.KindVoice:
+		return "Voice message"
+	case core.KindAudio:
+		return "Audio"
+	case core.KindSticker:
+		return "Sticker"
+	}
+	return "File"
+}
+
+func mediaInfo(a core.Attachment) string {
+	var p []string
+	if a.Seconds > 0 {
+		p = append(p, fmt.Sprintf("%d:%02d", a.Seconds/60, a.Seconds%60))
+	}
+	if a.Width > 0 && a.Height > 0 {
+		p = append(p, fmt.Sprintf("%d x %d", a.Width, a.Height))
+	}
+	if a.SizeBytes > 0 {
+		p = append(p, sizeText(a.SizeBytes))
+	}
+	return strings.Join(p, ", ")
+}
+
+// body is everything inside a message, as lines of at most w columns.
+func (v msgView) body(w int) []bodyLine {
+	var out []bodyLine
+	add := func(k lineKind, s string) { out = append(out, bodyLine{k, s}) }
+	if v.m.Deleted {
+		add(lineNote, "Message deleted")
+		return out
+	}
+	if v.m.Forwarded {
+		add(lineNote, "Forwarded")
+	}
+	if q := v.m.ReplyTo; q != nil {
+		n, s := q.Sender, strings.Join(strings.Fields(q.Text), " ")
+		if n == "" {
+			n = "Reply"
+		}
+		if s == "" {
+			s = "a message"
+		}
+		add(lineQuoteName, cut(n, w-2))
+		add(lineQuote, cut(s, w-2))
+	}
+	for _, a := range v.m.Attachments {
+		s := mediaTitle(a)
+		if a.FileName != "" {
+			s += "  " + a.FileName
+		}
+		add(lineMedia, cut(s, w-2))
+		if s := mediaInfo(a); s != "" {
+			add(lineMediaInfo, cut(s, w-2))
+		}
+	}
+	if v.m.Text != "" || len(out) == 0 {
+		for _, l := range wrap(v.m.Text, w) {
+			add(lineText, l)
+		}
+	}
+	return out
+}
+
+func (v msgView) reactions(w int) string {
+	n := map[string]int{}
+	var order []string
+	for _, r := range v.m.Reactions {
+		if n[r.Emoji] == 0 {
+			order = append(order, r.Emoji)
+		}
+		n[r.Emoji] += max(1, r.Count)
+	}
+	var p []string
+	for _, e := range order {
+		p = append(p, fmt.Sprintf("%s %d", e, n[e]))
+	}
+	return cut(strings.Join(p, "  "), w)
+}
+
+func bodyWidth(ls []bodyLine) int {
+	n := 0
+	for _, l := range ls {
+		lw := width(l.s)
+		if l.kind != lineText && l.kind != lineNote {
+			lw += 2
+		}
+		n = max(n, lw)
+	}
+	return n
+}
+
+func (v msgView) drawLine(c *Canvas, x, y int, l bodyLine) {
+	t := v.t
+	switch l.kind {
+	case lineNote:
+		c.text(x, y, l.s, fg(t.Muted).italic())
+	case lineQuoteName:
+		c.text(x, y, "│ ", fg(t.Accent))
+		c.text(x+2, y, l.s, fg(t.accentText()).bold())
+	case lineQuote:
+		c.text(x, y, "│ ", fg(t.Accent))
+		c.text(x+2, y, l.s, fg(t.Muted))
+	case lineMedia:
+		c.text(x, y, "▣ ", fg(t.Link))
+		c.text(x+2, y, l.s, fg(t.Text).bold())
+	case lineMediaInfo:
+		c.text(x+2, y, l.s, fg(t.Muted))
+	default:
+		v.rich(c, x, y, l.s)
+	}
+}
+
+// rich colours links and mentions inside a line of text.
+func (v msgView) rich(c *Canvas, x, y int, s string) {
+	for _, w := range strings.SplitAfter(s, " ") {
+		st := fg(v.t.Text)
+		bare := strings.TrimRight(w, " ")
+		switch {
+		case isLink(bare):
+			st = fg(v.t.Link).under()
+		case strings.HasPrefix(bare, "@") && len(bare) > 1:
+			st = fg(v.t.accentText()).bold()
+		}
+		x += c.text(x, y, bare, st)
+		if len(bare) < len(w) {
+			x += c.text(x, y, w[len(bare):], fg(v.t.Text))
+		}
+	}
+}
+
+func isLink(w string) bool {
+	w = strings.TrimLeft(w, "(<\"'")
+	return strings.HasPrefix(w, "https://") || strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "www.") && strings.Count(w, ".") > 1
+}
+
+// item is one thing in the transcript: a message, or a line between them.
+type item struct {
+	day  string
+	news int // unread messages below
+	msg  *msgView
+	id   string
+	idx  int
+}
+
+const groupWithin = 5 * time.Minute
+
+// items turns messages into what is shown, with days, groups and the line
+// above the first unread message.
+func (cv *conversation) items(t *Theme, now time.Time) []item {
+	var out []item
+	day := ""
+	var prev *core.Message
+	for i := range cv.msgs {
+		m := &cv.msgs[i]
+		if d := dayName(m.Timestamp, now); d != day && !m.Timestamp.IsZero() {
+			day, prev = d, nil
+			out = append(out, item{day: d})
+		}
+		if m.ID == cv.newFrom && cv.newCount > 0 {
+			out = append(out, item{news: cv.newCount})
+			prev = nil
+		}
+		same := prev != nil && prev.Out == m.Out && prev.Sender.ID == m.Sender.ID && prev.Sender.DisplayName == m.Sender.DisplayName &&
+			m.Timestamp.Sub(prev.Timestamp) < groupWithin
+		out = append(out, item{id: m.ID, idx: i, msg: &msgView{
+			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now,
+		}})
+		prev = m
+	}
+	return out
+}
+
+func (cv *conversation) height(s skin, w int, it item) int {
+	if it.msg == nil {
+		return 1
+	}
+	return s.message(nil, Rect{0, 0, w, 1 << 20}, *it.msg)
+}
+
+// drawTranscript fills r from the bottom up. scroll is the number of rows
+// between the newest message and the bottom edge.
+func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
+	its := cv.items(t, now)
+	w := r.W - 1 // one column for the scroll mark
+	hs := make([]int, len(its))
+	total := 0
+	for i, it := range its {
+		hs[i] = cv.height(t.skin, w, it)
+		total += hs[i]
+	}
+	if cv.keep && cv.scroll > 0 && total > cv.rows {
+		cv.scroll += total - cv.rows
+	}
+	cv.keep, cv.rows = false, total
+	if cv.reveal {
+		cv.reveal = false
+		below := 0
+		for i := len(its) - 1; i >= 0; i-- {
+			if its[i].msg != nil && its[i].idx == cv.picked {
+				if below < cv.scroll {
+					cv.scroll = below
+				} else if below+hs[i] > cv.scroll+r.H {
+					cv.scroll = below + hs[i] - r.H
+				}
+				break
+			}
+			below += hs[i]
+		}
+	}
+	cv.scroll = max(0, min(cv.scroll, total-r.H))
+	cv.atTop = cv.scroll >= total-r.H
+	y := r.Y + r.H + cv.scroll
+	if total < r.H {
+		y = r.Y + total // short chats start at the top
+	}
+	c.within(r, func() {
+		for i := len(its) - 1; i >= 0 && y > r.Y; i-- {
+			y -= hs[i]
+			if y >= r.Y+r.H {
+				continue
+			}
+			it := its[i]
+			row := Rect{r.X, y, w, hs[i]}
+			switch {
+			case it.day != "":
+				if t.Border == BorderLine {
+					c.text(r.X+1, y, it.day, fg(t.Muted).bold())
+				} else {
+					c.middle(row, y, it.day, fg(t.Muted))
+				}
+			case it.news > 0:
+				c.hline(r.X+1, y, w-2, "─", fg(t.Accent))
+				c.middle(row, y, " "+plural(it.news, "new message", "new messages")+" ", fg(t.accentText()).bold())
+			default:
+				t.skin.message(c, row, *it.msg)
+				c.zone(row, "msg", it.idx)
+			}
+		}
+	})
+	if total > r.H {
+		knob := max(1, r.H*r.H/total)
+		top := (r.H - knob) * (total - r.H - cv.scroll) / max(1, total-r.H)
+		c.vline(r.X+r.W-1, r.Y, r.H, "│", fg(mix(t.Bg, t.Faint, .5)))
+		c.vline(r.X+r.W-1, r.Y+top, knob, "┃", fg(t.Muted))
+	}
+}

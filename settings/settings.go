@@ -34,14 +34,17 @@ type Privacy struct {
 
 type Pet struct {
 	On      bool   `json:"on"`
+	Kind    string `json:"kind"` // pebble, ziggy, bloc
 	Size    string `json:"size"` // auto, small, large
 	Bubbles bool   `json:"bubbles"`
 }
 
 type Settings struct {
-	Theme         string            `json:"theme"`
-	Accent        string            `json:"accent"`
-	Icons         string            `json:"icons"` // unicode, ascii
+	Theme         string            `json:"theme"`    // aurora, ledger, frame
+	Mode          string            `json:"mode"`     // dark, light
+	Accent        string            `json:"accent"`   // auto = the theme's own
+	Welcomed      bool              `json:"welcomed"` // the first-run theme picker was shown
+	Icons         string            `json:"icons"`    // unicode, ascii
 	ReducedMotion bool              `json:"reduced_motion"`
 	Notify        Notify            `json:"notify"`
 	Privacy       Privacy           `json:"privacy"`
@@ -56,8 +59,10 @@ type Settings struct {
 }
 
 var (
-	Themes  = []string{"dark", "light"}
-	Accents = []string{"krill", "ice", "aurora", "amber", "violet"}
+	Themes  = []string{"aurora", "ledger", "frame"}
+	Modes   = []string{"dark", "light"}
+	Pets    = []string{"pebble", "ziggy", "bloc"}
+	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
 	Sizes   = []string{"auto", "small", "large"}
 	Links   = []string{"off", "ask", "always"}
 	Icons   = []string{"unicode", "ascii"}
@@ -65,10 +70,10 @@ var (
 
 func Default() *Settings {
 	s := &Settings{
-		Theme: "dark", Accent: "krill", Icons: "unicode", Updates: true,
+		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
-		Pet:     Pet{On: true, Size: "auto", Bubbles: true},
+		Pet:     Pet{On: true, Kind: "pebble", Size: "auto", Bubbles: true},
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		s.Downloads = filepath.Join(home, "Downloads")
@@ -106,7 +111,9 @@ func (s *Settings) repair() {
 		}
 	}
 	pick(&s.Theme, Themes, d.Theme)
+	pick(&s.Mode, Modes, d.Mode)
 	pick(&s.Accent, Accents, d.Accent)
+	pick(&s.Pet.Kind, Pets, d.Pet.Kind)
 	pick(&s.Pet.Size, Sizes, d.Pet.Size)
 	pick(&s.Privacy.LinkPreviews, Links, d.Privacy.LinkPreviews)
 	pick(&s.Icons, Icons, d.Icons)

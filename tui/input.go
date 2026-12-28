@@ -1,0 +1,403 @@
+package tui
+
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/storage"
+)
+
+type itemT = storage.OutboxItem
+
+func trimMessage(s string) string { return strings.TrimSpace(s) }
+
+func (m *Model) quit() {
+	m.saveDraft()
+	m.quitting = true
+	m.stop()
+}
+
+func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
+	s := k.String()
+	if m.is(s, "quit") {
+		m.quit()
+		return nil
+	}
+	if m.is(s, "home") {
+		m.goHome()
+		return nil
+	}
+	if m.home {
+		return m.homeKey(s)
+	}
+	switch m.focus {
+	case focusComposer:
+		return m.composerKey(k, s)
+	case focusMessages:
+		return m.messageKey(s)
+	}
+	return m.listKey(k, s)
+}
+
+func (m *Model) goHome() {
+	m.closeChat()
+	m.home, m.finding, m.listQuery = true, false, ""
+}
+
+func (m *Model) homeKey(s string) tea.Cmd {
+	n := len(platformsInOrder)
+	cols := 2
+	if m.w >= 100 {
+		cols = n
+	}
+	if m.theme.Border == BorderLine {
+		cols = 1
+	}
+	switch s {
+	case "left", "h", "shift+tab":
+		m.card = (m.card + n - 1) % n
+	case "right", "l", "tab":
+		m.card = (m.card + 1) % n
+	case "up", "k":
+		m.card = (m.card + n - cols%n) % n
+	case "down", "j":
+		m.card = (m.card + cols) % n
+	case "enter", " ":
+		return m.openPlatform(m.card)
+	case "1", "2", "3", "4":
+		return m.openPlatform(int(s[0] - '1'))
+	case "q":
+		m.quit()
+	}
+	return nil
+}
+
+func (m *Model) openPlatform(i int) tea.Cmd {
+	if i < 0 || i >= len(platformsInOrder) {
+		return nil
+	}
+	m.card, m.plat = i, platformsInOrder[i]
+	m.home, m.focus, m.listTop, m.follow = false, focusList, 0, true
+	if l := m.visibleChats(); len(l) > 0 {
+		m.sel = m.keyOf(l[0])
+	}
+	return nil
+}
+
+func (m *Model) moveSel(d int) {
+	l := m.visibleChats()
+	if len(l) == 0 {
+		return
+	}
+	m.sel = m.keyOf(l[max(0, min(len(l)-1, m.selIndex(l)+d))])
+	m.follow = true
+}
+
+func (m *Model) openSel() tea.Cmd {
+	if l := m.visibleChats(); len(l) > 0 {
+		return m.openChat(m.keyOf(l[m.selIndex(l)]))
+	}
+	return nil
+}
+
+func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
+	if m.finding {
+		switch s {
+		case "esc":
+			m.finding, m.listQuery = false, ""
+		case "enter":
+			m.finding = false
+			return m.openSel()
+		case "backspace":
+			e := editor{m.listQuery, len(m.listQuery)}
+			e.backspace()
+			m.listQuery = e.text
+		case "up":
+			m.moveSel(-1)
+		case "down":
+			m.moveSel(1)
+		default:
+			if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
+				m.listQuery += string(k.Runes)
+			}
+		}
+		return nil
+	}
+	switch s {
+	case "up", "k":
+		m.moveSel(-1)
+	case "down", "j":
+		m.moveSel(1)
+	case "pgup":
+		m.moveSel(-8)
+	case "pgdown":
+		m.moveSel(8)
+	case "home", "g":
+		m.moveSel(-1 << 20)
+	case "end", "G":
+		m.moveSel(1 << 20)
+	case "enter", "right", "l":
+		return m.openSel()
+	case "1", "2", "3", "4":
+		return m.openPlatform(int(s[0] - '1'))
+	case "esc", "left", "h":
+		switch {
+		case m.listQuery != "":
+			m.listQuery = ""
+		case m.open != nil:
+			m.focus = focusComposer
+		default:
+			m.goHome()
+		}
+	case "q":
+		m.quit()
+	default:
+		switch {
+		case m.is(s, "switch"):
+			if m.open != nil {
+				m.focus = focusComposer
+			}
+		case m.is(s, "filter"):
+			m.filter, m.listTop, m.follow = (m.filter+1)%len(filterNames), 0, true
+		case m.is(s, "find"):
+			m.finding = true
+		case m.is(s, "rescan"):
+			return m.rescan()
+		}
+	}
+	return nil
+}
+
+func (m *Model) rescan() tea.Cmd {
+	r, ok := m.plats[core.PlatformLocal].(core.Refresher)
+	if !ok {
+		return nil
+	}
+	m.say(false, "Looking for people nearby…")
+	return tea.Sequence(func() tea.Msg { r.Refresh(); return nil }, m.loadChats(core.PlatformLocal))
+}
+
+func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
+	cv, e := m.open, &m.edit
+	if cv == nil {
+		m.focus = focusList
+		return nil
+	}
+	if k.Paste {
+		e.insert(string(k.Runes))
+		return m.typed()
+	}
+	switch s {
+	case "enter":
+		return m.send()
+	case "esc":
+		switch {
+		case m.replyTo != nil:
+			m.replyTo = nil
+		case m.attached != "":
+			m.attached = ""
+		default:
+			m.closeChat()
+		}
+	case "up":
+		if !e.vertical(-1, m.composerWidth()) {
+			m.pick(len(cv.msgs) - 1)
+		}
+	case "down":
+		e.vertical(1, m.composerWidth())
+	case "left":
+		e.left()
+	case "right":
+		e.right()
+	case "ctrl+left", "alt+left", "alt+b":
+		e.wordLeft()
+	case "ctrl+right", "alt+right", "alt+f":
+		e.wordRight()
+	case "home", "ctrl+a":
+		e.home()
+	case "end", "ctrl+e":
+		e.end()
+	case "backspace":
+		e.backspace()
+		return m.typed()
+	case "delete", "ctrl+d":
+		e.del()
+		return m.typed()
+	case "ctrl+w", "alt+backspace", "ctrl+h":
+		e.backWord()
+		return m.typed()
+	case "ctrl+u":
+		e.killLine()
+		return m.typed()
+	default:
+		switch {
+		case m.is(s, "newline"):
+			e.insert("\n")
+			return m.typed()
+		case m.is(s, "switch"):
+			m.focus = focusList
+		case m.is(s, "older"):
+			return m.scroll(m.pageRows())
+		case m.is(s, "newer"):
+			return m.scroll(-m.pageRows())
+		case (k.Type == tea.KeyRunes || k.Type == tea.KeySpace) && !k.Alt:
+			e.insert(string(k.Runes))
+			return m.typed()
+		}
+	}
+	return nil
+}
+
+func (m *Model) typed() tea.Cmd {
+	m.pet.event(petTyping, "", m.now())
+	return m.sendTyping(m.edit.text != "")
+}
+
+func (m *Model) pageRows() int { return max(3, m.h/2) }
+
+// scroll moves the transcript; past the top it loads older messages.
+func (m *Model) scroll(d int) tea.Cmd {
+	cv := m.open
+	if cv == nil {
+		return nil
+	}
+	if d > 0 && cv.atTop && len(cv.msgs) >= cv.limit {
+		cv.limit += 100
+		m.reload()
+		cv.keep = false
+	}
+	cv.scroll = max(0, cv.scroll+d)
+	return nil
+}
+
+func (m *Model) pick(i int) {
+	cv := m.open
+	if cv == nil || len(cv.msgs) == 0 {
+		return
+	}
+	if i < 0 && len(cv.msgs) >= cv.limit {
+		cv.limit += 100
+		n := len(cv.msgs)
+		m.reload()
+		i += len(cv.msgs) - n
+	}
+	cv.picked, cv.reveal = max(0, i), true
+	m.focus = focusMessages
+	if i >= len(cv.msgs) {
+		cv.picked, cv.scroll, m.focus = -1, 0, focusComposer
+	}
+}
+
+func (m *Model) messageKey(s string) tea.Cmd {
+	cv := m.open
+	if cv == nil || cv.picked < 0 || cv.picked >= len(cv.msgs) {
+		m.focus = focusComposer
+		return nil
+	}
+	switch s {
+	case "up", "k":
+		m.pick(cv.picked - 1)
+	case "down", "j":
+		m.pick(cv.picked + 1)
+	case "esc", "i":
+		cv.picked, m.focus = -1, focusComposer
+	default:
+		switch {
+		case m.is(s, "reply"):
+			q := cv.msgs[cv.picked]
+			if strings.HasPrefix(q.ID, "local-") {
+				m.say(true, "This message is not sent yet")
+				return nil
+			}
+			m.replyTo, cv.picked, m.focus = &q, -1, focusComposer
+		case m.is(s, "switch"):
+			cv.picked, m.focus = -1, focusComposer
+		}
+	}
+	return nil
+}
+
+func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
+	if m.canvas == nil {
+		return nil
+	}
+	wheel := 0
+	switch e.Button {
+	case tea.MouseButtonWheelUp:
+		wheel = 1
+	case tea.MouseButtonWheelDown:
+		wheel = -1
+	case tea.MouseButtonLeft:
+		if e.Action != tea.MouseActionPress {
+			return nil
+		}
+	default:
+		return nil
+	}
+	if wheel != 0 {
+		g := m.regions()
+		switch {
+		case m.home:
+		case g.listBox.in(e.X, e.Y):
+			m.listTop = max(0, m.listTop-wheel)
+		default:
+			return m.scroll(3 * wheel)
+		}
+		return nil
+	}
+	z, ok := m.canvas.hit(e.X, e.Y)
+	if !ok {
+		return nil
+	}
+	return m.click(z)
+}
+
+func (m *Model) click(z Zone) tea.Cmd {
+	switch z.ID {
+	case "pet":
+		m.pet.event(petPoke, "squeak!", m.now())
+	case "card":
+		return m.openPlatform(z.Arg)
+	case "recent":
+		if v := m.homeView(); z.Arg < len(v.recent) {
+			m.plat = core.PlatformAll
+			return m.openChat(m.keyOf(v.recent[z.Arg].chat))
+		}
+	case "plat":
+		if m.open != nil && shapeFor(m.w) == Single {
+			m.closeChat()
+		}
+		open := m.open
+		cmd := m.openPlatform(z.Arg)
+		if open != nil {
+			m.focus = focusComposer
+		}
+		return cmd
+	case "filter":
+		m.filter, m.listTop, m.follow = z.Arg, 0, true
+	case "chat":
+		if l := m.visibleChats(); z.Arg < len(l) {
+			return m.openChat(m.keyOf(l[z.Arg]))
+		}
+	case "msg":
+		if m.open != nil {
+			m.pick(z.Arg)
+			m.open.reveal = false
+		}
+	case "compose":
+		if m.open != nil {
+			m.open.picked, m.focus = -1, focusComposer
+		}
+	case "back":
+		if m.open != nil {
+			m.closeChat()
+		} else {
+			m.goHome()
+		}
+	case "home":
+		m.goHome()
+	}
+	return nil
+}
