@@ -269,3 +269,40 @@ func TestPopupShots(t *testing.T) {
 		a.keys("esc")
 	}
 }
+
+// TestTelegramShots pictures setting up Telegram and signing in.
+func TestTelegramShots(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	for _, s := range []struct {
+		w, h int
+		name string
+	}{{80, 24, "80x24"}, {120, 35, "120x35"}} {
+		a := linkable(t, s.w, s.h)
+		shot := func(name string) {
+			savePNG(t, filepath.Join(dir, "tg-"+name+"-"+s.name+".png"), picture(a.m.draw(), f))
+		}
+		a.press("2")
+		a.typeText("12345")
+		shot("setup")
+		a.press("esc")
+		a.toPhone()
+		for _, q := range []struct {
+			k             core.PromptKind
+			hint, problem string
+			typed         string
+		}{
+			{core.PromptPhone, "International format, for example +15550100", "", "+15550100"},
+			{core.PromptCode, "Telegram sent the code to the Telegram app on your other devices. Leave empty and press enter to get it another way", "That code is not right. Check it and try again", "246"},
+			{core.PromptPassword, "Your two-step verification password (hint: the usual)", "", "hunter two"},
+		} {
+			a.tg.ask(q.k, q.hint, q.problem)
+			a.pump()
+			a.typeText(q.typed)
+			shot(string(q.k))
+		}
+	}
+}

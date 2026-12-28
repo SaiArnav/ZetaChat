@@ -27,6 +27,9 @@ func (a *Adapter) ask(ctx context.Context, k core.PromptKind, hint, problem stri
 	}
 	select {
 	case s := <-reply:
+		if k == core.PromptPassword {
+			return s, nil // spaces may be part of it
+		}
 		return strings.TrimSpace(s), nil
 	case <-ctx.Done():
 		return "", ctx.Err()

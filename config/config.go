@@ -2,6 +2,8 @@ package config
 
 import (
 	"bufio"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -148,7 +150,26 @@ func findDotEnv() map[string]string {
 			}
 		}
 	}
+	// A half-filled or example file must not hide keys that work.
+	for _, p := range candidates {
+		f := readDotEnv(p)
+		if id, hash := f["TELEGRAM_API_ID"], f["TELEGRAM_API_HASH"]; CheckTelegram(id, hash) == nil {
+			out["TELEGRAM_API_ID"], out["TELEGRAM_API_HASH"] = id, hash
+			break
+		}
+	}
 	return out
+}
+
+// CheckTelegram says what is wrong with API credentials, if anything.
+func CheckTelegram(id, hash string) error {
+	if n, err := strconv.Atoi(id); err != nil || n <= 0 {
+		return errors.New("The API ID has only digits")
+	}
+	if b, err := hex.DecodeString(hash); err != nil || len(b) != 16 {
+		return errors.New("The API hash has 32 characters, only 0 to 9 and a to f")
+	}
+	return nil
 }
 
 func readDotEnv(path string) map[string]string {

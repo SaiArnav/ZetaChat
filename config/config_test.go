@@ -60,3 +60,30 @@ func TestSaveTelegramKeepsOtherLines(t *testing.T) {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }
+
+// Keys typed into the app keep working when ZetaChat is started from a folder
+// that holds the example file.
+func TestExampleFileDoesNotHideSavedKeys(t *testing.T) {
+	home, cwd := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, k := range []string{"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "APP_ID", "APP_HASH"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	t.Chdir(cwd)
+	if err := os.WriteFile(".env", []byte("TELEGRAM_API_ID=123456\nTELEGRAM_API_HASH=your_api_hash_here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SaveTelegram(777, "0123456789abcdef0123456789abcdef"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load()
+	if err != nil || got.AppID != 777 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

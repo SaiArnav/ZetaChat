@@ -2,12 +2,16 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/skip2/go-qrcode"
 
+	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/outbox"
 )
 
 const (
@@ -16,8 +20,9 @@ const (
 	qrQuiet  = 2                // white squares around the code
 )
 
-// linkView is the screen that links an account by scanning a code. Pairing
-// runs only while it is open, because codes expire.
+// linkView is the screen that links an account: by scanning a code, or by
+// answering questions. Linking runs only while it is open, because codes
+// expire.
 type linkView struct {
 	plat    core.Platform
 	since   time.Time // waiting since
@@ -25,12 +30,24 @@ type linkView struct {
 	codeAt  time.Time
 	scanned bool
 	err     string
+
+	off    bool // this service is turned off
+	setup  bool // typing the API ID and hash
+	field  int
+	keys   [2]editor
+	prompt *core.Prompt // the question on screen
+	answer editor
+	busy   bool // an answer is on its way
 }
 
 type (
 	codeMsg struct {
 		plat core.Platform
 		code string
+	}
+	promptMsg struct {
+		plat   core.Platform
+		prompt core.Prompt
 	}
 	redrawMsg struct{}
 )
@@ -54,16 +71,36 @@ func (m *Model) listenCodes(p core.Platform, a core.LiveMessenger) tea.Cmd {
 	}
 }
 
-// needsScan: is p a service that waits for its code to be scanned?
-func (m *Model) needsScan(p core.Platform) bool {
-	_, qr := m.plats[p].(core.QRStreamer)
-	return qr && isNotLinked(m.conn[p].err)
+func (m *Model) listenPrompts(p core.Platform, a core.LiveMessenger) tea.Cmd {
+	s, ok := a.(core.PromptStreamer)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		select {
+		case <-m.ctx.Done():
+			return nil
+		case q := <-s.Prompts():
+			return promptMsg{p, q}
+		}
+	}
+}
+
+// needsLink: is p a service that waits for the user to link it?
+func (m *Model) needsLink(p core.Platform) bool {
+	_, ok := m.plats[p].(core.Linker)
+	return ok && isNotLinked(m.conn[p].err)
 }
 
 func (m *Model) showLink(p core.Platform) tea.Cmd {
 	m.closeChat()
 	m.home, m.plat = false, p
 	m.link = &linkView{plat: p}
+	if m.plats[p] == nil {
+		m.link.setup = p.Base() == core.PlatformTelegram && m.opt.NewTelegram != nil
+		m.link.off = !m.link.setup
+		return nil
+	}
 	return m.startLink()
 }
 
@@ -129,19 +166,167 @@ func (m *Model) linkConn(st connState) {
 	switch {
 	case st.on:
 		m.link, m.focus, m.follow = nil, focusList, true
-		m.say(false, "%s is linked. Your chats are on their way from your phone", platformTitle(v.plat))
+		if v.plat.Base() == core.PlatformWhatsApp {
+			m.say(false, "WhatsApp is linked. Your chats are on their way from your phone")
+		} else {
+			m.say(false, "%s is linked", platformTitle(v.plat))
+		}
 	case st.err != nil && !isNotLinked(st.err):
-		v.err, v.grid, v.scanned = st.err.Error(), nil, false
+		v.err, v.grid, v.scanned, v.prompt, v.busy = st.err.Error(), nil, false, nil, false
 	}
 }
 
-func (m *Model) linkKey(s string) tea.Cmd {
+func (v *linkView) hints() []hint {
+	esc := hint{"esc", "back"}
+	switch {
+	case v.off:
+		return []hint{esc}
+	case v.setup:
+		return []hint{{"enter", "next"}, {"tab", "other field"}, esc}
+	case v.prompt != nil && v.prompt.Kind != core.PromptPhone:
+		return []hint{{"enter", "send"}, {"esc", "start over"}}
+	case v.prompt != nil:
+		return []hint{{"enter", "send"}, esc}
+	case v.plat.Base() == core.PlatformTelegram:
+		return []hint{{"r", "try again"}, {"k", "change the API ID"}, esc}
+	}
+	return []hint{{"r", "try again"}, esc}
+}
+
+func (m *Model) linkKey(k tea.KeyMsg, s string) tea.Cmd {
+	v := m.link
+	switch {
+	case v.setup:
+		return m.setupKey(k, s)
+	case v.prompt != nil:
+		return m.answerKey(k, s)
+	}
 	switch s {
 	case "esc", "left", "h":
 		m.goHome()
 	case "r":
-		return m.startLink()
+		if !v.off {
+			return m.startLink()
+		}
+	case "k":
+		if m.opt.NewTelegram != nil && v.plat.Base() == core.PlatformTelegram {
+			m.leaveLink()
+			m.link = &linkView{plat: v.plat, setup: true}
+			if c := m.opt.Config; c != nil && c.AppID != 0 {
+				m.link.keys[0].set(strconv.Itoa(c.AppID))
+			}
+		}
 	}
+	return nil
+}
+
+// typeInto edits a one-line field.
+func typeInto(e *editor, k tea.KeyMsg, s string) {
+	switch s {
+	case "left":
+		e.left()
+	case "right":
+		e.right()
+	case "home", "ctrl+a":
+		e.home()
+	case "end", "ctrl+e":
+		e.end()
+	case "backspace":
+		e.backspace()
+	case "delete":
+		e.del()
+	case "ctrl+u":
+		e.set("")
+	default:
+		if (k.Type == tea.KeyRunes || k.Type == tea.KeySpace) && !k.Alt {
+			e.insert(strings.NewReplacer("\n", "", "\r", "").Replace(string(k.Runes)))
+		}
+	}
+}
+
+func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
+	v := m.link
+	switch s {
+	case "esc":
+		m.goHome()
+	case "up", "down", "tab", "shift+tab":
+		v.field = 1 - v.field
+	case "enter":
+		if v.field == 0 && v.keys[1].text == "" {
+			v.field = 1
+			return nil
+		}
+		id, hash := strings.TrimSpace(v.keys[0].text), strings.ToLower(strings.TrimSpace(v.keys[1].text))
+		if err := config.CheckTelegram(id, hash); err != nil {
+			v.err = err.Error()
+			return nil
+		}
+		n, _ := strconv.Atoi(id)
+		return m.useTelegram(n, hash)
+	default:
+		v.err = ""
+		typeInto(&v.keys[v.field], k, s)
+	}
+	return nil
+}
+
+// useTelegram puts a Telegram service with these keys in place and starts to
+// sign in.
+func (m *Model) useTelegram(id int, hash string) tea.Cmd {
+	p := core.PlatformTelegram
+	if c := m.opt.Config; c != nil {
+		if err := c.SaveTelegram(id, hash); err != nil {
+			m.link.err = "The keys could not be saved: " + err.Error()
+			return nil
+		}
+	}
+	a := m.opt.NewTelegram(id, hash)
+	if old := m.plats[p]; old != nil {
+		m.job(func() { _ = old.Close() }) // it must let go of the session file first
+	}
+	m.plats[p], m.conn[p] = a, connState{}
+	send := map[core.Platform]outbox.Sender{p: outbox.AdapterSender(a, m.keepSent)}
+	for q, s := range m.worker.Send {
+		if q != p {
+			send[q] = s
+		}
+	}
+	m.worker = &outbox.Worker{Store: m.store, Send: send} // a new one: the old may be at work
+	m.link = &linkView{plat: p}
+	m.job(func() { a.Connect(m.ctx) })
+	return tea.Batch(append(m.listenTo(p, a), m.startLink())...)
+}
+
+func (m *Model) onPrompt(q promptMsg) {
+	v := m.link
+	if v == nil || v.plat != q.plat || v.setup {
+		return
+	}
+	again := v.prompt == nil && v.busy && q.prompt.Kind == core.PromptPhone && q.prompt.Error != ""
+	if !again {
+		v.answer.set("") // only a phone number is worth correcting
+	}
+	v.prompt, v.busy, v.err = &q.prompt, false, ""
+}
+
+func (m *Model) answerKey(k tea.KeyMsg, s string) tea.Cmd {
+	v := m.link
+	switch s {
+	case "esc":
+		if v.prompt.Kind == core.PromptPhone {
+			m.goHome()
+			return nil
+		}
+		return m.startLink()
+	case "enter":
+		if strings.TrimSpace(v.answer.text) == "" && v.prompt.Kind != core.PromptCode {
+			return nil // an empty code asks for another way to get it
+		}
+		v.prompt.Reply <- v.answer.text
+		v.prompt, v.busy, v.since = nil, true, m.now()
+		return redrawIn(slowLink)
+	}
+	typeInto(&v.answer, k, s)
 	return nil
 }
 
@@ -171,7 +356,9 @@ func (m *Model) drawLink(c *Canvas) {
 	expired := v.grid != nil && m.now().Sub(v.codeAt) >= codeLife
 	var status string
 	var style Style
+	tele := v.plat.Base() == core.PlatformTelegram
 	switch {
+	case v.off:
 	case v.err != "":
 		status, style = st(v.err, t.Bad)
 	case v.scanned:
@@ -180,8 +367,15 @@ func (m *Model) drawLink(c *Canvas) {
 		status, style = st("That code ran out. A new one should come by itself.", t.Warn)
 	case v.grid != nil:
 		status, style = st("The code renews itself, so take your time.", t.Good)
+	case v.setup:
+	case v.prompt != nil:
+		status, style = st(v.prompt.Error, t.Bad)
 	case m.now().Sub(v.since) >= slowLink:
 		status, style = st(name+" has not answered yet. Check your internet connection.", t.Warn)
+	case v.busy:
+		status, style = st("Checking…", t.Muted)
+	case tele:
+		status, style = st("Connecting to Telegram…", t.Muted)
 	default:
 		status, style = st("Asking "+name+" for a code…", t.Muted)
 	}
@@ -218,7 +412,26 @@ func (m *Model) drawLink(c *Canvas) {
 		}
 	}
 
-	title := "Link " + name
+	title, steps := "Link "+name, []string{
+		"1  Open " + name + " on your phone",
+		"2  Go to Settings, or the ⋮ menu, then Linked devices",
+		"3  Tap Link a device and point the phone at the code",
+	}
+	switch {
+	case v.off && tele:
+		title, steps = "Telegram is not set up", []string{"Start ZetaChat again without --demo to link Telegram."}
+	case v.off:
+		k := strings.ToUpper(name) + "_ENABLED"
+		title, steps = name+" is turned off", []string{"The setting " + k + "=0 turns it off. It is in the file .env, next to ZetaChat or in the folder .zetachat. Remove it and start ZetaChat again."}
+	case v.setup:
+		title, steps = "Set up Telegram", []string{
+			"1  Open https://my.telegram.org/apps and sign in",
+			"2  Create an app there; any name will do",
+			"3  Copy its two values here. They stay on this computer",
+		}
+	case tele:
+		steps = []string{"Sign in with your phone number. Telegram sends you a code."}
+	}
 	in := left.inset(3, 1)
 	switch t.Border {
 	case BorderNone:
@@ -249,14 +462,48 @@ func (m *Model) drawLink(c *Canvas) {
 			y++
 		}
 		if in.H >= 8 {
-			for _, s := range []string{
-				"1  Open " + name + " on your phone",
-				"2  Go to Settings, or the ⋮ menu, then Linked devices",
-				"3  Tap Link a device and point the phone at the code",
-			} {
+			for _, s := range steps {
 				para(s, fg(t.Text))
 			}
 			y++
+		}
+		field := func(label, hint string, e editor, i int, on, secret bool) {
+			c.textIn(x, y, w, label, fg(t.Muted))
+			fw := min(w, 46)
+			box := Rect{x, y + 1, fw, 1}
+			c.fill(box, t.Raised)
+			c.zone(Rect{x, y, fw, 2}, "field", i)
+			s, cur := e.text, e.cur
+			if secret {
+				cur = 3 * len([]rune(s[:cur]))
+				s = strings.Repeat("•", len([]rune(s)))
+			}
+			for width(s[:cur]) > fw-2 {
+				f := editor{s, 0}
+				f.right()
+				s, cur = s[f.cur:], cur-f.cur
+			}
+			c.textIn(x+1, y+1, fw-1, s, Style{FG: t.Text, BG: t.Raised})
+			if on {
+				f := editor{s, cur}
+				under := " "
+				if n := f.after(); n > cur {
+					under = s[cur:n]
+				}
+				c.text(x+1+width(s[:cur]), y+1, under, Style{FG: t.OnAccent, BG: t.Accent, Mark: true})
+			}
+			y += 2
+			if hint != "" {
+				para(hint, fg(t.Muted))
+			}
+		}
+		if v.setup {
+			field("API ID", "", v.keys[0], 0, v.field == 0, false)
+			field("API hash", "", v.keys[1], 1, v.field == 1, false)
+		}
+		if q := v.prompt; q != nil {
+			label := map[core.PromptKind]string{core.PromptPhone: "Phone number", core.PromptCode: "Code", core.PromptPassword: "Password"}[q.Kind]
+			field(label, q.Hint, v.answer, 0, true, q.Kind == core.PromptPassword)
 		}
 		para(status, style)
 	})

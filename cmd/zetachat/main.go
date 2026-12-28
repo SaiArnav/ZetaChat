@@ -96,6 +96,7 @@ func runUI(demoMode bool) error {
 	opt := tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
 	if !demoMode {
 		opt.Notify = notify.Send
+		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
 	}
 	model := tui.New(opt)
 	for _, w := range []string{cfg.Warning, errText(setErr)} {

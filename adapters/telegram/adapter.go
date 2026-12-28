@@ -13,6 +13,7 @@ import (
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/message"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -117,6 +118,9 @@ func (a *Adapter) setAPI(raw *tg.Client) {
 	a.sender = message.NewSender(raw)
 }
 
+// retryAfter is the pause after a connection that could not be made.
+var retryAfter = 20 * time.Second
+
 // Connect starts the MTProto client in the background. Without a session it
 // reports core.ErrNeedsLink and waits for StartLink; login codes expire, so
 // nothing is requested before the user asks for it.
@@ -129,8 +133,22 @@ func (a *Adapter) Connect(ctx context.Context) {
 	a.mu.Unlock()
 	go func() {
 		defer close(done)
-		if err := a.run(ctx); err != nil && ctx.Err() == nil {
+		for {
+			err := a.run(ctx)
+			if err == nil || ctx.Err() != nil {
+				return
+			}
 			a.markFailed(plain(err))
+			if _, refused := tgerr.As(err); refused {
+				return // asking again would not change the answer
+			}
+			select { // no internet: keep trying
+			case <-ctx.Done():
+				return
+			case <-time.After(retryAfter):
+			case <-a.link: // the user is waiting for it
+				a.link <- struct{}{}
+			}
 		}
 	}()
 }

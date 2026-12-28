@@ -80,6 +80,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case codeMsg:
 		return tea.Batch(m.listenCodes(msg.plat, m.plats[msg.plat]), m.onCode(msg))
+	case promptMsg:
+		m.onPrompt(msg)
+		return m.listenPrompts(msg.plat, m.plats[msg.plat])
 	case foundMsg:
 		m.onFound(msg)
 	case unlinkedMsg:
@@ -234,7 +237,7 @@ func (m *Model) onConn(c connMsg) tea.Cmd {
 	switch {
 	case m.link != nil && m.link.plat == c.plat:
 		m.linkConn(c.st)
-	case m.needsScan(c.plat):
+	case m.needsLink(c.plat):
 		if !m.home && m.open == nil && !m.finding && m.plat == c.plat && (!was.known || len(m.visibleChats()) == 0) {
 			return m.showLink(c.plat) // chosen before it was known
 		}
@@ -325,14 +328,13 @@ func (m *Model) send() tea.Cmd {
 // here tells the services whether someone is at the terminal: while a linked
 // device says so, the phone keeps quiet.
 func (m *Model) here(on bool) tea.Cmd {
-	return func() tea.Msg {
-		for p, a := range m.plats {
-			if s, ok := a.(interface{ SetActive(bool) }); ok && m.plats[p] != nil {
-				m.job(func() { s.SetActive(on) })
-			}
+	var cmds []tea.Cmd
+	for _, a := range m.plats {
+		if s, ok := a.(interface{ SetActive(bool) }); ok {
+			cmds = append(cmds, func() tea.Msg { m.job(func() { s.SetActive(on) }); return nil })
 		}
-		return nil
 	}
+	return tea.Batch(cmds...)
 }
 
 // notify tells the desktop about a message that nobody is looking at.

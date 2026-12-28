@@ -50,7 +50,7 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 		}
 	}
 	if m.link != nil {
-		return m.linkKey(s)
+		return m.linkKey(k, s)
 	}
 	if m.home {
 		return m.homeKey(s)
@@ -104,7 +104,7 @@ func (m *Model) openPlatform(i int) tea.Cmd {
 	}
 	m.leaveLink()
 	m.card, m.plat = i, platformsInOrder[i]
-	if m.needsScan(m.plat) {
+	if m.needsLink(m.plat) || m.plat != core.PlatformAll && m.plats[m.plat] == nil {
 		return m.showLink(m.plat)
 	}
 	m.home, m.focus, m.listTop, m.follow = false, focusList, 0, true
@@ -450,6 +450,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		}
 	case "home":
 		m.goHome()
+	case "field":
+		if m.link != nil {
+			m.link.field = z.Arg
+		}
 	}
 	return nil
 }

@@ -44,6 +44,9 @@ type Options struct {
 	Open     func(path string) error
 	Copy     func(text string)
 	Recorder func(path string) (*exec.Cmd, error)
+
+	// NewTelegram makes the service once its keys are known.
+	NewTelegram func(id int, hash string) core.LiveMessenger
 }
 
 type connState struct {
@@ -148,7 +151,7 @@ func New(o Options) *Model {
 	m.applySettings()
 	m.worker = &outbox.Worker{Store: m.store, Send: map[core.Platform]outbox.Sender{}}
 	for p, a := range m.plats {
-		m.worker.Send[p] = outbox.AdapterSender(a, func(msg core.Message) { _ = m.store.SaveMessages([]core.Message{msg}) })
+		m.worker.Send[p] = outbox.AdapterSender(a, m.keepSent)
 	}
 	_ = m.store.ResetSendingOutbox()
 	if d, err := m.store.Drafts(); err == nil {
@@ -232,9 +235,9 @@ func (m *Model) platformState(p core.Platform) (ok bool, s string) {
 		case core.PlatformTelegram:
 			return false, "Not set up. Open to start"
 		case core.PlatformWhatsApp:
-			return false, "Turned off in .env"
+			return false, "Turned off"
 		}
-		return false, "Turned off in .env"
+		return false, "Turned off"
 	}
 	st := m.conn[p]
 	switch {
@@ -449,3 +452,5 @@ func (m *Model) saveSettings() {
 
 // Warn shows a problem found before the interface started.
 func (m *Model) Warn(s string) { m.say(true, "%s", s) }
+
+func (m *Model) keepSent(msg core.Message) { _ = m.store.SaveMessages([]core.Message{msg}) }

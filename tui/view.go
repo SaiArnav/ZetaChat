@@ -271,10 +271,6 @@ func (m *Model) drawHeader(c *Canvas) {
 	if m.opt.Demo {
 		x += c.text(x, 0, " demo ", Style{FG: t.Bg, BG: t.Warn, Mark: true}) + 2
 	}
-	msgs, _ := m.unreadTotals()
-	if u := msgs[core.PlatformAll]; u > 0 {
-		c.text(x, 0, countText(u)+" unread", fg(t.Text))
-	}
 	end := c.W - 2
 	for i := len(platformsInOrder) - 1; i > 0; i-- {
 		p := platformsInOrder[i]
@@ -292,6 +288,16 @@ func (m *Model) drawHeader(c *Canvas) {
 		}
 		end -= c.right(end, 0, name, fg(t.Muted)) + 1
 		end -= c.right(end, 0, dot, fg(col)) + 3
+	}
+	msgs, _ := m.unreadTotals()
+	if u := msgs[core.PlatformAll]; u > 0 {
+		s := countText(u) + " unread"
+		if x+width(s) > end {
+			s = countText(u)
+		}
+		if x+width(s) <= end {
+			c.text(x, 0, s, fg(t.Text))
+		}
 	}
 }
 
@@ -320,7 +326,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.view != nil:
 		hs = []hint{{"o", "open in another program"}, {"s", "save"}, {"esc", "close"}}
 	case m.link != nil:
-		hs = []hint{{"r", "try again"}, {"esc", "back"}}
+		hs = m.link.hints()
 	case m.home:
 		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("search"), "search"}, {"q", "quit"}}
 	case m.finding:

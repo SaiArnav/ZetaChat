@@ -68,9 +68,13 @@ type chatGetter interface {
 func (m *Model) listenAll() []tea.Cmd {
 	var out []tea.Cmd
 	for p, a := range m.plats {
-		out = append(out, m.listen(p, a), m.listenEvents(p, a), m.listenPresence(p, a), m.listenCodes(p, a))
+		out = append(out, m.listenTo(p, a)...)
 	}
 	return out
+}
+
+func (m *Model) listenTo(p core.Platform, a core.LiveMessenger) []tea.Cmd {
+	return []tea.Cmd{m.listen(p, a), m.listenEvents(p, a), m.listenPresence(p, a), m.listenCodes(p, a), m.listenPrompts(p, a)}
 }
 
 // listen waits for one message, stores it and hands it over.
@@ -225,8 +229,9 @@ func (m *Model) markRead() tea.Cmd {
 
 // deliver sends what is due.
 func (m *Model) deliver() tea.Cmd {
+	w := m.worker
 	return func() tea.Msg {
-		rs := m.worker.Process(m.ctx)
+		rs := w.Process(m.ctx)
 		items, err := m.store.ListOutbox()
 		return sentMsg{rs, items, err}
 	}

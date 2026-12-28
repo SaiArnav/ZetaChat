@@ -46,6 +46,16 @@ Built and tested with pretend services. **None of it is tested with a real accou
 Everything after the scan needs the owner's phone, and is left to the live check below so
 that the session stays on the owner's own computer. No account was ever linked in the cloud.
 
+### Telegram (stage 2)
+
+Press `2`. Telegram needs an API ID and hash once, from https://my.telegram.org/apps; the app asks for
+them, checks them and keeps them in `~/.zetachat/.env` (0600). Then phone number, code and, if set, the
+two-step password. The session is `~/.zetachat/sessions/telegram.json`, so a restart does not ask again.
+Without internet at the start it keeps trying every 20 seconds.
+
+Sign-in, wrong answers, chat list, history, live receive, reply and restart are tested with a pretend
+service. **Nothing here is tested with the real Telegram.**
+
 ## Session files and git
 
 Session files live in `~/.zetachat`, outside the checkout. In case a copy ends up in the
@@ -65,8 +75,6 @@ Read the log before sharing it; it can contain phone numbers.
 
 ## Known gaps
 
-- Telegram cannot be linked in the app yet. With `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` set,
-  `./zetachat chats` in a terminal asks for the sign-in, and the app then uses that session (not tested live).
 - No settings screen, theme or penguin picker, or help screen yet.
 - The checks from the 38 removed old-interface tests are only partly carried over
   (home cards, counts, frame sizes, QR code, retry, no doubled messages are). To compare:
@@ -77,8 +85,7 @@ Read the log before sharing it; it can contain phone numbers.
 ## Next step
 
 1. Do the live check above and fix what it shows.
-2. Telegram sign-in on the same link screen. Its tests are already written:
-   `git show d2ecbb8:tui/link_test.go`.
+2. The same for Telegram: press `2`, sign in, read, reply, restart.
 3. The rest of the old test checks, then the plan from task T12 on:
    `docs/superpowers/plans/2026-12-28-zetachat-complete.md`.
 
