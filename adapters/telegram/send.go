@@ -1,0 +1,306 @@
+package telegram
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gotd/td/telegram/downloader"
+	"github.com/gotd/td/telegram/message"
+	"github.com/gotd/td/telegram/message/styling"
+	"github.com/gotd/td/telegram/uploader"
+	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
+
+	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
+)
+
+const (
+	maxUpload = 2000 << 20 // Telegram's limit for ordinary accounts
+	maxPhoto  = 10 << 20
+)
+
+// resolvePeer looks up the input peer for a core chatID. A chat this session
+// has not met yet may only mean that the chat list has not been read.
+func (a *Adapter) resolvePeer(chatID string) (tg.InputPeerClass, error) {
+	p, err := a.peer(chatID)
+	if err != nil {
+		return nil, err
+	}
+	return p.inputPeer(), nil
+}
+
+func (a *Adapter) peer(chatID string) (peerInfo, error) {
+	a.mu.Lock()
+	p, ok := a.peers[chatID]
+	loaded := a.dialogsLoaded
+	a.mu.Unlock()
+	if !ok && !loaded {
+		if _, err := a.Chats(); err != nil {
+			return p, err
+		}
+		a.mu.Lock()
+		p, ok = a.peers[chatID]
+		a.mu.Unlock()
+	}
+	if !ok {
+		return p, ErrChatNotFound
+	}
+	return p, nil
+}
+
+// SendMessage sends a text message to a chat.
+func (a *Adapter) SendMessage(chatID string, text string) error {
+	_, err := a.Deliver(core.Outgoing{ChatID: chatID, Text: text, ClientID: fmt.Sprint(time.Now().UnixNano())})
+	return err
+}
+
+// Deliver sends with a random_id derived from the outbox ID, so a retry of
+// the same queued message is dropped by Telegram instead of doubled.
+func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
+	if err := core.GateSend(o.ChatID, o.Text); err != nil {
+		return core.Message{}, err
+	}
+	raw, err := a.api()
+	if err != nil {
+		return core.Message{}, err
+	}
+	peer, err := a.resolvePeerOrUsername(o.ChatID)
+	if err != nil {
+		return core.Message{}, err
+	}
+	limit := time.Minute
+	if o.Attachment != "" {
+		limit = time.Hour
+	}
+	a.mu.Lock()
+	ctx, cancel := context.WithTimeout(a.ctx, limit)
+	sender := a.sender
+	a.mu.Unlock()
+	defer cancel()
+
+	b := &sender.To(peer).Builder
+	b = b.RandomID(randomIDFromClientID(o.ClientID))
+	m := core.Message{Platform: a.plat, ChatID: o.ChatID, Text: o.Text, Out: true, ClientID: o.ClientID,
+		Timestamp: time.Now(), Status: core.StatusSent, Mentions: o.Mentions}
+	if self := a.Self(); self != nil {
+		m.Sender = core.User{ID: fmt.Sprint(self.ID), Platform: a.plat, DisplayName: userName(self)}
+	}
+	if id, err := strconv.Atoi(o.ReplyTo); err == nil && id > 0 {
+		b = b.Reply(id)
+		m.ReplyTo = &core.Quote{ID: o.ReplyTo}
+	}
+	var res tg.UpdatesClass
+	if o.Attachment != "" {
+		opt, att, err := buildMedia(ctx, raw, o.Attachment, a.styled(o.Text, o.Mentions))
+		if err != nil {
+			return core.Message{}, plain(err)
+		}
+		m.Attachments = []core.Attachment{att}
+		res, err = b.Media(ctx, opt)
+		if err != nil {
+			return a.sendResult(m, err)
+		}
+	} else if res, err = b.StyledText(ctx, a.styled(o.Text, o.Mentions)...); err != nil {
+		return a.sendResult(m, err)
+	}
+	if id := sentID(res); id != 0 {
+		m.ID = strconv.Itoa(id)
+	}
+	return m, nil
+}
+
+// sentID finds the server's number for a message just sent. Zero is not an
+// error: the server accepted the message either way.
+func sentID(u tg.UpdatesClass) int {
+	var list []tg.UpdateClass
+	switch u := u.(type) {
+	case *tg.UpdateShortSentMessage:
+		return u.ID
+	case *tg.Updates:
+		list = u.Updates
+	case *tg.UpdatesCombined:
+		list = u.Updates
+	}
+	for _, x := range list {
+		switch x := x.(type) {
+		case *tg.UpdateMessageID:
+			return x.ID
+		case *tg.UpdateNewMessage:
+			return x.Message.GetID()
+		case *tg.UpdateNewChannelMessage:
+			return x.Message.GetID()
+		}
+	}
+	return 0
+}
+
+func (a *Adapter) sendResult(m core.Message, err error) (core.Message, error) {
+	if tgerr.Is(err, "RANDOM_ID_DUPLICATE") {
+		return m, nil // an earlier attempt got through; history brings its ID
+	}
+	return core.Message{}, plain(err)
+}
+
+// styled turns "@Name" of chosen members into real mentions. "@username"
+// needs no help; Telegram links it itself.
+func (a *Adapter) styled(text string, mentions []core.Mention) []message.StyledTextOption {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	var out []message.StyledTextOption
+	for text != "" {
+		at, hit := len(text), core.Mention{}
+		for _, m := range mentions {
+			if i := strings.Index(text, "@"+m.Name); m.Name != "" && i >= 0 && (i < at || i == at && len(m.Name) > len(hit.Name)) {
+				at, hit = i, m
+			}
+		}
+		if at > 0 {
+			out = append(out, styling.Plain(text[:at]))
+		}
+		if hit.Name == "" {
+			break
+		}
+		a.mu.Lock()
+		p := a.peers["u"+hit.ID]
+		a.mu.Unlock()
+		name := "@" + hit.Name
+		if p.id != 0 {
+			out = append(out, styling.MentionName(name, &tg.InputUser{UserID: p.id, AccessHash: p.accessHash}))
+		} else {
+			out = append(out, styling.Plain(name))
+		}
+		text = text[at+len(name):]
+	}
+	return out
+}
+
+// buildMedia uploads a file and picks the message type the receiving app
+// shows inline: photo, video, music, voice note, GIF, or plain file.
+func buildMedia(ctx context.Context, raw *tg.Client, path string, caption []message.StyledTextOption) (message.MediaOption, core.Attachment, error) {
+	in, err := media.Inspect(path)
+	if err != nil {
+		return nil, core.Attachment{}, err
+	}
+	att := core.Attachment{FileName: in.Name, MimeType: in.Mime, SizeBytes: in.Size, URL: path,
+		Kind: in.Kind, Width: in.Width, Height: in.Height, Seconds: int(in.Duration.Seconds() + 0.5)}
+	if in.Size > maxUpload {
+		return nil, att, fmt.Errorf("unsupported: file is larger than %d MB", maxUpload>>20)
+	}
+	up := uploader.NewUploader(raw).WithPartSize(uploader.MaximumPartSize)
+	photo := in.Kind == core.KindPhoto && !in.Animated && in.Size <= maxPhoto &&
+		in.Width+in.Height <= 10000 && in.Width <= 20*in.Height && in.Height <= 20*in.Width
+	if photo {
+		var f tg.InputFileClass
+		if in.Mime == "image/jpeg" || in.Mime == "image/png" {
+			f, err = up.FromPath(ctx, path)
+		} else {
+			var data []byte
+			if data, _, _, err = media.JPEG(path, 4096); err == nil {
+				f, err = up.FromBytes(ctx, "photo.jpg", data)
+			}
+		}
+		if err != nil {
+			return nil, att, err
+		}
+		return message.UploadedPhoto(f, caption...), att, nil
+	}
+	f, err := up.FromPath(ctx, path)
+	if err != nil {
+		return nil, att, err
+	}
+	doc := message.UploadedDocument(f, caption...).Filename(in.Name).MIME(in.Mime)
+	switch {
+	case in.Animated:
+		return doc.Attributes(&tg.DocumentAttributeAnimated{}), att, nil
+	case in.Kind == core.KindVideo:
+		if thumb := media.VideoThumb(path); thumb != nil {
+			if t, err := up.FromBytes(ctx, "thumb.jpg", thumb); err == nil {
+				doc = doc.Thumb(t)
+			}
+		}
+		if in.Mime != "video/mp4" {
+			break // Telegram only plays mp4 inline
+		}
+		return doc.Video().Duration(in.Duration).Resolution(in.Width, in.Height).SupportsStreaming(), att, nil
+	case in.Kind == core.KindVoice:
+		return doc.Voice().Duration(in.Duration), att, nil
+	case in.Kind == core.KindAudio:
+		return doc.Audio().Duration(in.Duration), att, nil
+	}
+	att.Kind = core.KindFile
+	return doc.ForceFile(true), att, nil
+}
+
+func randomIDFromClientID(clientID string) int64 {
+	sum := sha256.Sum256([]byte("zetachat:" + clientID))
+	id := int64(binary.BigEndian.Uint64(sum[:8]) & 0x7fffffffffffffff)
+	if id == 0 {
+		id = 1
+	}
+	return id
+}
+
+// fetch reads one message again; file references in cached ones expire.
+func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID string) (*tg.Message, error) {
+	id, err := strconv.Atoi(msgID)
+	if err != nil {
+		return nil, fmt.Errorf("unknown message %q", msgID)
+	}
+	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
+	var res tg.MessagesMessagesClass
+	if strings.HasPrefix(chatID, "s") {
+		p, err := a.peer(chatID)
+		if err != nil {
+			return nil, err
+		}
+		res, err = raw.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{Channel: p.channel(), ID: ids})
+		if err != nil {
+			return nil, plain(err)
+		}
+	} else if res, err = raw.MessagesGetMessages(ctx, ids); err != nil {
+		return nil, plain(err)
+	}
+	msgs, _, _ := mapSearchResults(res)
+	for _, m := range msgs {
+		if m, ok := m.(*tg.Message); ok && m.ID == id {
+			return m, nil
+		}
+	}
+	return nil, fmt.Errorf("the message no longer exists on Telegram")
+}
+
+// Download saves an attachment to path.
+func (a *Adapter) Download(ctx context.Context, m core.Message, _ core.Attachment, path string) error {
+	raw, err := a.api()
+	if err != nil {
+		return err
+	}
+	msg, err := a.fetch(ctx, raw, m.ChatID, m.ID)
+	if err != nil {
+		return err
+	}
+	var loc tg.InputFileLocationClass
+	switch md := msg.Media.(type) {
+	case *tg.MessageMediaPhoto:
+		if p, ok := md.Photo.(*tg.Photo); ok {
+			typ, _, _, _ := largest(p.Sizes)
+			loc = &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: typ}
+		}
+	case *tg.MessageMediaDocument:
+		if d, ok := md.Document.(*tg.Document); ok {
+			loc = &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}
+		}
+	}
+	if loc == nil {
+		return fmt.Errorf("Telegram no longer has this file")
+	}
+	_, err = downloader.NewDownloader().Download(raw, loc).ToPath(ctx, path)
+	return plain(err)
+}

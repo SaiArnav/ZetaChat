@@ -22,16 +22,18 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"mime"
 	"net"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
@@ -40,6 +42,8 @@ const (
 	RoomChatID   = chatPrefix + "room"
 	defaultDisc  = 47821
 	maxFrame     = 24 << 20 // 24 MiB encrypted frame cap (files included)
+	maxFile      = 16 << 20
+	maxPeers     = 500 // forged announcements must not grow the list forever
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
 	announceTick = 3 * time.Second
@@ -89,24 +93,27 @@ type Adapter struct {
 	opts  Options
 	store *storage.Store
 
-	mu       sync.Mutex
-	priv     *ecdh.PrivateKey
-	id       string
-	name     string
-	peers    map[string]*peer
-	chats    map[string]core.Chat
-	messages map[string][]core.Message
-	seen     map[string]bool
-	ready    chan struct{}
-	updates  chan core.Message
-	presence chan core.PresenceEvent
-	ifaceKey string // snapshot of interface IPs at last check
-	ctx      context.Context
-	cancel   context.CancelFunc
-	tcpLn    net.Listener
-	udpConn  *net.UDPConn
-	closed   bool
-	runErr   error
+	mu         sync.Mutex
+	priv       *ecdh.PrivateKey
+	id         string
+	name       string
+	peers      map[string]*peer
+	chats      map[string]core.Chat
+	messages   map[string][]core.Message
+	seen       map[string]bool
+	ready      chan struct{}
+	updates    chan core.Message
+	presence   chan core.PresenceEvent
+	ifaceKey   string // snapshot of interface IPs at last check
+	ctx        context.Context
+	cancel     context.CancelFunc
+	tcpLn      net.Listener
+	udpConn    *net.UDPConn
+	closed     bool
+	runErr     error
+	events     chan core.Event
+	noReceipts atomic.Bool
+	discErr    string // last problem shown to the user, "" when fine
 }
 
 func New(opts Options) *Adapter {
@@ -118,7 +125,7 @@ func New(opts Options) *Adapter {
 		peers: map[string]*peer{}, chats: map[string]core.Chat{},
 		messages: map[string][]core.Message{}, seen: map[string]bool{},
 		ready: make(chan struct{}), updates: make(chan core.Message, 256),
-		presence: make(chan core.PresenceEvent, 64),
+		presence: make(chan core.PresenceEvent, 64), events: make(chan core.Event, 256),
 	}
 }
 
@@ -142,7 +149,11 @@ func (a *Adapter) Refresh() {
 	}
 	a.announceBurst()
 }
-func (a *Adapter) Ready() <-chan struct{} { return a.ready }
+func (a *Adapter) Ready() <-chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.ready
+}
 func (a *Adapter) AuthErr() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -202,7 +213,7 @@ func (a *Adapter) AddPeer(id, name, addr string, pub []byte) {
 
 func (a *Adapter) Login() error {
 	select {
-	case <-a.ready:
+	case <-a.Ready():
 		return a.AuthErr()
 	case <-time.After(10 * time.Second):
 		return errors.New("local: startup timed out")
@@ -257,12 +268,15 @@ func (a *Adapter) run() {
 	a.mu.Unlock()
 	go a.acceptLoop(ln)
 	if !a.opts.DisableDisc {
+		a.mu.Lock()
 		a.ifaceKey = ifaceSnapshot(a.interfaces())
+		a.mu.Unlock()
 		a.startDiscovery()
 		go a.networkMonitor()
 	}
 	go a.peerReaper()
 	close(a.ready)
+	a.report()
 }
 
 func (a *Adapter) fail(err error) {
@@ -274,6 +288,7 @@ func (a *Adapter) fail(err error) {
 	default:
 		close(a.ready)
 	}
+	a.emit(core.Event{Kind: core.EventConn, Err: err})
 }
 
 func (a *Adapter) loadIdentity() error {
@@ -286,7 +301,7 @@ func (a *Adapter) loadIdentity() error {
 		dir = filepath.Join(home, ".zetachat")
 		a.opts.DataDir = dir
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	path := filepath.Join(dir, "local-identity.json")
@@ -310,8 +325,7 @@ func (a *Adapter) loadIdentity() error {
 		a.priv = priv
 		idn.Priv = base64.StdEncoding.EncodeToString(priv.Bytes())
 	}
-	sum := sha256.Sum256(a.priv.PublicKey().Bytes())
-	a.id = hex.EncodeToString(sum[:8])
+	a.id = peerID(a.priv.PublicKey().Bytes())
 	idn.ID = a.id
 	name := a.opts.DisplayName
 	if name == "" {
@@ -326,10 +340,36 @@ func (a *Adapter) loadIdentity() error {
 			name = "ZetaChat user"
 		}
 	}
-	a.name = name
-	idn.Name = name
+	a.name = cleanName(name)
+	idn.Name = a.name
 	data, _ := json.MarshalIndent(idn, "", "  ")
-	return os.WriteFile(path, data, 0o600)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
+}
+
+// peerID derives the ID from the key, so nobody can claim another's ID.
+func peerID(pub []byte) string {
+	sum := sha256.Sum256(pub)
+	return hex.EncodeToString(sum[:8])
+}
+
+// cleanName keeps names from the network printable and short.
+func cleanName(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s))
+	if r := []rune(s); len(r) > 40 {
+		s = string(r[:40])
+	}
+	if s == "" {
+		return "ZetaChat user"
+	}
+	return s
 }
 
 func (a *Adapter) restoreCache() {
@@ -478,10 +518,12 @@ type hello struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Pub  string `json:"pub"` // base64
+	Eph  string `json:"eph"` // base64 one-time key, new for every connection
+	TCP  int    `json:"tcp,omitempty"`
 }
 
 type wireMsg struct {
-	Type     string `json:"type"` // "msg" | "ack"
+	Type     string `json:"type"` // "msg" | "event" | "ack"
 	ID       string `json:"id"`
 	Room     bool   `json:"room,omitempty"`
 	FromID   string `json:"from_id"`
@@ -491,21 +533,45 @@ type wireMsg struct {
 	FileName string `json:"file_name,omitempty"`
 	Mime     string `json:"mime,omitempty"`
 	Data     string `json:"data,omitempty"` // base64 attachment bytes
+
+	ReplyTo  *core.Quote    `json:"reply,omitempty"`
+	Mentions []core.Mention `json:"mentions,omitempty"`
+	Forward  bool           `json:"forward,omitempty"`
+
+	// Events: Kind is typing, read, edit, delete or react; ID names the
+	// message they are about.
+	Kind string `json:"kind,omitempty"`
+	On   bool   `json:"on,omitempty"`
 }
 
-func (a *Adapter) sessionKey(peerPub []byte, peerID string) (cipher.AEAD, error) {
+// sessionKey mixes both long-term keys (who) with both one-time keys (this
+// connection), so recorded traffic can neither be replayed nor decrypted
+// with a long-term key stolen later.
+func (a *Adapter) sessionKey(peerPub []byte, peerID string, eph *ecdh.PrivateKey, peerEph []byte) (cipher.AEAD, error) {
 	pub, err := ecdh.P256().NewPublicKey(peerPub)
 	if err != nil {
 		return nil, err
 	}
-	secret, err := a.priv.ECDH(pub)
+	epub, err := ecdh.P256().NewPublicKey(peerEph)
 	if err != nil {
 		return nil, err
 	}
-	ids := []string{a.id, peerID}
-	sort.Strings(ids)
-	h := sha256.Sum256(append(secret, []byte(ids[0]+":"+ids[1])...))
-	block, err := aes.NewCipher(h[:])
+	who, err := a.priv.ECDH(pub)
+	if err != nil {
+		return nil, err
+	}
+	once, err := eph.ECDH(epub)
+	if err != nil {
+		return nil, err
+	}
+	sides := []string{a.id + ":" + hex.EncodeToString(eph.PublicKey().Bytes()), peerID + ":" + hex.EncodeToString(peerEph)}
+	sort.Strings(sides)
+	h := sha256.New()
+	h.Write([]byte("zetachat-local-2"))
+	h.Write(who)
+	h.Write(once)
+	h.Write([]byte(strings.Join(sides, "|")))
+	block, err := aes.NewCipher(h.Sum(nil))
 	if err != nil {
 		return nil, err
 	}
@@ -549,8 +615,16 @@ func readFrame(r io.Reader, gcm cipher.AEAD) ([]byte, error) {
 // handshake exchanges hellos (plaintext identity only) and returns the
 // encrypted session. Message content is never sent in plaintext.
 func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, error) {
+	eph, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		return hello{}, nil, nil, err
+	}
 	a.mu.Lock()
-	me := hello{ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes())}
+	me := hello{ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
+		Eph: base64.StdEncoding.EncodeToString(eph.PublicKey().Bytes())}
+	if a.tcpLn != nil {
+		me.TCP = a.tcpLn.Addr().(*net.TCPAddr).Port
+	}
 	a.mu.Unlock()
 	conn.SetDeadline(time.Now().Add(10 * time.Second))
 	line, _ := json.Marshal(me)
@@ -561,7 +635,7 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	}()
 	defer func() { <-writeErr }()
 	br := bufio.NewReader(conn)
-	peerLine, err := br.ReadBytes('\n')
+	peerLine, err := br.ReadSlice('\n') // bounded by the buffer: a hello is under 1 KB
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
@@ -573,7 +647,15 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
-	gcm, err := a.sessionKey(pub, peer.ID)
+	if peerID(pub) != peer.ID {
+		return hello{}, nil, nil, errors.New("local: peer ID does not match its key")
+	}
+	peerEph, err := base64.StdEncoding.DecodeString(peer.Eph)
+	if err != nil {
+		return hello{}, nil, nil, err
+	}
+	peer.Name = cleanName(peer.Name)
+	gcm, err := a.sessionKey(pub, peer.ID, eph, peerEph)
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
@@ -597,42 +679,51 @@ func (a *Adapter) serveConn(conn net.Conn) {
 	if err != nil {
 		return
 	}
-	if pub, err := base64.StdEncoding.DecodeString(peerHello.Pub); err == nil {
-		if host, _, err := net.SplitHostPort(conn.RemoteAddr().String()); err == nil && host != "" {
-			// Their TCP port is unknown from an inbound conn; keep any
-			// discovered addr, else record host so presence shows.
-			a.mu.Lock()
-			existing := a.peers[peerHello.ID]
-			addr := host
-			if existing != nil && existing.Addr != "" {
-				addr = existing.Addr
-			}
-			known := existing != nil
-			a.peers[peerHello.ID] = &peer{ID: peerHello.ID, Name: peerHello.Name, Addr: addr, Pub: pub, LastSeen: time.Now(), Manual: known && existing.Manual}
-			c := a.ensureChatLocked(chatPrefix+peerHello.ID, peerHello.Name, false)
-			n := len(a.peers)
-			a.mu.Unlock()
-			if !known {
-				a.emitPresence(c, true, n)
-			}
-		}
-	}
+	// A peer is registered only once it has proved it holds its key, which
+	// the first frame that decrypts does.
+	proved := false
 	for {
+		conn.SetDeadline(time.Now().Add(time.Minute))
 		payload, err := readFrame(br, gcm)
 		if err != nil {
 			return
 		}
+		if !proved {
+			proved = true
+			a.inbound(peerHello, conn)
+		}
 		var wm wireMsg
-		if json.Unmarshal(payload, &wm) != nil || wm.Type != "msg" {
+		if json.Unmarshal(payload, &wm) != nil {
 			continue
 		}
 		wm.FromID, wm.FromName = peerHello.ID, peerHello.Name
-		a.receive(wm)
+		switch wm.Type {
+		case "msg":
+			a.receive(wm)
+		case "event":
+			a.receiveEvent(wm)
+		default:
+			continue
+		}
 		ack, _ := json.Marshal(wireMsg{Type: "ack", ID: wm.ID})
 		if writeFrame(conn, gcm, ack) != nil {
 			return
 		}
 	}
+}
+
+// inbound learns a peer from its own connection, so replies work even where
+// the network drops broadcasts in one direction.
+func (a *Adapter) inbound(h hello, conn net.Conn) {
+	pub, err := base64.StdEncoding.DecodeString(h.Pub)
+	if err != nil {
+		return
+	}
+	host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+	if err != nil || host == "" || h.TCP == 0 {
+		return
+	}
+	a.learn(h.ID, h.Name, net.JoinHostPort(host, fmt.Sprint(h.TCP)), pub)
 }
 
 func (a *Adapter) receive(wm wireMsg) {
@@ -647,20 +738,26 @@ func (a *Adapter) receive(wm wireMsg) {
 	msg := core.Message{
 		ID: wm.ID, Platform: core.PlatformLocal, ChatID: chatID,
 		Text: wm.Text, Timestamp: time.Unix(wm.TS, 0).UTC(),
-		Status: core.StatusSent,
+		Status: core.StatusSent, ReplyTo: wm.ReplyTo, Mentions: wm.Mentions, Forwarded: wm.Forward,
 		Sender: core.User{ID: wm.FromID, Platform: core.PlatformLocal, DisplayName: wm.FromName},
+	}
+	for _, m := range wm.Mentions {
+		msg.MentionsMe = msg.MentionsMe || m.ID == a.id
+	}
+	a.mu.Lock()
+	dup := a.seen[msg.ID]
+	a.mu.Unlock()
+	if dup || len(msg.ID) > 100 {
+		return
 	}
 	if wm.Data != "" {
 		if data, err := base64.StdEncoding.DecodeString(wm.Data); err == nil {
 			dir := filepath.Join(a.opts.DataDir, "local-files")
-			_ = os.MkdirAll(dir, 0o755)
-			safe := filepath.Base(wm.FileName)
-			if safe == "." || safe == "/" || safe == "" {
-				safe = "file"
-			}
-			path := filepath.Join(dir, wm.ID+"-"+safe)
-			if os.WriteFile(path, data, 0o644) == nil {
-				msg.Attachments = []core.Attachment{{FileName: safe, MimeType: wm.Mime, URL: path, SizeBytes: int64(len(data))}}
+			_ = os.MkdirAll(dir, 0o700)
+			safe := safeFile(wm.FileName)
+			path := filepath.Join(dir, peerID([]byte(wm.ID))+"-"+safe)
+			if os.WriteFile(path, data, 0o600) == nil {
+				msg.Attachments = []core.Attachment{attachment(path, safe)}
 			}
 		}
 	}
@@ -688,6 +785,35 @@ func (a *Adapter) receive(wm wireMsg) {
 	}
 }
 
+// safeFile turns a name from the network into one that is safe in any folder
+// on any OS.
+func safeFile(name string) string {
+	name = name[strings.LastIndexAny(name, `/\`)+1:]
+	name = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) || strings.ContainsRune(`<>:"|?*`, r) {
+			return '_'
+		}
+		return r
+	}, name)
+	name = strings.Trim(name, " .")
+	if r := []rune(name); len(r) > 100 {
+		name = string(r[len(r)-100:]) // the end keeps the extension
+	}
+	if name == "" {
+		return "file"
+	}
+	return name
+}
+
+func attachment(path, name string) core.Attachment {
+	at := core.Attachment{FileName: name, URL: path, Kind: core.KindFile}
+	if in, err := media.Inspect(path); err == nil {
+		at.Kind, at.MimeType, at.SizeBytes = in.Kind, in.Mime, in.Size
+		at.Width, at.Height, at.Seconds = in.Width, in.Height, int(in.Duration.Seconds()+0.5)
+	}
+	return at
+}
+
 // SendMessage / SendMessageWithClientID: DM to one peer, or room =
 // deliver to every currently discovered peer. Offline peer => retryable
 // error so the outbox queues and redelivers on rediscovery.
@@ -696,13 +822,42 @@ func (a *Adapter) SendMessage(chatID, text string) error {
 }
 
 func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error {
-	if err := core.GateSend(chatID, text); err != nil {
-		return err
+	_, err := a.Deliver(core.Outgoing{ChatID: chatID, Text: text, ClientID: clientID, Attachment: attachmentPath})
+	return err
+}
+
+// targets lists who receives something sent to chatID right now.
+func (a *Adapter) targets(chatID string) ([]*peer, error) {
+	a.mu.Lock()
+	removed := a.pruneLocked()
+	defer a.emitLeaves(removed)
+	defer a.mu.Unlock()
+	var out []*peer
+	if chatID == RoomChatID {
+		for _, p := range a.peers {
+			out = append(out, p)
+		}
+		if len(out) == 0 {
+			return nil, fmt.Errorf("%w: nobody is nearby yet", core.ErrOffline)
+		}
+		return out, nil
 	}
-	if strings.TrimSpace(text) == "" && attachmentPath == "" {
-		return errors.New("local: empty message")
+	p, ok := a.peers[strings.TrimPrefix(chatID, chatPrefix)]
+	if !ok {
+		return nil, fmt.Errorf("%w: this person is not nearby", core.ErrOffline)
 	}
-	id := clientID
+	return []*peer{p}, nil
+}
+
+// Deliver sends to one peer, or for the room to everyone nearby.
+func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
+	if err := core.GateSend(o.ChatID, o.Text); err != nil {
+		return core.Message{}, err
+	}
+	if strings.TrimSpace(o.Text) == "" && o.Attachment == "" {
+		return core.Message{}, errors.New("local: empty message")
+	}
+	id := o.ClientID
 	if id == "" {
 		b := make([]byte, 8)
 		rand.Read(b)
@@ -710,89 +865,79 @@ func (a *Adapter) SendMessageWithClientID(chatID, text, clientID, attachmentPath
 	} else if !strings.HasPrefix(id, "local-") {
 		id = "local-" + id
 	}
-	wm := wireMsg{Type: "msg", ID: id, Room: chatID == RoomChatID,
-		FromID: a.id, FromName: a.SelfName(), Text: text, TS: time.Now().Unix()}
+	wm := wireMsg{Type: "msg", ID: id, Room: o.ChatID == RoomChatID, Mentions: o.Mentions,
+		FromID: a.id, FromName: a.SelfName(), Text: o.Text, TS: time.Now().Unix()}
+	if o.ReplyTo != "" {
+		wm.ReplyTo = &core.Quote{ID: o.ReplyTo}
+		if m, ok := a.find(o.ChatID, o.ReplyTo); ok {
+			wm.ReplyTo.Sender, wm.ReplyTo.Text = m.Sender.DisplayName, m.Preview()
+		}
+	}
 	var atts []core.Attachment
-	if attachmentPath != "" {
-		data, err := os.ReadFile(attachmentPath)
+	if o.Attachment != "" {
+		st, err := os.Stat(o.Attachment)
 		if err != nil {
-			return fmt.Errorf("local: read attachment: %w", err)
+			return core.Message{}, fmt.Errorf("local: read attachment: %w", err)
 		}
-		if len(data) > 16<<20 {
-			return errors.New("local: attachment too large (max 16 MiB)")
+		if st.Size() > maxFile {
+			return core.Message{}, fmt.Errorf("unsupported: Local mode sends files up to %d MB", maxFile>>20)
 		}
-		wm.FileName = filepath.Base(attachmentPath)
-		wm.Mime = mime.TypeByExtension(filepath.Ext(attachmentPath))
+		data, err := os.ReadFile(o.Attachment)
+		if err != nil {
+			return core.Message{}, fmt.Errorf("local: read attachment: %w", err)
+		}
+		wm.FileName = strings.TrimPrefix(filepath.Base(o.Attachment), o.ClientID+"-")
 		wm.Data = base64.StdEncoding.EncodeToString(data)
-		atts = []core.Attachment{{FileName: wm.FileName, MimeType: wm.Mime, URL: attachmentPath, SizeBytes: int64(len(data))}}
+		atts = []core.Attachment{attachment(o.Attachment, wm.FileName)}
 	}
-
-	a.mu.Lock()
-	removed := a.pruneLocked()
-	defer a.emitLeaves(removed)
-	var targets []*peer
-	if wm.Room {
-		for _, p := range a.peers {
-			targets = append(targets, p)
-		}
-	} else {
-		peerID := strings.TrimPrefix(chatID, chatPrefix)
-		if p, ok := a.peers[peerID]; ok {
-			targets = append(targets, p)
-		}
-	}
-	a.mu.Unlock()
-
-	if len(targets) == 0 {
-		if wm.Room {
-			return errors.New("local: no peers nearby yet — open ZetaChat on another device on the same Wi-Fi")
-		}
-		return errors.New("local: peer is offline — message stays queued until they reappear")
+	targets, err := a.targets(o.ChatID)
+	if err != nil {
+		return core.Message{}, err
 	}
 	payload, _ := json.Marshal(wm)
 	delivered := 0
 	var lastErr error
 	for _, p := range targets {
-		if err := a.deliver(p, payload, id); err != nil {
+		if err := a.deliver(p, payload, id, 15*time.Second); err != nil {
 			lastErr = err
 			continue
 		}
 		delivered++
 	}
 	if delivered == 0 {
-		return fmt.Errorf("local: delivery failed: %w", lastErr)
+		return core.Message{}, fmt.Errorf("local: delivery failed: %w", lastErr)
 	}
 	// Record our own copy once (dedupe by client ID makes outbox
 	// crash-retries safe: peers dedupe, we dedupe).
 	msg := core.Message{
-		ID: id, Platform: core.PlatformLocal, ChatID: chatID, Text: text,
-		Timestamp: time.Unix(wm.TS, 0).UTC(), Out: true, Status: core.StatusSent,
-		Attachments: atts,
-		Sender:      core.User{ID: a.id, Platform: core.PlatformLocal, DisplayName: a.SelfName()},
+		ID: id, Platform: core.PlatformLocal, ChatID: o.ChatID, Text: o.Text,
+		Timestamp: time.Unix(wm.TS, 0).UTC(), Out: true, Status: core.StatusDelivered,
+		Attachments: atts, ReplyTo: wm.ReplyTo, Mentions: o.Mentions,
+		Sender: core.User{ID: a.id, Platform: core.PlatformLocal, DisplayName: a.SelfName()},
 	}
 	a.mu.Lock()
+	defer a.mu.Unlock()
 	if !a.seen[id] {
 		a.seen[id] = true
 		name := ""
-		if !wm.Room && len(targets) > 0 {
+		if !wm.Room {
 			name = targets[0].Name
 		}
-		c := a.ensureChatLocked(chatID, name, wm.Room)
+		c := a.ensureChatLocked(o.ChatID, name, wm.Room)
 		c.UpdatedAt = msg.Timestamp
 		last := msg
 		c.LastMessage = &last
-		a.chats[chatID] = c
-		a.messages[chatID] = append(a.messages[chatID], msg)
+		a.chats[o.ChatID] = c
+		a.messages[o.ChatID] = append(a.messages[o.ChatID], msg)
 		if a.store != nil {
 			_ = a.store.SaveChats([]core.Chat{c})
 			_ = a.store.SaveMessages([]core.Message{msg})
 		}
 	}
-	a.mu.Unlock()
-	return nil
+	return msg, nil
 }
 
-func (a *Adapter) deliver(p *peer, payload []byte, id string) error {
+func (a *Adapter) deliver(p *peer, payload []byte, id string, limit time.Duration) error {
 	var conn net.Conn
 	var err error
 	if a.opts.Dial != nil {
@@ -801,14 +946,18 @@ func (a *Adapter) deliver(p *peer, payload []byte, id string) error {
 		conn, err = net.DialTimeout("tcp", p.Addr, 5*time.Second)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", core.ErrOffline, err)
 	}
 	defer conn.Close()
-	_, gcm, br, err := a.handshake(conn)
+	h, gcm, br, err := a.handshake(conn)
 	if err != nil {
 		return err
 	}
-	conn.SetDeadline(time.Now().Add(15 * time.Second))
+	if h.ID != p.ID { // the address now belongs to someone else
+		return errors.New("local: a different device answered")
+	}
+	// Room for slow Wi-Fi: at least 100 KB/s.
+	conn.SetDeadline(time.Now().Add(limit + time.Duration(len(payload)/100_000)*time.Second))
 	if err := writeFrame(conn, gcm, payload); err != nil {
 		return err
 	}
@@ -849,6 +998,7 @@ func (a *Adapter) startDiscovery() {
 		// works for known peers; don't fail the whole platform.
 		// Refresh()/network change retries the bind.
 		log.Printf("local: discovery listen failed: %v", err)
+		a.report()
 		return
 	}
 	a.mu.Lock()
@@ -856,6 +1006,7 @@ func (a *Adapter) startDiscovery() {
 	a.mu.Unlock()
 	go a.discoveryRead(conn)
 	go a.discoveryAnnounce(conn)
+	a.report()
 	a.announceBurst()
 }
 
@@ -878,6 +1029,12 @@ func (a *Adapter) discoveryAnnounce(conn *net.UDPConn) {
 		case <-a.ctx.Done():
 			return
 		case <-ticker.C:
+			a.mu.Lock()
+			replaced := a.udpConn != conn
+			a.mu.Unlock()
+			if replaced {
+				return // a rebind started its own ticker
+			}
 			a.announceNow()
 		}
 	}
@@ -997,7 +1154,14 @@ func (a *Adapter) networkMonitor() {
 		case <-a.ctx.Done():
 			return
 		case <-ticker.C:
-			a.checkNetwork()
+			if !a.checkNetwork() {
+				a.mu.Lock()
+				down := a.udpConn == nil
+				a.mu.Unlock()
+				if down {
+					a.startDiscovery() // the port may be free again
+				}
+			}
 		}
 	}
 }
@@ -1015,7 +1179,6 @@ func (a *Adapter) checkNetwork() bool {
 		a.mu.Unlock()
 		return false
 	}
-	old := a.ifaceKey
 	a.ifaceKey = snap
 	var removed []*peer
 	for id, p := range a.peers {
@@ -1025,7 +1188,7 @@ func (a *Adapter) checkNetwork() bool {
 		}
 	}
 	a.mu.Unlock()
-	log.Printf("local: network changed (%q -> %q); rescanning for peers", old, snap)
+	log.Printf("local: network changed; rescanning for peers")
 	a.emitLeaves(removed)
 	a.startDiscovery() // rebinds socket + bursts
 	return true
@@ -1034,24 +1197,35 @@ func (a *Adapter) checkNetwork() bool {
 // handleAnnounce registers a peer from one discovery datagram.
 func (a *Adapter) handleAnnounce(data []byte, srcIP string) {
 	var ann announce
-	if json.Unmarshal(data, &ann) != nil || ann.ID == "" || ann.ID == a.id {
+	if json.Unmarshal(data, &ann) != nil || ann.ID == a.id || ann.TCP <= 0 || ann.TCP > 65535 {
 		return
 	}
 	pub, err := base64.StdEncoding.DecodeString(ann.Pub)
-	if err != nil {
+	if err != nil || peerID(pub) != ann.ID {
 		return
 	}
-	addr := net.JoinHostPort(srcIP, fmt.Sprint(ann.TCP))
+	a.learn(ann.ID, cleanName(ann.Name), net.JoinHostPort(srcIP, fmt.Sprint(ann.TCP)), pub)
+}
+
+// learn records where a peer is and tells the UI when that is news.
+func (a *Adapter) learn(id, name, addr string, pub []byte) {
 	a.mu.Lock()
-	existing := a.peers[ann.ID]
-	changed := existing == nil || existing.Addr != addr || existing.Name != ann.Name
-	manual := existing != nil && existing.Manual
-	a.peers[ann.ID] = &peer{ID: ann.ID, Name: ann.Name, Addr: addr, Pub: pub, LastSeen: time.Now(), Manual: manual}
-	c := a.ensureChatLocked(chatPrefix+ann.ID, ann.Name, false)
+	old := a.peers[id]
+	if old == nil && len(a.peers) >= maxPeers {
+		a.mu.Unlock()
+		return
+	}
+	p := &peer{ID: id, Name: name, Addr: addr, Pub: pub, LastSeen: time.Now()}
+	if old != nil && old.Manual {
+		p.Manual, p.Addr = true, old.Addr
+	}
+	changed := old == nil || old.Addr != p.Addr || old.Name != name
+	a.peers[id] = p
+	c := a.ensureChatLocked(chatPrefix+id, name, false)
 	n := len(a.peers)
 	a.mu.Unlock()
 	if changed {
-		log.Printf("local: peer nearby: %s (%s)", ann.Name, addr)
+		log.Printf("local: peer nearby (%d in total)", n)
 		a.emitPresence(c, true, n)
 	}
 }

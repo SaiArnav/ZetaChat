@@ -49,3 +49,14 @@ func TestPlatformAccounts(t *testing.T) {
 		t.Fatal(p, p.Base(), p.Account())
 	}
 }
+
+// Telegram numbers messages per channel, so "message 5 was deleted" without
+// a chat refers to private chats and basic groups only.
+func TestDeleteWithoutChatSparesChannels(t *testing.T) {
+	ev := Event{Kind: EventDeleted, Platform: PlatformTelegram, MessageIDs: []string{"5"}}
+	ch := Message{ID: "5", ChatID: "s1", Platform: PlatformTelegram, Text: "x"}
+	dm := Message{ID: "5", ChatID: "u1", Platform: PlatformTelegram, Text: "x"}
+	if ev.Apply(&ch) || !ev.Apply(&dm) {
+		t.Fatal("wrong message deleted")
+	}
+}

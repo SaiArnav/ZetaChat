@@ -27,27 +27,28 @@ func waitPresence(t *testing.T, a *Adapter, online bool) core.PresenceEvent {
 	}
 }
 
-func announceFor(t *testing.T, id, name string) []byte {
+// announceFor builds the announcement of a stranger with a genuine key.
+func announceFor(t *testing.T, name string) (id string, data []byte) {
 	t.Helper()
-	// Any valid P-256 public key bytes work for discovery registration.
 	other, _, _ := startAdapter(t, "KeyDonor")
-	_, _, pub := other.Identity()
-	data, _ := json.Marshal(announce{V: 1, ID: id, Name: name, TCP: 9999,
+	id, _, pub := other.Identity()
+	data, _ = json.Marshal(announce{V: 1, ID: id, Name: name, TCP: 9999,
 		Pub: base64.StdEncoding.EncodeToString(pub)})
-	return data
+	return id, data
 }
 
 // Peer join via discovery emits a live presence event; silence past
 // expiry emits leave (the UI updates with no navigation/refresh).
 func TestPresenceJoinAndExpiryLeave(t *testing.T) {
 	a, _, _ := startAdapter(t, "Alice")
-	a.handleAnnounce(announceFor(t, "peer1", "Friend"), "192.168.1.50")
+	peer1, hello := announceFor(t, "Friend")
+	a.handleAnnounce(hello, "192.168.1.50")
 	ev := waitPresence(t, a, true)
 	if ev.Chat.Name != "Friend" || ev.PeerCount != 1 {
 		t.Fatalf("join event = %+v", ev)
 	}
 	// Repeat announce: no duplicate join event.
-	a.handleAnnounce(announceFor(t, "peer1", "Friend"), "192.168.1.50")
+	a.handleAnnounce(hello, "192.168.1.50")
 	select {
 	case ev := <-a.Presence():
 		t.Fatalf("duplicate presence event: %+v", ev)
@@ -55,7 +56,7 @@ func TestPresenceJoinAndExpiryLeave(t *testing.T) {
 	}
 	// Expire: backdate and prune via PeerCount (reaper does the same).
 	a.mu.Lock()
-	a.peers["peer1"].LastSeen = time.Now().Add(-peerExpiry - time.Second)
+	a.peers[peer1].LastSeen = time.Now().Add(-peerExpiry - time.Second)
 	a.mu.Unlock()
 	if n := a.PeerCount(); n != 0 {
 		t.Fatalf("PeerCount after expiry = %d, want 0", n)
@@ -100,7 +101,8 @@ func TestNetworkChangeRescan(t *testing.T) {
 		t.Fatalf("broadcast targets %v missing subnet broadcast", a.broadcastTargets())
 	}
 
-	a.handleAnnounce(announceFor(t, "peer1", "Friend"), "10.0.0.9")
+	_, hello := announceFor(t, "Friend")
+	a.handleAnnounce(hello, "10.0.0.9")
 	waitPresence(t, a, true)
 	if a.checkNetwork() {
 		t.Fatal("checkNetwork reported change with same interfaces")
@@ -116,7 +118,8 @@ func TestNetworkChangeRescan(t *testing.T) {
 	waitPresence(t, a, false)
 
 	// Refresh() also picks up a switch immediately.
-	a.handleAnnounce(announceFor(t, "peer2", "Friend2"), "172.20.10.3")
+	_, hello = announceFor(t, "Friend2")
+	a.handleAnnounce(hello, "172.20.10.3")
 	waitPresence(t, a, true)
 	setIfaces([]IfaceAddr{{IP: net.ParseIP("192.168.43.10"), Mask: net.CIDRMask(24, 32)}})
 	a.Refresh()

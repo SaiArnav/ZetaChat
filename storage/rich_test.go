@@ -162,3 +162,36 @@ func TestLaterMessageDoesNotOvertakeBackoff(t *testing.T) {
 		t.Fatalf("%+v", due)
 	}
 }
+
+// The picture I just sent must still open after the queue entry is gone,
+// and a later history sync must not forget where a file was saved.
+func TestSentAttachmentStaysOpenable(t *testing.T) {
+	s := openTest(t)
+	src := filepath.Join(t.TempDir(), "a.txt")
+	_ = os.WriteFile(src, []byte("x"), 0o600)
+	it, err := s.EnqueueOutbox(core.PlatformTelegram, "u1", "", src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := core.Message{ID: "9", Platform: core.PlatformTelegram, ChatID: "u1", Out: true, Timestamp: time.Now(),
+		Attachments: []core.Attachment{{FileName: "a.txt", URL: it.Attachment}}}
+	_ = s.SaveMessages([]core.Message{m})
+	if err := s.CompleteOutbox(it); err != nil {
+		t.Fatal(err)
+	}
+	m.Attachments[0].URL = ""
+	_ = s.SaveMessages([]core.Message{m})
+	got, ok := s.Message(core.PlatformTelegram, "u1", "9")
+	if !ok || len(got.Attachments) != 1 {
+		t.Fatal("message lost")
+	}
+	if b, err := os.ReadFile(got.Attachments[0].URL); err != nil || string(b) != "x" {
+		t.Fatalf("%q: %v", got.Attachments[0].URL, err)
+	}
+	if err := s.ClearCache(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(got.Attachments[0].URL); err == nil {
+		t.Fatal("clearing the cache must remove media")
+	}
+}

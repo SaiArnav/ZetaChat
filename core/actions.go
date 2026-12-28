@@ -17,6 +17,29 @@ type Linker interface {
 	StopLink()
 }
 
+type PromptKind string
+
+const (
+	PromptPhone    PromptKind = "phone"
+	PromptCode     PromptKind = "code"
+	PromptPassword PromptKind = "password"
+)
+
+// Prompt is one question during sign-in. Error explains why the previous
+// answer was refused.
+type Prompt struct {
+	Kind  PromptKind
+	Hint  string
+	Error string
+	Reply chan<- string // buffered; answer once
+}
+
+// PromptStreamer is implemented by adapters that sign in with typed answers
+// (Telegram: phone, code, password).
+type PromptStreamer interface {
+	Prompts() <-chan Prompt
+}
+
 type Editor interface {
 	EditMessage(chatID, msgID, text string) error
 }

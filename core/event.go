@@ -2,6 +2,7 @@ package core
 
 import (
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -44,6 +45,11 @@ type EventStreamer interface {
 }
 
 func (e Event) targets(m *Message) bool {
+	// Telegram channels number their own messages; an event without a chat
+	// is about private chats and basic groups, which share one sequence.
+	if e.ChatID == "" && m.Platform.Base() == PlatformTelegram && strings.HasPrefix(m.ChatID, "s") {
+		return false
+	}
 	if e.ChatID != "" && e.ChatID != m.ChatID {
 		return false
 	}

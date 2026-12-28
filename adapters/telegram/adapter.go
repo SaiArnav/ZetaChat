@@ -4,41 +4,31 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
+	"time"
 
 	"github.com/gotd/log"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
-	"github.com/gotd/td/telegram/auth"
 	"github.com/gotd/td/telegram/message"
 	"github.com/gotd/td/tg"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 var (
-	// ErrNotAuthorized is returned when an operation requires an authenticated session.
-	ErrNotAuthorized = errors.New("telegram: not authorized")
 	// ErrChatNotFound is returned when a chatID cannot be resolved to a peer.
 	ErrChatNotFound = errors.New("telegram: chat not found, refresh chats first")
 )
-
-// Prompter is the interface the adapter uses to ask the user for
-// interactive authentication inputs (phone, code, 2FA password).
-// The TUI implements this with on-screen prompts; the CLI uses stdin.
-type Prompter interface {
-	AskPhone() (string, error)
-	AskCode() (string, error)
-	AskPassword() (string, error)
-	AskTerms(title, text string) (bool, error)
-}
 
 // Adapter implements core.Messenger for Telegram over MTProto (gotd/td).
 type Adapter struct {
 	appID       int
 	appHash     string
 	sessionPath string
-	prompter    Prompter
+	plat        core.Platform
 
 	mu     sync.Mutex
 	client *telegram.Client
@@ -46,18 +36,34 @@ type Adapter struct {
 	sender *message.Sender
 	self   *tg.User
 	authed bool
+	online bool // the connection is up right now
 	ready  chan struct{}
 	runErr error
 	ctx    context.Context
 	cancel context.CancelFunc
+	done   chan struct{} // closed when the client of the current Connect has stopped
 
-	peers    map[string]peerInfo // core chatID -> telegram peer
-	users    map[int64]string    // userID -> display name
-	basicG   map[int64]string    // chatID -> title (basic groups)
-	channels map[int64]string    // channelID -> title
+	link       chan struct{} // StartLink -> run
+	linkCancel context.CancelFunc
+	linkCtx    context.Context
 
-	// updates receives live incoming messages.
+	peers         map[string]peerInfo // core chatID -> telegram peer
+	users         map[int64]string    // userID -> display name
+	basicG        map[int64]string    // chatID -> title (basic groups)
+	channels      map[int64]string    // channelID -> title
+	chats         map[string]core.Chat
+	readOut       map[string]int // chatID -> last own message the other side has read
+	seen          map[int64]presence
+	dialogsLoaded bool
+
 	updates chan core.Message
+	events  chan core.Event
+	prompts chan core.Prompt
+}
+
+type presence struct {
+	online bool
+	last   time.Time
 }
 
 // peerInfo is the resolved information needed to build an InputPeer.
@@ -80,99 +86,243 @@ func (p peerInfo) inputPeer() tg.InputPeerClass {
 	}
 }
 
-// New creates a Telegram adapter. prompter may be nil (stdin prompts used).
-func New(appID int, appHash, sessionPath string, prompter Prompter) *Adapter {
-	if prompter == nil {
-		prompter = stdinPrompter{}
-	}
+// New creates a Telegram adapter.
+func New(appID int, appHash, sessionPath string) *Adapter {
 	return &Adapter{
-		appID:       appID,
-		appHash:     appHash,
-		sessionPath: sessionPath,
-		prompter:    prompter,
-		peers:       make(map[string]peerInfo),
-		users:       make(map[int64]string),
-		basicG:      make(map[int64]string),
-		channels:    make(map[int64]string),
+		appID: appID, appHash: appHash, sessionPath: sessionPath,
+		plat:     core.PlatformTelegram,
+		peers:    make(map[string]peerInfo),
+		users:    make(map[int64]string),
+		basicG:   make(map[int64]string),
+		channels: make(map[int64]string),
+		chats:    make(map[string]core.Chat),
+		readOut:  make(map[string]int),
+		seen:     make(map[int64]presence),
+		ready:    make(chan struct{}),
+		link:     make(chan struct{}, 1),
+		updates:  make(chan core.Message, 512),
+		events:   make(chan core.Event, 512),
+		prompts:  make(chan core.Prompt),
 	}
 }
 
-// SetPrompter replaces the interactive auth prompter (used by the TUI).
-func (a *Adapter) SetPrompter(p Prompter) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.prompter = p
-}
+// SetAccount makes this adapter serve a further account of the platform.
+func (a *Adapter) SetAccount(p core.Platform) { a.plat = p }
 
 // PlatformName reports the platform served by this adapter.
-func (a *Adapter) PlatformName() core.Platform { return core.PlatformTelegram }
+func (a *Adapter) PlatformName() core.Platform { return a.plat }
 
-// Connect starts the MTProto client in the background. It authenticates
-// (interactively if needed) and unblocks Ready(). Returns immediately.
+func (a *Adapter) setAPI(raw *tg.Client) {
+	a.raw = raw
+	a.sender = message.NewSender(raw)
+}
+
+// Connect starts the MTProto client in the background. Without a session it
+// reports core.ErrNeedsLink and waits for StartLink; login codes expire, so
+// nothing is requested before the user asks for it.
 func (a *Adapter) Connect(ctx context.Context) {
+	a.mu.Lock()
 	a.ctx, a.cancel = context.WithCancel(ctx)
-	a.ready = make(chan struct{})
-	a.initUpdates()
-
-	a.client = telegram.NewClient(a.appID, a.appHash, telegram.Options{
-		// Explicit nop: library logs must never reach the TUI terminal.
-		Logger:         log.Nop,
-		SessionStorage: &session.FileStorage{Path: a.sessionPath},
-		UpdateHandler:  telegram.UpdateHandlerFunc(a.onUpdate),
-	})
-	a.raw = a.client.API()
-	a.sender = message.NewSender(a.raw)
-
+	ctx = a.ctx
+	done := make(chan struct{})
+	a.done = done
+	a.mu.Unlock()
 	go func() {
-		err := a.client.Run(a.ctx, func(ctx context.Context) error {
-			status, err := a.client.Auth().Status(ctx)
-			if err != nil {
-				return err
-			}
-			if !status.Authorized {
-				flow := auth.NewFlow(
-					interactiveAuth{a: a},
-					auth.SendCodeOptions{},
-				)
-				if err := a.client.Auth().IfNecessary(ctx, flow); err != nil {
-					return err
-				}
-				status, err = a.client.Auth().Status(ctx)
-				if err != nil {
-					return err
-				}
-			}
-
-			a.mu.Lock()
-			a.self = status.User
-			a.authed = true
-			a.mu.Unlock()
-			a.markReady(nil)
-			<-ctx.Done()
-			return ctx.Err()
-		})
-		if err != nil {
-			a.markReady(err)
+		defer close(done)
+		if err := a.run(ctx); err != nil && ctx.Err() == nil {
+			a.markFailed(plain(err))
 		}
 	}()
 }
 
-func (a *Adapter) markReady(err error) {
+func (a *Adapter) run(ctx context.Context) error {
+	if err := storage.PrivateFile(a.sessionPath); err != nil {
+		return fmt.Errorf("Telegram session file: %w", err)
+	}
+	if st, err := os.Stat(a.sessionPath); err == nil && st.Size() == 0 {
+		_ = os.Remove(a.sessionPath) // gotd treats an empty file as a corrupt session
+	}
+	client := telegram.NewClient(a.appID, a.appHash, telegram.Options{
+		// Explicit nop: library logs must never reach the TUI terminal.
+		Logger:            log.Nop,
+		SessionStorage:    &session.FileStorage{Path: a.sessionPath},
+		UpdateHandler:     telegram.UpdateHandlerFunc(a.onUpdate),
+		OnConnectionState: func(s telegram.ConnectionState) { a.connState(ctx, s) },
+	})
 	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.client = client
+	a.setAPI(client.API())
+	a.mu.Unlock()
+
+	return client.Run(ctx, func(ctx context.Context) error {
+		for {
+			status, err := client.Auth().Status(ctx)
+			if err != nil {
+				return err
+			}
+			if status.Authorized {
+				a.markConnected(status.User)
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			a.markFailed(core.ErrNeedsLink)
+			select {
+			case <-a.link:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			a.mu.Lock()
+			linkCtx := a.linkCtx
+			a.mu.Unlock()
+			// The dialogue ends with the screen, the connection with the app.
+			lctx, cancel := context.WithCancel(ctx)
+			stop := context.AfterFunc(linkCtx, cancel)
+			err = a.login(lctx, client.Auth())
+			stop()
+			cancel()
+			if err != nil && linkCtx.Err() == nil {
+				a.markFailed(plain(err))
+			}
+		}
+	})
+}
+
+func (a *Adapter) connState(ctx context.Context, s telegram.ConnectionState) {
+	if ctx.Err() != nil {
+		return
+	}
+	a.mu.Lock()
+	was := a.online
+	a.online = s == telegram.ConnectionStateReady
+	changed := a.authed && was != a.online
+	now := a.online
+	a.mu.Unlock()
+	if changed {
+		a.emit(core.Event{Kind: core.EventConn, On: now})
+	}
+}
+
+func (a *Adapter) markConnected(self *tg.User) {
+	a.mu.Lock()
+	a.self, a.authed, a.online, a.runErr = self, true, true, nil
+	closeOnce(a.ready)
+	a.mu.Unlock()
+	a.emit(core.Event{Kind: core.EventConn, On: true})
+}
+
+func (a *Adapter) markFailed(err error) {
+	a.mu.Lock()
+	a.runErr, a.authed = err, false
+	closeOnce(a.ready)
+	a.mu.Unlock()
+	a.emit(core.Event{Kind: core.EventConn, Err: err})
+}
+
+func closeOnce(c chan struct{}) {
 	select {
-	case <-a.ready:
-		return // already marked
+	case <-c:
+	default:
+		close(c)
+	}
+}
+
+func (a *Adapter) emit(ev core.Event) {
+	ev.Platform = a.plat
+	select {
+	case a.events <- ev:
+	default: // UI far behind; it re-reads on the next refresh
+	}
+}
+
+func (a *Adapter) Events() <-chan core.Event { return a.events }
+
+func (a *Adapter) Prompts() <-chan core.Prompt { return a.prompts }
+
+// StartLink opens the sign-in dialogue: phone, code and, if set, password.
+func (a *Adapter) StartLink(ctx context.Context) {
+	a.mu.Lock()
+	if a.linkCancel != nil {
+		a.linkCancel()
+	}
+	a.linkCtx, a.linkCancel = context.WithCancel(ctx)
+	a.ready = make(chan struct{})
+	a.runErr = nil
+	stopped := a.done == nil
+	if !stopped {
+		select {
+		case <-a.done:
+			stopped = true
+		default:
+		}
+	}
+	select {
+	case a.link <- struct{}{}:
 	default:
 	}
-	if err != nil {
-		a.runErr = err
+	a.mu.Unlock()
+	if stopped { // the last connection attempt failed for good
+		a.Connect(ctx)
 	}
-	close(a.ready)
+}
+
+func (a *Adapter) StopLink() {
+	a.mu.Lock()
+	cancel := a.linkCancel
+	a.linkCancel = nil
+	select { // not picked up yet
+	case <-a.link:
+	default:
+	}
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// Reconnect drops the current connection and starts over.
+func (a *Adapter) Reconnect(ctx context.Context) {
+	a.mu.Lock()
+	cancel, done := a.cancel, a.done
+	a.ready = make(chan struct{})
+	a.runErr, a.online = nil, false
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+		}
+	}
+	a.Connect(ctx)
+}
+
+// api returns the raw client, or why it cannot be used right now.
+func (a *Adapter) api() (*tg.Client, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch {
+	case a.runErr != nil && errors.Is(a.runErr, core.ErrNeedsLink):
+		return nil, fmt.Errorf("%w: Telegram is not linked", core.ErrOffline)
+	case !a.authed || !a.online:
+		return nil, fmt.Errorf("%w: Telegram is not connected", core.ErrOffline)
+	}
+	return a.raw, nil
+}
+
+// short bounds calls that answer at once; without it a dropped connection
+// would block the caller until it comes back.
+func (a *Adapter) short() (context.Context, context.CancelFunc) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return context.WithTimeout(a.ctx, 30*time.Second)
 }
 
 // Ready returns a channel closed when the adapter is connected+authed.
 func (a *Adapter) Ready() <-chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	return a.ready
 }
 
@@ -192,22 +342,10 @@ func (a *Adapter) Self() *tg.User {
 
 // SelfName returns a display name for the authenticated user.
 func (a *Adapter) SelfName() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.self == nil {
-		return ""
+	if u := a.Self(); u != nil {
+		return userName(u)
 	}
-	u := a.self
-	switch {
-	case u.FirstName != "" && u.LastName != "":
-		return u.FirstName + " " + u.LastName
-	case u.FirstName != "":
-		return u.FirstName
-	case u.Username != "":
-		return "@" + u.Username
-	default:
-		return fmt.Sprintf("user %d", u.ID)
-	}
+	return ""
 }
 
 // Updates returns the channel receiving live messages.
@@ -217,46 +355,47 @@ func (a *Adapter) Updates() <-chan core.Message {
 
 // Close disconnects from Telegram.
 func (a *Adapter) Close() error {
-	if a.cancel != nil {
-		a.cancel()
+	a.mu.Lock()
+	cancel, done := a.cancel, a.done
+	a.mu.Unlock()
+	if cancel == nil {
+		return nil
+	}
+	cancel()
+	if done != nil {
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 	}
 	return nil
 }
 
-// Login authenticates if needed and waits until the session is ready.
+// Login waits until the session is ready.
 func (a *Adapter) Login() error {
-	ctx, cancel := context.WithCancel(a.ctx)
-	defer cancel()
-
 	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-a.ready:
+	case <-a.ctx.Done():
+		return a.ctx.Err()
+	case <-a.Ready():
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.runErr != nil {
-		return a.runErr
-	}
-	if !a.authed {
-		return ErrNotAuthorized
-	}
-	return nil
+	return a.AuthErr()
 }
 
-// Logout terminates the session.
+// Logout ends the session on the server and forgets it here.
 func (a *Adapter) Logout() error {
-	a.mu.Lock()
-	authed := a.authed
-	a.mu.Unlock()
-	if !authed {
-		return ErrNotAuthorized
+	raw, err := a.api()
+	if err != nil {
+		return err
 	}
-	if _, err := a.raw.AuthLogOut(a.ctx); err != nil {
-		return fmt.Errorf("telegram logout: %w", err)
+	ctx, cancel := a.short()
+	defer cancel()
+	if _, err := raw.AuthLogOut(ctx); err != nil {
+		return plain(err)
 	}
+	_ = a.Close()
 	a.mu.Lock()
-	a.authed = false
+	a.authed, a.self, a.dialogsLoaded = false, nil, false
+	a.chats, a.peers = map[string]core.Chat{}, map[string]peerInfo{}
 	a.mu.Unlock()
-	return nil
+	return os.Remove(a.sessionPath)
 }

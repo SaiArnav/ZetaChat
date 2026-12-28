@@ -234,7 +234,11 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 			text = CASE WHEN messages.status = 'hidden' THEN '' WHEN excluded.text = '' THEN messages.text ELSE excluded.text END,
 			ts = CASE WHEN excluded.ts = 0 THEN messages.ts ELSE excluded.ts END,
 			is_out = excluded.is_out,
-			attachments = CASE WHEN messages.status = 'hidden' THEN '' WHEN excluded.attachments = '' THEN messages.attachments ELSE excluded.attachments END,
+			attachments = CASE WHEN messages.status = 'hidden' THEN '' WHEN excluded.attachments = '' THEN messages.attachments
+				-- a file already saved on this computer stays linked
+				WHEN CASE WHEN json_valid(messages.attachments) THEN json_extract(messages.attachments, '$[0].URL') END <> ''
+					AND json_extract(excluded.attachments, '$[0].URL') = '' THEN messages.attachments
+				ELSE excluded.attachments END,
 			extra = CASE WHEN excluded.extra = '' THEN messages.extra ELSE excluded.extra END,
 			status = CASE WHEN instr('sent delivered read hidden', excluded.status) >= instr('sent delivered read hidden', messages.status)
 				THEN excluded.status ELSE messages.status END`)

@@ -3,6 +3,9 @@ package storage
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/SaiArnav/ZetaChat/core"
@@ -200,11 +203,11 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 	return err
 }
 
-// ClearCache deletes cached chats and messages. The outbox and drafts are
+// ClearCache deletes cached chats, messages and media. The outbox and drafts are
 // the user's unsent work and are kept.
 func (s *Store) ClearCache() error {
 	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; VACUUM`)
-	return err
+	return errors.Join(err, os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")))
 }
 
 // DropPlatform forgets one account's chats, messages, queue and drafts.

@@ -247,15 +247,29 @@ func (s *Store) ClaimOutbox(id string) (bool, error) {
 	return n == 1, nil
 }
 
-// CompleteOutbox deletes a delivered item and its attachment copy.
+// MediaDir holds files that belong to cached messages.
+func (s *Store) MediaDir() string { return filepath.Join(s.Dir(), "media") }
+
+// CompleteOutbox deletes a delivered item. Its attachment copy becomes the
+// file behind the sent message, so it can still be opened from the chat.
 func (s *Store) CompleteOutbox(it OutboxItem) error {
 	if _, err := s.db.Exec(`DELETE FROM outbox WHERE id=?`, it.ID); err != nil {
 		return err
 	}
-	if it.Attachment != "" {
-		_ = os.Remove(it.Attachment)
+	if it.Attachment == "" {
+		return nil
 	}
-	return nil
+	dst := filepath.Join(s.MediaDir(), filepath.Base(it.Attachment))
+	if os.MkdirAll(s.MediaDir(), 0o700) != nil || os.Rename(it.Attachment, dst) != nil {
+		_ = os.Remove(it.Attachment)
+		dst = ""
+	}
+	from, _ := json.Marshal(it.Attachment)
+	to, _ := json.Marshal(dst)
+	_, err := s.db.Exec(`UPDATE messages SET attachments = replace(attachments, ?, ?)
+		WHERE platform = ? AND chat_id = ? AND is_out = 1 AND attachments <> ''`,
+		string(from), string(to), string(it.Platform), it.ChatID)
+	return err
 }
 
 // FailOutbox records a send failure: either requeue with a retry time or

@@ -48,3 +48,43 @@ func TestReceivedFileStaysInsideFolder(t *testing.T) {
 	}
 	_ = core.PlatformLocal
 }
+
+func startNode(t *testing.T, name string) *Adapter {
+	a, _, _ := startAdapter(t, name)
+	return a
+}
+
+// Someone answering on a friend's address must not receive their messages.
+func TestSendRefusesImpostorAtPeerAddress(t *testing.T) {
+	alice, bob, eve := startNode(t, "Alice"), startNode(t, "Bob"), startNode(t, "Eve")
+	bid, bname, bpub := bob.Identity()
+	alice.AddPeer(bid, bname, eve.TCPAddr(), bpub)
+	if err := alice.SendMessage(chatPrefix+bid, "secret"); err == nil {
+		t.Fatal("message was delivered to an impostor")
+	}
+	select {
+	case m := <-eve.Updates():
+		t.Fatalf("impostor read %q", m.Text)
+	default:
+	}
+}
+
+// Recording a conversation and replaying it later must not work, and the
+// long-term key alone must not decrypt it.
+func TestEverySessionHasItsOwnKey(t *testing.T) {
+	alice, bob := startNode(t, "Alice"), startNode(t, "Bob")
+	seal := func() []byte {
+		c1, c2 := net.Pipe()
+		defer c1.Close()
+		defer c2.Close()
+		go func() { _, _, _, _ = bob.handshake(c2) }()
+		_, gcm, _, err := alice.handshake(c1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return gcm.Seal(nil, make([]byte, gcm.NonceSize()), []byte("x"), nil)
+	}
+	if string(seal()) == string(seal()) {
+		t.Fatal("two sessions used the same key")
+	}
+}

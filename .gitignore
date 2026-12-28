@@ -1,17 +1,25 @@
-# Secrets — never commit these
+# Secrets, sessions and personal data. ZetaChat keeps these in ~/.zetachat,
+# never here; listed in case someone points it at the checkout.
 .env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.session
+*.log
+sessions/
+local-identity.json
+local-files/
+settings.json
 
 # Build artifacts
 *.exe
 *.exe~
 *.test
+/zetachat
 /bin/
 /dist/
-
-# Local caches and sessions (stored in ~/.zetachat, but just in case)
-cache.db
-sessions/
-*.session
 
 # Editors / OS
 .idea/
@@ -19,14 +27,6 @@ sessions/
 *.swp
 .DS_Store
 Thumbs.db
-
-# Build artifacts
-*.exe
-*.exe~
-*.test
-zetachat
-/bin/
-/dist/session/
 
 # Agent scratch
 .superpowers/
