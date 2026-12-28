@@ -35,7 +35,8 @@ type Config struct {
 	// SessionPath is where the Telegram session file is stored.
 	SessionPath string
 
-	EnabledPlugins []string
+	// Warning is a setting that was ignored, for the UI to mention.
+	Warning string
 }
 
 // Default returns a config with sane defaults, creating dirs if needed.
@@ -45,17 +46,17 @@ func Default() (*Config, error) {
 		return nil, err
 	}
 	dataDir := filepath.Join(home, ".zetachat")
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
+	_ = os.Chmod(dataDir, 0o700) // created world-readable by older versions
 	sessionDir := filepath.Join(dataDir, "sessions")
-	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
+	if err := os.MkdirAll(sessionDir, 0o700); err != nil {
 		return nil, err
 	}
 	return &Config{
-		DataDir:        dataDir,
-		SessionPath:    filepath.Join(sessionDir, "telegram.json"),
-		EnabledPlugins: []string{"telegram"},
+		DataDir:     dataDir,
+		SessionPath: filepath.Join(sessionDir, "telegram.json"),
 	}, nil
 }
 
@@ -73,11 +74,9 @@ func Load() (*Config, error) {
 
 	appID, err := envInt("TELEGRAM_API_ID", "APP_ID")
 	if err != nil {
-		return nil, err
+		cfg.Warning = err.Error() + " is not a number, so Telegram is not set up"
 	}
 	appHash := envStr("TELEGRAM_API_HASH", "APP_HASH")
-
-	telegramConfigured := appID != 0 && appHash != ""
 
 	switch strings.ToLower(envStr("WHATSAPP_ENABLED")) {
 	case "0", "false", "no", "off":
@@ -99,25 +98,37 @@ func Load() (*Config, error) {
 		cfg.ConfirmSend = true
 	}
 
-	if !telegramConfigured && !cfg.WhatsAppEnabled && !cfg.LocalEnabled {
-		return nil, fmt.Errorf(
-			"no platform enabled.\n\n" +
-				"Configure at least one platform in .env:\n\n" +
-				"Telegram (https://my.telegram.org/apps):\n" +
-				"   TELEGRAM_API_ID=your_api_id\n" +
-				"   TELEGRAM_API_HASH=your_api_hash\n\n" +
-				"WhatsApp needs no credentials (QR pairing) — it is on by\n" +
-				"default; disable with WHATSAPP_ENABLED=0.\n",
-		)
-	}
-
 	cfg.AppID = appID
 	cfg.AppHash = appHash
 	return cfg, nil
 }
 
-// findDotEnv locates a .env file: current directory first, then next to the
-// executable, then in ~/.zetachat.
+// SaveTelegram stores API credentials entered in the app.
+func (c *Config) SaveTelegram(id int, hash string) error {
+	path := filepath.Join(c.DataDir, ".env")
+	var keep []string
+	if b, err := os.ReadFile(path); err == nil {
+		for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+			k, _, _ := strings.Cut(l, "=")
+			if k = strings.TrimSpace(k); k != "TELEGRAM_API_ID" && k != "TELEGRAM_API_HASH" {
+				keep = append(keep, l)
+			}
+		}
+	}
+	keep = append(keep, "TELEGRAM_API_ID="+strconv.Itoa(id), "TELEGRAM_API_HASH="+hash, "")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	c.AppID, c.AppHash = id, hash
+	return nil
+}
+
+// findDotEnv merges the .env files in the current directory, next to the
+// executable and in ~/.zetachat. The first one to set a value wins.
 func findDotEnv() map[string]string {
 	var candidates []string
 	if pwd, err := os.Getwd(); err == nil {
@@ -129,12 +140,15 @@ func findDotEnv() map[string]string {
 	if home, err := os.UserHomeDir(); err == nil {
 		candidates = append(candidates, filepath.Join(home, ".zetachat", ".env"))
 	}
+	out := map[string]string{}
 	for _, p := range candidates {
-		if m := readDotEnv(p); len(m) > 0 {
-			return m
+		for k, v := range readDotEnv(p) {
+			if _, ok := out[k]; !ok {
+				out[k] = v
+			}
 		}
 	}
-	return map[string]string{}
+	return out
 }
 
 func readDotEnv(path string) map[string]string {
@@ -175,7 +189,7 @@ func envInt(keys ...string) (int, error) {
 		if v, ok := os.LookupEnv(k); ok && v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil {
-				return 0, fmt.Errorf("invalid %s: %q", k, v)
+				return 0, fmt.Errorf("%s=%q", k, v)
 			}
 			return n, nil
 		}

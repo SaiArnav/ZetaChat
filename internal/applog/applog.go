@@ -18,6 +18,8 @@ var (
 	file   *os.File
 )
 
+const maxSize = 5 << 20
+
 // Setup opens <dataDir>/zetachat.log (append) and points the standard
 // logger at it. Returns the writer for library loggers. On any error
 // logging is discarded rather than falling back to the terminal.
@@ -27,11 +29,16 @@ func Setup(dataDir string) io.Writer {
 	if file != nil {
 		return writer
 	}
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return writer
 	}
-	f, err := os.OpenFile(filepath.Join(dataDir, "zetachat.log"),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	path := filepath.Join(dataDir, "zetachat.log")
+	if st, err := os.Stat(path); err == nil && st.Size() > maxSize {
+		_ = os.Rename(path, path+".old")
+	}
+	_ = os.Chmod(path, 0o600)
+	f, err := os.OpenFile(path,
+		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return writer
 	}
