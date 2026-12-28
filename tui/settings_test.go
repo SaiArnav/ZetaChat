@@ -170,9 +170,14 @@ func TestPaletteAndHelp(t *testing.T) {
 
 // The penguin has to be in view while one is chosen.
 func TestPenguinPickerShowsPenguin(t *testing.T) {
+	eachLook(func(name, mode string) { penguinShows(t, name, mode) })
+}
+
+func penguinShows(t *testing.T, name, mode string) {
 	for _, size := range sizes[:3] {
 		for _, home := range []bool{true, false} {
 			a := newApp(t, size[0], size[1], allPlatforms...)
+			a.m.setTheme(name, mode)
 			if !home {
 				a.open(wa, "trek")
 			}
@@ -189,6 +194,9 @@ func TestPenguinPickerShowsPenguin(t *testing.T) {
 				if z.ID == "popup" {
 					box = z.Rect
 				}
+			}
+			if home && pet.H == 0 {
+				t.Errorf("%s %v: no penguin at home", name, size)
 			}
 			if pet.H > 0 && box.Y+box.H > pet.Y && pet.Y+pet.H > box.Y && box.X+box.W > pet.X && pet.X+pet.W > box.X {
 				t.Errorf("%v home=%v: %v covers %v", size, home, box, pet)

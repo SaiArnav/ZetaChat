@@ -80,20 +80,26 @@ checkout, `.gitignore` covers `*.db` with its `-wal`, `-shm` and `-journal` file
 If something fails, note what the screen says and look in `~/.zetachat/zetachat.log`.
 Read the log before sharing it; it can contain phone numbers.
 
+## Old checks, speed, Windows (stage 4)
+
+- All that the 38 removed tests checked is checked again, in `tui/carried_test.go` and the older test
+  files. This found three faults, now fixed: `r` did nothing on the home screen, a chat without a name
+  showed its number twice, and the penguin was missing on two small home screens.
+- Idle CPU at 120x35, sample data, 30 s: home 0.8%, chat 0.9%, without the penguin 0.6% of one core.
+- The Windows build is made and checked with `go vet` from Linux. **It was never started on Windows.**
+  CI runs the tests on Windows and Linux, but only on main and pull requests, so not yet for this branch.
+
 ## Known gaps
 
-- The checks from the 38 removed old-interface tests are only partly carried over
-  (home cards, counts, frame sizes, QR code, retry, no doubled messages are). To compare:
-  `git show 5cbc409:tui/<file>_test.go`.
-- README, launchers and CI still describe the old version.
-- Idle CPU is about 1.2% of one core. Accepted for now.
+- Nothing was tested with real accounts, two computers, a real desktop's notifications or a microphone.
+- From the original wish list, not built: group member tools, app lock, chat export, link previews,
+  update check, several accounts, emoji and @name completion, changing keys inside the app, download packages.
 
 ## Next step
 
 1. Do the live check above and fix what it shows.
 2. The same for Telegram: press `2`, sign in, read, reply, restart.
-3. The rest of the old test checks, then the plan from task T12 on:
-   `docs/superpowers/plans/2026-12-28-zetachat-complete.md`.
+3. Start it once on Windows and once on macOS.
 
 ## Checks
 

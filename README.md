@@ -1,175 +1,123 @@
 # ZetaChat
 
-Terminal-first messaging client — Telegram + WhatsApp + offline Local chat from the terminal.
+Telegram, WhatsApp and offline chat with people nearby, in one terminal window.
 
 [![CI](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml/badge.svg)](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/github/license/SaiArnav/ZetaChat)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/stargazers)
-[![Forks](https://img.shields.io/github/forks/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/forks)
-[![Issues](https://img.shields.io/github/issues/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/issues)
-[![Pull Requests](https://img.shields.io/github/issues-pr-closed/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/pulls)
-[![Top language](https://img.shields.io/github/languages/top/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat)
-[![Commit activity](https://img.shields.io/github/commit-activity/m/SaiArnav/ZetaChat)](https://github.com/SaiArnav/ZetaChat/commits)
-[![Go Report Card](https://goreportcard.com/badge/github.com/SaiArnav/ZetaChat)](https://goreportcard.com/report/github.com/SaiArnav/ZetaChat)
 
-An Ember-styled Bubble Tea TUI: an opening page with Telegram/WhatsApp
-logo cards, then a dense "power layout" — numbered panels
-(`[1] Chats [2] Messages [3] Info`), platform tabs, two-line chat rows
-and a timestamp-gutter transcript. Connect Telegram (MTProto) and/or
-WhatsApp (QR pairing), browse chats, read and send messages, and search
-history — all from your terminal.
+![Home screen](docs/images/home.png)
 
-## Features
+![A chat](docs/images/chat.png)
 
-- **Opening page** — Telegram (paper plane), WhatsApp (phone bubble) and
-  merged Inbox cards with block-art logos, live status, account names and
-  chat/unread counts (from cache before connecting).
-- **Power layout** — `1`/`2`/`3` focus panels, `[`/`]` switch platform
-  tabs, `ctrl+k` jump-to-chat palette, info panel on wide terminals,
-  single-pane under 70 columns, click-to-open and wheel-per-pane.
-- **Offline outbox** — sending always queues first (◷ clock), persists in
-  SQLite, and auto-delivers on reconnect with per-chat FIFO ordering,
-  backoff, and client-ID dedupe (Telegram `random_id`, WhatsApp message
-  ID) so a crash can't double-send. Edit/delete queued with `e`/`d`,
-  retry failed with `r`, inspect with `zetachat outbox [--json]`.
-  Queue an attachment by sending a lone existing file path; it is copied
-  to `~/.zetachat/outbox/` until delivered.
-- **WhatsApp by QR** — link your phone once with an on-screen QR code.
-  Pairing requests a **full history sync** from your phone; chats and
-  messages persist in the local SQLite cache, so history survives
-  restarts and stays searchable. Names show your **saved contact name**
-  first, then the person's push name, then their number — and the
-  number itself is always in the info panel (`WhatsApp · +91…`).
-- **Local (offline, Bitchat-style)** — a 4th opening-page card. ZetaChat
-  users on the same Wi-Fi/hotspot find each other automatically (no
-  internet, account, or server) and chat peer-to-peer with end-to-end
-  encryption (ECDH + AES-GCM): 1-to-1 chats, a shared **Local room**,
-  and file sending. Identity is a local keypair + display name in
-  `~/.zetachat/local-identity.json`; set `LOCAL_NAME=Your Name` in
-  `.env` to choose the name, `LOCAL_ENABLED=0` to disable. Messages to
-  an offline peer queue in the outbox and deliver when they reappear.
-  Discovery refreshes **live, like WhatsApp/Telegram**: peers appear
-  and disappear on the home card and in the Local list automatically,
-  switching Wi-Fi (e.g. college Wi-Fi → phone hotspot) is detected
-  within seconds and rescanned on the new network, and pressing `r`
-  on the home page or in Local forces an immediate rescan. Note
-  college/office Wi-Fi often blocks device-to-device traffic (AP
-  isolation) — use a phone hotspot there.
-  **Windows firewall:** on first run, allow ZetaChat on **private**
-  networks when prompted, or peers won't be discovered.
-- **CLI** — `chats`, `open`, `search`, `send`, `whoami`, `outbox` with
-  `--json` output for scripting (chat commands are Telegram; `outbox`
-  is local-only and works offline with no login).
-- **Caching** — SQLite store keeps chats (with previews), messages and
-  the outbox locally, so the TUI paints instantly and works offline.
-- **Interactive auth** — phone → code → 2FA password → terms, prompted
-  in-app (TUI) or on stdin (CLI).
-- **Plugin-ready** — the `core.LiveMessenger` interface means new platforms
-  drop in as new adapters.
+The pictures show the built-in sample data (`zetachat --demo`).
 
-## Windows: one-click
+## State of this version
 
-Download **ZetaChat-windows.zip**, extract it anywhere, and double-click
-**ZetaChat.bat** — that's it. The zip contains `ZetaChat.exe` (the app)
-and `ZetaChat.bat` (the launcher). Keep both files in the same folder.
+Everything below is tested with pretend services. Showing a real WhatsApp code works. **Linking a real
+WhatsApp or Telegram account, and Local between two computers, have not been tested yet.**
+[HANDOFF.md](HANDOFF.md) lists exactly what was and was not tested.
 
-- No Go installation needed when using the zip.
-- **SmartScreen:** the exe is unsigned, so on first run Windows may show
-  "Windows protected your PC". That's expected for a small open-source
-  build, not a virus warning — click **More info → Run anyway**.
-- From a source checkout instead: double-click `ZetaChat.bat` and it
-  builds `ZetaChat.exe` automatically if Go is installed, or run
-  `build-windows.bat` / `make windows` to build the exe yourself.
-- First run: pick WhatsApp on the opening page and scan the QR code
-  (WhatsApp → Settings → Linked devices → Link a device). For Telegram,
-  put `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` in a `.env` file next to
-  the exe (see Setup below).
-- Logs go to `%USERPROFILE%\.zetachat\zetachat.log`, never over the UI.
+## Run it
 
-## Setup
+You need [Go](https://go.dev/dl/) 1.26 or newer to build it. In the ZetaChat folder:
 
-At least one platform must be enabled in `.env`.
+macOS and Linux:
 
-1. Telegram — get API credentials from [my.telegram.org](https://my.telegram.org/apps):
+```bash
+go build -o zetachat ./cmd/zetachat
+```
 
-   ```
-   TELEGRAM_API_ID=123456
-   TELEGRAM_API_HASH=your_hash_here
-   ```
+```bash
+./zetachat
+```
 
-   (Legacy `APP_ID` / `APP_HASH` keys are also accepted.)
+Windows: double-click `ZetaChat.bat`. It builds `ZetaChat.exe` the first time and starts it. In a terminal:
 
-2. WhatsApp — needs **no credentials**. On first launch ZetaChat shows a QR
-   code; open WhatsApp on your phone → Settings → Linked devices → Link a
-   device and scan it. The session is stored in `~/.zetachat/whatsapp.db`,
-   and chat history in `~/.zetachat/cache.db`.
+```bash
+go build -o ZetaChat.exe ./cmd/zetachat
+```
 
-   **History:** pairing asks your phone for a full history sync, and
-   everything received is saved locally. Opening a chat also asks the
-   phone for the next older chunk of messages (your phone needs to be
-   online; the older messages appear the next time you open the chat).
-   WhatsApp has no server-side history API, so history can never be
-   fetched without your phone. **Already linked before this version?**
-   The fuller history only comes with a fresh pairing: unlink ZetaChat
-   in WhatsApp → Linked devices, then scan the QR code once more.
-   Your existing local cache is kept either way.
+The exe is not signed. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
 
-   **Names & numbers:** chats show the name you saved in your phone's
-   contacts, falling back to the person's WhatsApp push name, then
-   their number. The number is shown next to the name in the info
-   panel. Contacts WhatsApp only identifies by a hidden ID (LID) are
-   matched back to their number when WhatsApp provides the mapping;
-   otherwise the ID is shown until a mapping arrives.
+To look around without any account:
 
-   Note: live WhatsApp pairing/history behaviour is not yet verified
-   against a real account from the development environment — the
-   first real scan is the test, and `~/.zetachat/zetachat.log` is the
-   file to share if anything looks wrong.
+```bash
+./zetachat --demo
+```
 
-3. Build:
+A window of at least 80 by 24 characters works best; from 100 columns the chat list and the chat stand side
+by side, and from 140 details as well. Any terminal with colour will do, such as Windows Terminal, iTerm2 or
+Terminal on macOS.
 
-   ```bash
-   go build -o zetachat.exe ./cmd/zetachat
-   ```
+## Link WhatsApp
 
-4. Run:
+Press `3`. On your phone open WhatsApp, Settings (or the ⋮ menu), Linked devices, Link a device, and point
+it at the code. The code renews itself. Your chats then arrive from your phone, which has to be online.
 
-   ```bash
-   ./zetachat            # TUI
-   ./zetachat chats      # CLI
-   ```
+## Link Telegram
 
-The Telegram session lives at `~/.zetachat/sessions/telegram.json`, the
-WhatsApp session at `~/.zetachat/whatsapp.db`, and the cache at
-`~/.zetachat/cache.db`.
+Press `2`. Telegram wants every app to have its own keys, so the first time you are asked for two values:
 
-## Usage
+1. Open https://my.telegram.org/apps and sign in.
+2. Create an app there; any name will do.
+3. Copy its API ID and API hash into ZetaChat.
 
-### TUI keys
+Then type your phone number, the code Telegram sends you and, if you set one, your two-step password.
 
-Opening page: `←`/`→` (or `j`/`k`) select a card, `enter` opens it,
-`1`-`4` jump straight in, `?` help, `q` quit.
+## Local
 
-Chats:
+Press `4`. People who run ZetaChat on the same Wi-Fi or hotspot appear by themselves, with no internet and no
+account. Messages and files are encrypted between the two computers. `r` looks again.
 
-| Key               | Action                                   |
-| ----------------- | ---------------------------------------- |
-| `1` / `2` / `3`   | focus chats / messages / info panel      |
-| `tab`             | cycle panels                             |
-| `[` / `]`         | switch platform tab                      |
-| `j`/`k`, `↑`/`↓`  | navigate chats / scroll messages         |
-| `enter`           | open chat · send message (composer)      |
-| `i`               | reply (focus composer)                   |
-| `shift+enter`     | newline in composer                      |
-| `/`               | search messages                          |
-| `ctrl+k`          | jump-to-chat palette                     |
-| `e` / `r` / `d`   | edit queued / retry failed / delete      |
-| `M`               | toggle mouse (text selection)            |
-| `esc`             | back                                     |
-| `?` / `q`         | help / quit (outside composer)           |
+If nobody appears: office and campus Wi-Fi often keeps devices apart, and so do VPNs; a phone hotspot helps.
+Allow ZetaChat on **private** networks when Windows Firewall asks, and local network access on macOS.
 
-### CLI
+## Keys
+
+`?` shows all of them, ctrl+k finds any command by name, and the mouse works everywhere.
+
+| Key | What it does |
+|---|---|
+| `1` to `4`, arrows, enter | open Inbox, Telegram, WhatsApp, Local |
+| tab | chat list or message box |
+| enter, alt+enter | send, new line |
+| up, in an empty message box | pick a message; then `r` reply, `+` react, `o` open, `s` save, `c` copy, `f` forward, `e` edit, `d` delete |
+| ctrl+f | search all messages on this computer |
+| ctrl+o, or drop a file on the window | send a file or photo |
+| ctrl+r | record a voice message (needs `ffmpeg`) |
+| `u`, `/` in the chat list | unread or groups only, find a chat |
+| `,` | settings |
+| ctrl+g, ctrl+c | home, quit |
+
+In the message box: `/theme`, `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`, `/help`.
+
+Messages written while offline wait, also through a restart, and go out once when the connection is back.
+
+## Looks
+
+Three themes, Aurora, Ledger and Frame, each dark and light, and three penguins, Pebble, Ziggy and Bloc.
+
+![Themes](docs/images/themes.png)
+
+## Where things are kept
+
+Everything is in the folder `.zetachat` in your home folder, and readable only by you:
+
+| File | What |
+|---|---|
+| `whatsapp.db`, `sessions/telegram.json` | your sign-ins. **Never share these** |
+| `.env` | the Telegram keys |
+| `cache.db` | chats and messages |
+| `settings.json` | settings |
+| `zetachat.log` | log. Read it before sharing; it can contain phone numbers |
+
+To sign out, use ctrl+k, "Unlink WhatsApp" or "Unlink Telegram".
+
+`WHATSAPP_ENABLED=0` and `LOCAL_ENABLED=0` in `.env` turn a service off, and `LOCAL_NAME` sets the name
+others see in Local.
+
+## Command line
 
 ```bash
 zetachat chats                # list chats
@@ -186,16 +134,20 @@ zetachat outbox --json        # machine-readable
 Chat IDs: `u<id>` private chats, `g<id>` basic groups, `s<id>`
 supergroups/channels, or `@username`.
 
-## Architecture
+## For developers
+
+```bash
+go vet ./... && go test ./...
+```
 
 ```
-cmd/zetachat/   entry point: TUI + CLI dispatch
-tui/            Bubble Tea model, dashboard, views, theme, keys
-adapters/       platform adapters (telegram/ via gotd/td, whatsapp/ via whatsmeow)
-core/           platform-neutral types (Message, Chat, LiveMessenger)
-config/         .env loading + paths
-storage/        SQLite cache + outbox table
-outbox/         offline delivery worker (FIFO, backoff, dedupe)
+cmd/zetachat/   start, command line
+tui/            the interface: canvas, themes, screens, penguin
+adapters/       telegram (gotd/td), whatsapp (whatsmeow), local, demo
+core/           types shared by all services
+storage/        SQLite: chats, messages, waiting messages
+outbox/         sends waiting messages, in order and once
+settings/       settings.json
 ```
 
 ## License

@@ -98,6 +98,10 @@ func (m *Model) homeKey(s string) tea.Cmd {
 		return m.openPlatform(int(s[0] - '1'))
 	case "q":
 		m.quit()
+	default:
+		if m.is(s, "rescan") {
+			return m.rescan()
+		}
 	}
 	return nil
 }
@@ -203,7 +207,7 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 }
 
 func (m *Model) rescan() tea.Cmd {
-	if p := m.plat; m.plats[p] != nil && m.conn[p].known && !m.conn[p].on {
+	if p := m.plat; !m.home && m.plats[p] != nil && m.conn[p].known && !m.conn[p].on {
 		if _, ok := m.plats[p].(core.Reconnector); ok {
 			return m.reconnect(p)
 		}

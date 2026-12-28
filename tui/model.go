@@ -308,6 +308,9 @@ func (m *Model) chatStatus(c core.Chat) (s string, good bool) {
 		}
 		return "away", false
 	}
+	if c.Phone == (rowView{chat: c}).name() {
+		return "", false // already the title
+	}
 	return c.Phone, false
 }
 

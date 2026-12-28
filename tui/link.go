@@ -95,7 +95,7 @@ func (m *Model) needsLink(p core.Platform) bool {
 func (m *Model) showLink(p core.Platform) tea.Cmd {
 	m.closeChat()
 	m.home, m.plat = false, p
-	m.link = &linkView{plat: p}
+	m.link, m.toastUntil = &linkView{plat: p}, time.Time{} // its keys go where the message was
 	if m.plats[p] == nil {
 		m.link.setup = p.Base() == core.PlatformTelegram && m.opt.NewTelegram != nil
 		m.link.off = !m.link.setup

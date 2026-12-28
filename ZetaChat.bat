@@ -28,11 +28,8 @@ if %errorlevel%==0 (
 
 echo ZetaChat.exe was not found next to this file, and Go is not installed.
 echo.
-echo Easiest fix: download ZetaChat-windows.zip, extract it, and
-echo double-click ZetaChat.bat inside the extracted folder.
-echo.
-echo Or install Go from https://go.dev/dl/ and double-click this
-echo file again - it will build ZetaChat.exe for you automatically.
+echo Install Go from https://go.dev/dl/ and double-click this file again.
+echo It will build ZetaChat.exe for you.
 echo.
 pause
 

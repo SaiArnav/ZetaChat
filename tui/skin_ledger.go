@@ -199,6 +199,11 @@ func (ledgerSkin) home(c *Canvas, r Rect, v homeView) {
 		c.hline(r.X, y+1, r.W, "─", line)
 		y += 2
 	}
+	// Too low for the strip below the list: the penguin stands beside it.
+	var side Rect
+	if r.Y+r.H-y-step*len(v.cards) < 7 && r.W >= 76 && r.H >= 16 && v.petOn {
+		side = Rect{r.X + r.W - 30, r.Y + r.H - 8, 28, 8}
+	}
 	for i, k := range v.cards {
 		b := Rect{r.X, y, r.W, min(4, step)}
 		if step < 4 {
@@ -215,6 +220,9 @@ func (ledgerSkin) home(c *Canvas, r Rect, v homeView) {
 		subW := 25
 		if r.W < 100 {
 			subW = r.W - 23
+		}
+		if side.W > 0 && b.Y+3 > side.Y {
+			subW = min(subW, side.X-22)
 		}
 		c.textIn(b.X+20, b.Y+2, subW, k.sub, fg(k.color(t)))
 		if k.count != "" {
@@ -239,6 +247,9 @@ func (ledgerSkin) home(c *Canvas, r Rect, v homeView) {
 	}
 	left := r.Y + r.H - y
 	if left < 7 {
+		if side.W > 0 {
+			v.pet(c, side, -1)
+		}
 		return
 	}
 	petW := 0

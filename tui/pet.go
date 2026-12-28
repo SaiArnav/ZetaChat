@@ -38,6 +38,7 @@ const (
 // pet is the penguin. Where it is and what it shows depends only on the
 // events and times it was given, so any frame can be checked in a test.
 type pet struct {
+	home    bool // on the home screen, where it stands in the snow
 	kind    string
 	on      bool
 	bubbles bool
@@ -132,7 +133,7 @@ func (p *pet) advance(now time.Time) {
 		return
 	}
 	for ; now.Sub(p.clock) >= petStep; p.clock = p.clock.Add(petStep) {
-		if p.state == petIdle && !p.clock.Before(p.nextWalk) {
+		if p.state == petIdle && !p.home && !p.clock.Before(p.nextWalk) {
 			p.nextWalk = p.clock.Add(walkEvery)
 			if p.target == 0 {
 				p.target = 10
@@ -172,8 +173,21 @@ func (p *pet) next(now time.Time) time.Duration {
 	case petAsleep:
 		wait = time.Second
 	}
-	if p.walking() || p.hop != 0 {
+	if p.home && p.state == petIdle { // here it only blinks
+		const step = time.Second / 6
+		into := now.Sub(p.since) % (24 * step)
+		if wait = 22*step - into; wait <= 0 {
+			wait = 24*step - into
+		}
+	}
+	if p.walking() && !p.home {
+		wait = 2 * petStep
+	}
+	if p.hop != 0 {
 		wait = petStep
+	}
+	if d := p.sayUntil.Sub(now); d > 0 {
+		wait = min(wait, d)
 	}
 	if p.still { // only wake up to end a state or a bubble
 		wait = 0

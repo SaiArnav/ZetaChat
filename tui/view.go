@@ -208,7 +208,9 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 		c.textIn(r.X+10, y, r.W-10, b, fg(t.Text))
 		y++
 	}
-	line("Phone", ch.Phone)
+	if ch.Phone != (rowView{chat: ch}).name() {
+		line("Phone", ch.Phone)
+	}
 	if ch.Muted(m.now()) {
 		line("Muted", "yes")
 	}

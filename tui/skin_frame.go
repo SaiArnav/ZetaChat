@@ -210,6 +210,10 @@ func (frameSkin) home(c *Canvas, r Rect, v homeView) {
 		recent, pb = box.splitRight(max(30, box.W/3))
 		c.box(pb, fg(t.Faint), v.petName, fg(t.Text).bold())
 		v.pet(c, pb.inset(1, 1), -1)
+	} else if left >= 7 && box.W >= 72 && v.petOn { // no room for a frame around it
+		var pb Rect
+		recent, pb = box.splitRight(24)
+		v.pet(c, pb, -1)
 	}
 	c.box(recent, fg(t.Faint), "Recent", fg(t.Text).bold())
 	if len(v.recent) == 0 {
