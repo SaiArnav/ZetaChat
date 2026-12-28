@@ -6,6 +6,9 @@
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
+.zetachat/
+telegram.json
 *.session
 *.log
 sessions/

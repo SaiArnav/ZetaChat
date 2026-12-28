@@ -18,18 +18,25 @@ in a smaller one the screen says so.
 
 Everything is kept in `~/.zetachat` (folder readable by you only): `whatsapp.db` is the
 WhatsApp session, `cache.db` the chats and messages, `zetachat.log` the log.
-Never commit or share these. To force a fresh link, unlink the device on the phone.
+Never commit or share these: whoever has `whatsapp.db` can read and write as you. To force a fresh link, unlink the device on the phone.
 
 ## State of the WhatsApp slice
 
 | Part | State |
 |---|---|
-| Link screen: code, renewal, expiry, errors, retry, leaving | Built and tested with a pretend service. **Not tested with real WhatsApp** |
+| Link screen | A real WhatsApp code appears, reads back correctly from the screen with a standard QR reader, renews itself, and a second visit brings a new one. Expiry and errors tested with a pretend service. **Scanning it with a phone is not tested** |
 | Session kept over a restart | Tested: a stored device is found again with the same keys, files are 0600. **Not tested with a real account** |
 | Chat list, history, live receive, text reply | Built and tested with a pretend service and with recorded event types. **Not tested with real WhatsApp** |
 
-Why not live: WhatsApp was blocked by the network rules of the cloud session, and
-linking needs the owner's phone.
+Everything after the scan needs the owner's phone, and is left to the live check below so
+that the session stays on the owner's own computer. No account was ever linked in the cloud.
+
+## Session files and git
+
+Session files live in `~/.zetachat`, outside the checkout. In case a copy ends up in the
+checkout, `.gitignore` covers `*.db` with its `-wal`, `-shm` and `-journal` files,
+`sessions/`, `telegram.json`, `.zetachat/`, `*.log`, `.env` and `settings.json`. Checked on
+2026-12-28: none of these is tracked, and none was ever committed on any branch.
 
 ## Live check, on your own computer
 
