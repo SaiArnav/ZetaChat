@@ -10,7 +10,7 @@ require (
 	github.com/gotd/td v0.161.0
 	github.com/mattn/go-runewidth v0.0.19
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	go.mau.fi/whatsmeow v0.0.0-20261216173742-6986d8707c02
+	go.mau.fi/whatsmeow v0.0.0-20261222190848-64f7de68a738
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.56.0
 )
