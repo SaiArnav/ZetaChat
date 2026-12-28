@@ -17,4 +17,19 @@ type Chat struct {
 	UnreadCount int
 	LastMessage *Message
 	UpdatedAt   time.Time
+
+	Pinned       bool
+	Archived     bool
+	MutedUntil   time.Time // zero = not muted; MuteForever = until unmuted
+	MarkedUnread bool
+	// Left is set when the account is no longer in the group/channel.
+	Left bool
+	// ReadOnly is set when the account may not post (broadcast channels).
+	ReadOnly bool
 }
+
+// MuteForever is the MutedUntil value for "until I unmute it".
+var MuteForever = time.Unix(1<<31-1, 0).UTC()
+
+// Muted reports whether notifications are silenced at t.
+func (c Chat) Muted(t time.Time) bool { return c.MutedUntil.After(t) }

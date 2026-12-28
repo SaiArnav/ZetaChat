@@ -27,3 +27,6 @@ Thumbs.db
 zetachat
 /bin/
 /dist/session/
+
+# Agent scratch
+.superpowers/

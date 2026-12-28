@@ -1,6 +1,9 @@
 package core
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Messenger is the contract every platform adapter must satisfy.
 // The TUI, CLI, and AI-agent tools only ever talk to this interface —
@@ -101,13 +104,31 @@ type ChatReadMarker interface {
 	MarkChatRead(chatID, lastMsgID string) error
 }
 
-// ClientIDSender is an optional adapter capability: send with a
-// caller-supplied client ID (and optional local attachment file) so the
-// offline outbox can dedupe retries after a crash. attachmentPath may be
-// empty for text-only sends; text may be a caption when it is set.
-type ClientIDSender interface {
-	SendMessageWithClientID(chatID, text, clientID, attachmentPath string) error
+// Outgoing is one message to deliver.
+type Outgoing struct {
+	ChatID     string
+	Text       string
+	ClientID   string // stable across retries so platforms drop duplicates
+	Attachment string // local file path, "" for text only
+	ReplyTo    string // ID of the quoted message
+	Mentions   []Mention
 }
+
+// Deliverer is an optional adapter capability: idempotent sends with
+// attachments and quotes. The returned message carries the platform's ID.
+type Deliverer interface {
+	Deliver(o Outgoing) (Message, error)
+}
+
+// ErrOffline means "not now": the platform is not connected, or the peer is
+// away. The outbox waits without counting it as a failed attempt.
+var ErrOffline = errors.New("offline")
+
+// ErrNeedsLink is reported by AuthErr when the account is not linked yet.
+var ErrNeedsLink = errors.New("not linked yet")
+
+// ErrUnsupported marks an action the platform does not offer.
+var ErrUnsupported = errors.New("not supported on this platform")
 
 // sendGate is the process-wide confirmation gate consulted before any
 // adapter delivers a message. Nil means sends are allowed.

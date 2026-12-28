@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -49,6 +50,7 @@ type OutboxItem struct {
 	LastError   string
 	CreatedAt   time.Time
 	Seq         int64
+	Mentions    []core.Mention
 }
 
 // Message renders the item as a core.Message for display (clock/failed).
@@ -63,9 +65,15 @@ func (it OutboxItem) Message() core.Message {
 		Out:       true,
 		Status:    it.Status,
 		Sender:    core.User{DisplayName: "You"},
+		Mentions:  it.Mentions,
+	}
+	if it.ReplyTo != "" {
+		m.ReplyTo = &core.Quote{ID: it.ReplyTo}
 	}
 	if it.Attachment != "" {
-		m.Attachments = []core.Attachment{{FileName: filepath.Base(it.Attachment), URL: it.Attachment}}
+		// The stored copy is "<id>-<name>"; show the user's own file name.
+		name := strings.TrimPrefix(filepath.Base(it.Attachment), it.ID+"-")
+		m.Attachments = []core.Attachment{{FileName: name, URL: it.Attachment}}
 	}
 	return m
 }
@@ -82,7 +90,7 @@ func NewClientID() string {
 // EnqueueOutbox inserts a queued message. If attachmentPath is set, the
 // file is first copied into <dataDir>/outbox/ so delivery survives the
 // original being moved or deleted. Returns the stored item.
-func (s *Store) EnqueueOutbox(platform core.Platform, chatID, text, attachmentPath, replyTo string) (OutboxItem, error) {
+func (s *Store) EnqueueOutbox(platform core.Platform, chatID, text, attachmentPath, replyTo string, mentions ...core.Mention) (OutboxItem, error) {
 	it := OutboxItem{
 		ID:        NewClientID(),
 		Platform:  platform,
@@ -91,6 +99,7 @@ func (s *Store) EnqueueOutbox(platform core.Platform, chatID, text, attachmentPa
 		ReplyTo:   replyTo,
 		Status:    core.StatusQueued,
 		CreatedAt: time.Now(),
+		Mentions:  mentions,
 	}
 	if attachmentPath != "" {
 		dst, err := s.copyAttachment(it.ID, attachmentPath)
@@ -108,10 +117,10 @@ func (s *Store) EnqueueOutbox(platform core.Platform, chatID, text, attachmentPa
 	}
 	it.Seq = seq
 	_, err = s.db.Exec(`INSERT INTO outbox
-		(id, platform, chat_id, text, attachment, reply_to, status, attempts, next_retry_at, last_error, created_at, seq)
-		VALUES (?,?,?,?,?,?,?,0,NULL,'',?,?)`,
+		(id, platform, chat_id, text, attachment, reply_to, status, attempts, next_retry_at, last_error, created_at, seq, mentions)
+		VALUES (?,?,?,?,?,?,?,0,NULL,'',?,?,?)`,
 		it.ID, string(platform), chatID, text, nullStr(it.Attachment), nullStr(replyTo),
-		string(it.Status), it.CreatedAt.Unix(), seq)
+		string(it.Status), it.CreatedAt.Unix(), seq, encodeMentions(mentions))
 	if err != nil && it.Attachment != "" {
 		_ = os.Remove(it.Attachment)
 	}
@@ -120,7 +129,7 @@ func (s *Store) EnqueueOutbox(platform core.Platform, chatID, text, attachmentPa
 
 func (s *Store) copyAttachment(id, src string) (string, error) {
 	dir := filepath.Join(s.Dir(), "outbox")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	dst := filepath.Join(dir, id+"-"+filepath.Base(src))
@@ -150,10 +159,13 @@ func (s *Store) ResetSendingOutbox() error {
 
 // DueOutbox returns queued items whose retry time has arrived, ordered so
 // per-chat FIFO holds (platform, chat, seq). Callers must still stop a
-// chat's queue at its first failure.
+// chat's queue at its first failure. An item still backing off holds back
+// everything queued behind it in the same chat.
 func (s *Store) DueOutbox(now time.Time) ([]OutboxItem, error) {
 	return s.queryOutbox(`WHERE status='queued' AND (next_retry_at IS NULL OR next_retry_at<=?)
-		ORDER BY platform, chat_id, seq`, now.Unix())
+		AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.platform=outbox.platform AND o.chat_id=outbox.chat_id
+			AND o.seq<outbox.seq AND o.status='queued' AND o.next_retry_at>?)
+		ORDER BY platform, chat_id, seq`, now.Unix(), now.Unix())
 }
 
 // ListOutbox returns every queued/sending/failed item, oldest first.
@@ -190,7 +202,7 @@ func (s *Store) OutboxCounts() (queued, failed int, err error) {
 
 func (s *Store) queryOutbox(where string, args ...interface{}) ([]OutboxItem, error) {
 	rows, err := s.db.Query(`SELECT id, platform, chat_id, text, attachment, reply_to,
-		status, attempts, next_retry_at, last_error, created_at, seq FROM outbox `+where, args...)
+		status, attempts, next_retry_at, last_error, created_at, seq, mentions FROM outbox `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -202,14 +214,18 @@ func (s *Store) queryOutbox(where string, args ...interface{}) ([]OutboxItem, er
 		var attachment, replyTo, lastErr sql.NullString
 		var nextRetry sql.NullInt64
 		var created int64
+		var mentions string
 		if err := rows.Scan(&it.ID, &plat, &it.ChatID, &it.Text, &attachment, &replyTo,
-			&status, &it.Attempts, &nextRetry, &lastErr, &created, &it.Seq); err != nil {
+			&status, &it.Attempts, &nextRetry, &lastErr, &created, &it.Seq, &mentions); err != nil {
 			return nil, err
 		}
 		it.Platform = core.Platform(plat)
 		it.Status = core.MessageStatus(status)
 		it.Attachment = attachment.String
 		it.ReplyTo = replyTo.String
+		if mentions != "" {
+			_ = json.Unmarshal([]byte(mentions), &it.Mentions)
+		}
 		it.LastError = lastErr.String
 		it.CreatedAt = time.Unix(created, 0)
 		if nextRetry.Valid {
@@ -261,6 +277,22 @@ func (s *Store) FailOutbox(id string, attempts int, nextRetry time.Time, permane
 	return err
 }
 
+// DeferOutbox puts an item back without counting an attempt: the platform or
+// peer is simply not there yet.
+func (s *Store) DeferOutbox(id string, next time.Time, cause error) error {
+	_, err := s.db.Exec(`UPDATE outbox SET status='queued', next_retry_at=?, last_error=? WHERE id=?`,
+		next.Unix(), cause.Error(), id)
+	return err
+}
+
+// WakeOutbox makes queued items due now, after a reconnect or when a peer
+// comes back. Empty chatID wakes the whole platform.
+func (s *Store) WakeOutbox(platform core.Platform, chatID string) error {
+	_, err := s.db.Exec(`UPDATE outbox SET next_retry_at=NULL
+		WHERE status='queued' AND platform=? AND (?='' OR chat_id=?)`, string(platform), chatID, chatID)
+	return err
+}
+
 // RetryOutbox manually requeues a failed item.
 func (s *Store) RetryOutbox(id string) error {
 	_, err := s.db.Exec(`UPDATE outbox SET status='queued', attempts=0, next_retry_at=NULL, last_error=''
@@ -298,6 +330,14 @@ func (s *Store) DeleteOutbox(id string) error {
 		_ = os.Remove(attachment.String)
 	}
 	return nil
+}
+
+func encodeMentions(ms []core.Mention) string {
+	if len(ms) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(ms)
+	return string(b)
 }
 
 func nullStr(s string) interface{} {

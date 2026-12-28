@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"math/rand"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -78,7 +79,7 @@ func IsPermanent(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, core.ErrSendDenied) {
+	if errors.Is(err, core.ErrSendDenied) || errors.Is(err, os.ErrNotExist) {
 		return true
 	}
 	s := strings.ToLower(err.Error())
@@ -139,9 +140,15 @@ func (w *Worker) Process(ctx context.Context) []Result {
 				}
 				sendErr := send(ctx, it)
 				res := Result{Item: it, Err: sendErr}
-				if sendErr == nil {
+				switch {
+				case sendErr == nil:
 					_ = w.Store.CompleteOutbox(it)
-				} else {
+				case errors.Is(sendErr, core.ErrOffline):
+					// Not an attempt. WakeOutbox makes it due on reconnect;
+					// the retry time is only a safety net.
+					_ = w.Store.DeferOutbox(it.ID, w.now().Add(time.Minute), sendErr)
+					blocked[it.ChatID] = true
+				default:
 					attempts := it.Attempts + 1
 					permanent := IsPermanent(sendErr) || attempts >= MaxAttempts
 					res.Permanent = permanent
@@ -159,23 +166,24 @@ func (w *Worker) Process(ctx context.Context) []Result {
 	return results
 }
 
-// AdapterSender builds a Sender from a platform adapter, using the
-// client-ID dedupe path when the adapter supports it.
-func AdapterSender(a core.LiveMessenger) Sender {
+// AdapterSender builds a Sender from a platform adapter. sent, when given,
+// receives the delivered message with its real platform ID.
+func AdapterSender(a core.LiveMessenger, sent ...func(core.Message)) Sender {
 	return func(ctx context.Context, it storage.OutboxItem) error {
-		if cs, ok := a.(core.ClientIDSender); ok {
-			return cs.SendMessageWithClientID(it.ChatID, it.Text, it.ID, it.Attachment)
+		if d, ok := a.(core.Deliverer); ok {
+			m, err := d.Deliver(core.Outgoing{ChatID: it.ChatID, Text: it.Text, ClientID: it.ID,
+				Attachment: it.Attachment, ReplyTo: it.ReplyTo, Mentions: it.Mentions})
+			if err == nil {
+				m.ClientID = it.ID
+				for _, f := range sent {
+					f(m)
+				}
+			}
+			return err
 		}
 		if it.Attachment != "" {
 			return errors.New("unsupported: adapter cannot send attachments")
 		}
 		return a.SendMessage(it.ChatID, it.Text)
 	}
-}
-
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

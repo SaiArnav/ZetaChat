@@ -1,0 +1,272 @@
+package storage
+
+import (
+	"database/sql"
+	"encoding/json"
+	"time"
+
+	"github.com/SaiArnav/ZetaChat/core"
+)
+
+const uiSchema = `
+CREATE TABLE IF NOT EXISTS drafts (
+	platform   TEXT NOT NULL,
+	chat_id    TEXT NOT NULL,
+	text       TEXT NOT NULL DEFAULT '',
+	reply_to   TEXT NOT NULL DEFAULT '',
+	attachment TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (platform, chat_id)
+);
+CREATE TABLE IF NOT EXISTS ui_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`
+
+// visible hides messages deleted for this account only, and anything older
+// than the last "clear history", even when a sync delivers them again.
+const visible = `messages.status <> 'hidden' AND messages.ts > COALESCE((SELECT cleared_at FROM chats c
+	WHERE c.platform = messages.platform AND c.id = messages.chat_id), 0) - (messages.ts = 0)`
+
+const messageCols = `id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra`
+
+type messageExtra struct {
+	Reply     *core.Quote     `json:"reply,omitempty"`
+	Reactions []core.Reaction `json:"reactions,omitempty"`
+	Mentions  []core.Mention  `json:"mentions,omitempty"`
+	Edited    bool            `json:"edited,omitempty"`
+	Deleted   bool            `json:"deleted,omitempty"`
+	Forwarded bool            `json:"forwarded,omitempty"`
+	Me        bool            `json:"me,omitempty"`
+}
+
+// encodeExtra returns "" when there is nothing to say, which keeps what is
+// stored. Telegram always sends the full current state, so there an empty
+// value is a fact ("no reactions any more") and is written out.
+func encodeExtra(m core.Message) string {
+	b, _ := json.Marshal(messageExtra{m.ReplyTo, m.Reactions, m.Mentions, m.Edited, m.Deleted, m.Forwarded, m.MentionsMe})
+	if string(b) == "{}" && m.Platform.Base() != core.PlatformTelegram {
+		return ""
+	}
+	return string(b)
+}
+
+func decodeExtra(s string, m *core.Message) {
+	if s == "" {
+		return
+	}
+	var x messageExtra
+	if json.Unmarshal([]byte(s), &x) != nil {
+		return
+	}
+	m.ReplyTo, m.Reactions, m.Mentions = x.Reply, x.Reactions, x.Mentions
+	m.Edited, m.Deleted, m.Forwarded, m.MentionsMe = x.Edited, x.Deleted, x.Forwarded, x.Me
+	if x.Deleted {
+		m.Text, m.Attachments = "", nil
+	}
+}
+
+func chatFlags(c core.Chat) int {
+	return boolInt(c.Pinned) | boolInt(c.Archived)<<1 | boolInt(c.MarkedUnread)<<2 | boolInt(c.Left)<<3 | boolInt(c.ReadOnly)<<4
+}
+
+func setChatFlags(c *core.Chat, f int) {
+	c.Pinned, c.Archived, c.MarkedUnread, c.Left, c.ReadOnly = f&1 != 0, f&2 != 0, f&4 != 0, f&8 != 0, f&16 != 0
+}
+
+func unixOrZero(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.Unix()
+}
+
+func statusOrSent(s core.MessageStatus) string {
+	if s == "" {
+		return string(core.StatusSent)
+	}
+	return string(s)
+}
+
+// RecentMessages returns the newest limit messages of a chat, oldest first.
+func (s *Store) RecentMessages(platform core.Platform, chatID string, limit int) ([]core.Message, error) {
+	rows, err := s.db.Query(`SELECT `+messageCols+` FROM messages
+		WHERE platform = ? AND chat_id = ? AND `+visible+` ORDER BY ts DESC, rowid DESC LIMIT ?`,
+		string(platform), chatID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	msgs, err := scanMessages(rows, chatID)
+	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
+		msgs[i], msgs[j] = msgs[j], msgs[i]
+	}
+	return msgs, err
+}
+
+// Message returns one cached message; ok is false when it is not known.
+func (s *Store) Message(platform core.Platform, chatID, id string) (core.Message, bool) {
+	rows, err := s.db.Query(`SELECT `+messageCols+` FROM messages WHERE platform = ? AND chat_id = ? AND id = ?`,
+		string(platform), chatID, id)
+	if err != nil {
+		return core.Message{}, false
+	}
+	defer rows.Close()
+	msgs, err := scanMessages(rows, chatID)
+	if err != nil || len(msgs) == 0 {
+		return core.Message{}, false
+	}
+	return msgs[0], true
+}
+
+// CountFrom is how many messages RecentMessages must return to include id.
+func (s *Store) CountFrom(platform core.Platform, chatID, id string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM messages, (SELECT ts AS t, rowid AS r FROM messages
+		WHERE platform = ?1 AND chat_id = ?2 AND id = ?3) hit
+		WHERE platform = ?1 AND chat_id = ?2 AND `+visible+`
+		AND (messages.ts > hit.t OR (messages.ts = hit.t AND messages.rowid >= hit.r))`,
+		string(platform), chatID, id).Scan(&n)
+	return n, err
+}
+
+// ApplyEvent folds an edit, delete, reaction or receipt into the cache.
+func (s *Store) ApplyEvent(ev core.Event) error {
+	var rows *sql.Rows
+	var err error
+	if ev.UpTo != "" {
+		rows, err = s.db.Query(`SELECT `+messageCols+`, chat_id FROM messages WHERE platform = ? AND chat_id = ?
+			AND is_out = 1 AND status <> ? AND CAST(id AS INTEGER) <= CAST(? AS INTEGER)`,
+			string(ev.Platform), ev.ChatID, string(ev.Status), ev.UpTo)
+	} else {
+		ids, _ := json.Marshal(ev.MessageIDs)
+		rows, err = s.db.Query(`SELECT `+messageCols+`, chat_id FROM messages WHERE platform = ?
+			AND (? = '' OR chat_id = ?) AND id IN (SELECT value FROM json_each(?))`,
+			string(ev.Platform), ev.ChatID, ev.ChatID, string(ids))
+	}
+	if err != nil {
+		return err
+	}
+	msgs, err := scanMessages(rows, "")
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for i := range msgs {
+		if msgs[i].Status == "hidden" || !ev.Apply(&msgs[i]) {
+			continue
+		}
+		m := &msgs[i]
+		extra := encodeExtra(*m)
+		if _, err := s.db.Exec(`UPDATE messages SET text = ?, status = ?, extra = ?,
+			attachments = CASE WHEN ? THEN '' ELSE attachments END
+			WHERE platform = ? AND chat_id = ? AND id = ?`,
+			m.Text, statusOrSent(m.Status), extra, m.Deleted, string(m.Platform), m.ChatID, m.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetAttachmentPath records where a downloaded attachment was saved.
+func (s *Store) SetAttachmentPath(m core.Message, index int, path string) error {
+	if index < 0 || index >= len(m.Attachments) {
+		return nil
+	}
+	atts := append([]core.Attachment(nil), m.Attachments...)
+	atts[index].URL = path
+	b, err := json.Marshal(atts)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE messages SET attachments = ? WHERE platform = ? AND chat_id = ? AND id = ?`,
+		string(b), string(m.Platform), m.ChatID, m.ID)
+	return err
+}
+
+// HideMessage removes a message for this account only. The row stays as a
+// marker so a later history sync cannot bring it back; its content goes.
+func (s *Store) HideMessage(platform core.Platform, chatID, id string) error {
+	_, err := s.db.Exec(`UPDATE messages SET status = 'hidden', text = '', attachments = '', extra = ''
+		WHERE platform = ? AND chat_id = ? AND id = ?`, string(platform), chatID, id)
+	return err
+}
+
+// ClearChat deletes a chat's history up to and including t.
+func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) error {
+	if _, err := s.db.Exec(`UPDATE chats SET cleared_at = ?, last_text = '', last_sender = '', unread = 0
+		WHERE platform = ? AND id = ?`, t.Unix(), string(platform), chatID); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`DELETE FROM messages WHERE platform = ? AND chat_id = ? AND ts <= ?`,
+		string(platform), chatID, t.Unix())
+	return err
+}
+
+// ClearCache deletes cached chats and messages. The outbox and drafts are
+// the user's unsent work and are kept.
+func (s *Store) ClearCache() error {
+	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; VACUUM`)
+	return err
+}
+
+// DropPlatform forgets one account's chats, messages, queue and drafts.
+func (s *Store) DropPlatform(p core.Platform) error {
+	for _, t := range []string{"messages", "chats", "outbox", "drafts"} {
+		if _, err := s.db.Exec(`DELETE FROM `+t+` WHERE platform = ?`, string(p)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type DraftKey struct {
+	Platform core.Platform
+	ChatID   string
+}
+
+type Draft struct {
+	Text       string
+	ReplyTo    string
+	Attachment string
+}
+
+// SaveDraft stores unsent composer content; an empty draft is removed.
+func (s *Store) SaveDraft(p core.Platform, chatID string, d Draft) error {
+	if d == (Draft{}) {
+		_, err := s.db.Exec(`DELETE FROM drafts WHERE platform = ? AND chat_id = ?`, string(p), chatID)
+		return err
+	}
+	_, err := s.db.Exec(`INSERT INTO drafts (platform, chat_id, text, reply_to, attachment) VALUES (?,?,?,?,?)
+		ON CONFLICT(platform, chat_id) DO UPDATE SET text=excluded.text, reply_to=excluded.reply_to, attachment=excluded.attachment`,
+		string(p), chatID, d.Text, d.ReplyTo, d.Attachment)
+	return err
+}
+
+func (s *Store) Drafts() (map[DraftKey]Draft, error) {
+	rows, err := s.db.Query(`SELECT platform, chat_id, text, reply_to, attachment FROM drafts`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[DraftKey]Draft{}
+	for rows.Next() {
+		var k DraftKey
+		var d Draft
+		if err := rows.Scan(&k.Platform, &k.ChatID, &d.Text, &d.ReplyTo, &d.Attachment); err != nil {
+			return nil, err
+		}
+		out[k] = d
+	}
+	return out, rows.Err()
+}
+
+// SetState and State keep small UI facts (last chat, scroll position).
+func (s *Store) SetState(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO ui_state (key, value) VALUES (?,?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
+func (s *Store) State(key string) string {
+	var v string
+	_ = s.db.QueryRow(`SELECT value FROM ui_state WHERE key = ?`, key).Scan(&v)
+	return v
+}

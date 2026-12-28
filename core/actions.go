@@ -1,0 +1,82 @@
+package core
+
+import (
+	"context"
+	"time"
+)
+
+// Everything below is an optional adapter capability. The UI asks with a
+// type assertion and hides what a platform cannot do.
+
+// Linker is implemented by adapters that need the user to link an account.
+// Connect never starts an expiring step; StartLink does, when the user has
+// chosen the platform and is looking at the screen.
+type Linker interface {
+	StartLink(ctx context.Context)
+	// StopLink ends pairing when the user leaves the screen.
+	StopLink()
+}
+
+type Editor interface {
+	EditMessage(chatID, msgID, text string) error
+}
+
+type Deleter interface {
+	DeleteMessage(chatID, msgID string, forEveryone bool) error
+}
+
+// Reactor sets this account's reaction; an empty emoji removes it.
+type Reactor interface {
+	React(chatID, msgID, emoji string) error
+}
+
+// Forwarder forwards within one platform and returns the new message.
+type Forwarder interface {
+	ForwardMessage(fromChatID, msgID, toChatID string) (Message, error)
+}
+
+// Downloader saves an attachment to path.
+type Downloader interface {
+	Download(ctx context.Context, m Message, att Attachment, path string) error
+}
+
+type TypingSender interface {
+	SendTyping(chatID string, typing bool) error
+}
+
+// PresenceWatcher asks the platform to report a contact's online state.
+type PresenceWatcher interface {
+	WatchPresence(chatID string)
+}
+
+// ChatManager changes chat state on the platform itself.
+type ChatManager interface {
+	SetPinned(chatID string, on bool) error
+	SetArchived(chatID string, on bool) error
+	SetMuted(chatID string, until time.Time) error
+	SetUnread(chatID string, on bool) error
+	ClearHistory(chatID string) error
+}
+
+type Member struct {
+	User
+	Admin bool
+	Owner bool
+	Self  bool
+}
+
+type GroupInfo struct {
+	Name        string
+	Description string
+	Members     []Member
+	// Total can exceed len(Members) when the platform hides the list.
+	Total      int
+	InviteLink string
+}
+
+type GroupManager interface {
+	Group(chatID string) (GroupInfo, error)
+	LeaveGroup(chatID string) error
+	// JoinGroup accepts an invite link or @name.
+	JoinGroup(link string) error
+}
