@@ -28,6 +28,8 @@ type popup struct {
 	hover func(i int)            // the selection moved
 	leave func()                 // closed without a choice
 	low   bool                   // at the bottom, to keep the screen in view
+	high  bool                   // with low: at the top instead
+	foot  string
 
 	sel, top, rows int
 }
@@ -153,6 +155,9 @@ func (m *Model) drawPopup(c *Canvas) {
 	box := c.all().center(w, p.rows+head+2)
 	if p.low {
 		box.Y = c.H - 1 - box.H
+		if p.high {
+			box.Y = 1
+		}
 	} else if box.Y > 3 {
 		box.Y = 3
 	}
@@ -206,16 +211,20 @@ func (m *Model) drawPopup(c *Canvas) {
 			bg, mark = t.Sel, "›"
 			c.fill(row, bg)
 		}
+		label := cs[i].label
 		if cs[i].on {
-			mark = "✓"
+			label += " ✓"
 		}
 		c.text(row.X, row.Y, mark, Style{FG: t.accentText(), BG: bg, Bold: true, Mark: i == p.sel})
 		note := cut(cs[i].note, in.W/2)
-		c.textIn(in.X+1, row.Y, in.W-2-width(note)-1, cs[i].label, Style{FG: t.Text, BG: bg, Bold: i == p.sel})
+		c.textIn(in.X+1, row.Y, in.W-2-width(note)-1, label, Style{FG: t.Text, BG: bg, Bold: i == p.sel})
 		c.right(in.X+in.W, row.Y, note, Style{FG: t.Muted, BG: bg})
 		c.zone(row, "choice", i)
 	}
 	foot := "enter chooses   esc closes"
+	if p.foot != "" {
+		foot = p.foot
+	}
 	if len(cs) > p.rows {
 		foot = plural(len(cs), "entry", "entries") + "   " + foot
 	}

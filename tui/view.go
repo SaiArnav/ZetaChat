@@ -45,7 +45,7 @@ func (m *Model) regions() Regions {
 
 // petVisible: is there a penguin on screen that can move?
 func (m *Model) petVisible() bool {
-	if m.pop != nil || m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
+	if m.pop != nil && !m.pop.low || m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
 		return false
 	}
 	if m.home {
@@ -328,7 +328,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.link != nil:
 		hs = m.link.hints()
 	case m.home:
-		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("search"), "search"}, {"q", "quit"}}
+		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("settings"), "settings"}, {m.key("help"), "keys"}, {"q", "quit"}}
 	case m.finding:
 		hs = []hint{{"enter", "open"}, {"esc", "clear"}}
 	case m.focus == focusMessages:

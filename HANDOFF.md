@@ -56,6 +56,13 @@ Without internet at the start it keeps trying every 20 seconds.
 Sign-in, wrong answers, chat list, history, live receive, reply and restart are tested with a pretend
 service. **Nothing here is tested with the real Telegram.**
 
+### Settings (stage 3)
+
+The first start asks for a look and a penguin (Pebble is preselected), once. Later: `,` for settings,
+`?` for all keys, ctrl+k for commands, or `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`,
+`/help` in the message box. The theme and penguin pickers show each choice live; esc puts the old one back.
+Everything is kept in `~/.zetachat/settings.json`. Keys can be changed there, not yet in the app.
+
 ## Session files and git
 
 Session files live in `~/.zetachat`, outside the checkout. In case a copy ends up in the
@@ -75,7 +82,6 @@ Read the log before sharing it; it can contain phone numbers.
 
 ## Known gaps
 
-- No settings screen, theme or penguin picker, or help screen yet.
 - The checks from the 38 removed old-interface tests are only partly carried over
   (home cards, counts, frame sizes, QR code, retry, no doubled messages are). To compare:
   `git show 5cbc409:tui/<file>_test.go`.

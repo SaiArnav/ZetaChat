@@ -306,3 +306,37 @@ func TestTelegramShots(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsShots(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	for _, s := range []struct {
+		w, h int
+		name string
+	}{{80, 24, "80x24"}, {120, 35, "120x35"}} {
+		a := newApp(t, s.w, s.h, allPlatforms...)
+		shot := func(name string) {
+			savePNG(t, filepath.Join(dir, "set-"+name+"-"+s.name+".png"), picture(a.m.draw(), f))
+		}
+		a.m.welcome()
+		shot("welcome")
+		a.keys("esc")
+		shot("penguin")
+		a.keys("esc", ",")
+		shot("settings")
+		a.keys("esc", "?")
+		shot("keys")
+		a.keys("esc")
+		a.open(core.PlatformWhatsApp, "trek")
+		a.typeText("/theme")
+		a.keys("enter", "down", "down", "down")
+		shot("theme")
+		a.keys("esc")
+		a.typeText("/pet")
+		a.keys("enter", "down")
+		shot("pet")
+	}
+}

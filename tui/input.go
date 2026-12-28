@@ -47,6 +47,10 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 			return m.openCommands()
 		case m.is(s, "search"):
 			return m.openSearch()
+		case m.is(s, "settings"):
+			return m.openSettings()
+		case m.is(s, "help"):
+			return m.openHelp()
 		}
 	}
 	if m.link != nil {

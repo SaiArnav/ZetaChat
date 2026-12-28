@@ -10,6 +10,9 @@ import (
 )
 
 func (m *Model) Init() tea.Cmd {
+	if !m.set.Welcomed {
+		m.welcome()
+	}
 	cmds := m.listenAll()
 	for _, a := range m.plats {
 		a := a
@@ -301,6 +304,13 @@ func (m *Model) send() tea.Cmd {
 	}
 	if m.editing != nil {
 		return m.sendEdit(text)
+	}
+	if m.attached == "" {
+		if cmd, ok := m.slash(text); ok {
+			m.edit.set("")
+			m.saveDraft()
+			return cmd
+		}
 	}
 	reply := ""
 	if m.replyTo != nil {

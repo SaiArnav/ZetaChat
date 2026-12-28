@@ -93,6 +93,9 @@ func runUI(demoMode bool) error {
 			_ = a.Close()
 		}
 	}()
+	if !set.Welcomed && !termenv.HasDarkBackground() {
+		set.Mode = "light" // what the first-run picker starts with
+	}
 	opt := tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
 	if !demoMode {
 		opt.Notify = notify.Send

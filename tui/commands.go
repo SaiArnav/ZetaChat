@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/settings"
 )
 
 func (m *Model) openCommands() tea.Cmd {
@@ -63,6 +64,14 @@ func (m *Model) commands() []choice {
 			add("Unlink "+platformTitle(p), "", func() tea.Cmd { return m.askUnlink(p) })
 		}
 	}
+	add("Settings", m.key("settings"), m.openSettings)
+	for _, l := range looks() {
+		out = append(out, choice{label: "Theme: " + titleCase(l.theme) + " " + l.mode, on: l == look{m.set.Theme, m.set.Mode}, run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
+	}
+	for _, k := range settings.Pets {
+		out = append(out, choice{label: "Penguin: " + petNames[k], on: m.set.Pet.On && k == m.set.Pet.Kind, run: func() tea.Cmd { cmd, _ := m.slash("/pet " + k); return cmd }})
+	}
+	add("All keys", m.key("help"), m.openHelp)
 	add("Home screen", m.key("home"), func() tea.Cmd { m.goHome(); return nil })
 	add("Quit", m.key("quit"), func() tea.Cmd { m.quit(); return nil })
 	return out
