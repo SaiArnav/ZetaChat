@@ -23,6 +23,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/applog"
+	"github.com/SaiArnav/ZetaChat/internal/notify"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
 	"github.com/SaiArnav/ZetaChat/tui"
@@ -92,7 +93,11 @@ func runUI(demoMode bool) error {
 			_ = a.Close()
 		}
 	}()
-	model := tui.New(tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()})
+	opt := tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
+	if !demoMode {
+		opt.Notify = notify.Send
+	}
+	model := tui.New(opt)
 	for _, w := range []string{cfg.Warning, errText(setErr)} {
 		if w != "" {
 			model.Warn(w)

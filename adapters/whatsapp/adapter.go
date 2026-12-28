@@ -59,6 +59,7 @@ type Adapter struct {
 	runErr     error
 	ctx        context.Context
 	cancel     context.CancelFunc
+	parent     context.Context // what Connect was given
 	qrCodes    chan string
 	updates    chan core.Message
 	events     chan core.Event
@@ -316,7 +317,9 @@ func (a *Adapter) onEvent(evt interface{}) {
 		a.markFailed(errOutdated)
 
 	case *events.ConnectFailure:
-		a.markFailed(fmt.Errorf("WhatsApp refused the connection (%s). Retry in a minute", e.Reason))
+		err := fmt.Errorf("WhatsApp refused the connection (%s). Trying again in a minute", e.Reason)
+		a.markFailed(err)
+		a.retryLater(err)
 
 	case *events.HistorySync:
 		a.absorbHistory(e)

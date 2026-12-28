@@ -56,12 +56,18 @@ func (s *Store) Dir() string {
 	return filepath.Dir(s.path)
 }
 
+// FileURI writes a path the way SQLite reads it: "#", "?" and "%" in a
+// folder's name must not cut it short.
+func FileURI(path string) string {
+	return "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
+}
+
 // Open opens (and if needed, initializes) the SQLite database at path.
 func Open(path string) (*Store, error) {
 	if err := PrivateFile(path); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	db, err := sql.Open("sqlite", FileURI(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, err
 	}

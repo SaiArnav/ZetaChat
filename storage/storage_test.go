@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -158,5 +159,20 @@ func TestSaveChatsMonotonicAndPhone(t *testing.T) {
 	}
 	if c.LastMessage == nil || c.LastMessage.Text != "hello" {
 		t.Errorf("preview erased: %+v", c.LastMessage)
+	}
+}
+
+func TestOddFolderNames(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"a#1", "b?x=y", "c%20d", "e f"} {
+		p := filepath.Join(root, d, "cache.db")
+		s, err := Open(p)
+		if err != nil {
+			t.Fatalf("%s: %v", d, err)
+		}
+		_ = s.Close()
+		if st, err := os.Stat(p); err != nil || st.Size() == 0 {
+			t.Fatalf("%s: the data went elsewhere: %v", d, err)
+		}
 	}
 }

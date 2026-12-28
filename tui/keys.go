@@ -21,7 +21,17 @@ var actions = []action{
 	{"newline", "alt+enter", "new line", "Writing"},
 	{"older", "pgup", "older messages", "Writing"},
 	{"newer", "pgdown", "newer messages", "Writing"},
+	{"attach", "ctrl+o", "attach a file", "Writing"},
+	{"record", "ctrl+r", "record a voice message", "Writing"},
 	{"reply", "r", "reply", "On a message"},
+	{"react", "+", "react", "On a message"},
+	{"open", "o", "open a photo, voice message or file", "On a message"},
+	{"save", "s", "save a file to Downloads", "On a message"},
+	{"copy", "c", "copy the text", "On a message"},
+	{"forward", "f", "forward", "On a message"},
+	{"edit", "e", "edit", "On a message"},
+	{"delete", "d", "delete", "On a message"},
+	{"retry", "t", "send again", "On a message"},
 }
 
 func (m *Model) is(key, id string) bool {

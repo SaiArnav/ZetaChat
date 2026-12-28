@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -36,6 +37,13 @@ type Options struct {
 	Demo     bool
 	Profile  termenv.Profile
 	Now      func() time.Time // nil = time.Now
+
+	// What reaches outside the terminal. nil = the system's own way, or for
+	// Notify nothing at all.
+	Notify   func(title, body string, sound bool) error
+	Open     func(path string) error
+	Copy     func(text string)
+	Recorder func(path string) (*exec.Cmd, error)
 }
 
 type connState struct {
@@ -86,9 +94,17 @@ type Model struct {
 
 	link     *linkView // set while linking an account
 	jobs     chan func()
+	pop      *popup  // over everything
+	view     *viewer // a picture over everything
+	rec      *recording
+	found    foundMsg
+	lastDir  string
+	noted    map[chatKey]time.Time // last notification
+	titled   string                // the window title now
 	open     *conversation
 	edit     editor
 	replyTo  *core.Message
+	editing  *core.Message
 	attached string
 	drafts   map[chatKey]storage.Draft
 
@@ -125,7 +141,7 @@ func New(o Options) *Model {
 		opt: o, set: o.Settings, store: o.Store, plats: o.Adapters, ctx: ctx, stop: stop,
 		home: true, plat: core.PlatformAll, focused: true, pet: newPet(o.Now()),
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
-		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{},
+		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{},
 	}
 	m.jobs = make(chan func(), 16)
 	go m.runJobs()
@@ -159,6 +175,11 @@ func (m *Model) now() time.Time { return m.opt.Now() }
 func (m *Model) applySettings() {
 	s := m.set
 	m.theme = newTheme(s.Theme, s.Mode, s.Accent)
+	for _, a := range m.plats {
+		if r, ok := a.(interface{ SetReadReceipts(bool) }); ok {
+			r.SetReadReceipts(s.Privacy.ReadReceipts)
+		}
+	}
 	p := m.pet
 	p.kind, p.on, p.bubbles, p.still = s.Pet.Kind, s.Pet.On, s.Pet.Bubbles, s.ReducedMotion
 }
@@ -356,6 +377,8 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 	}
 	m.leaveLink()
 	m.saveDraft()
+	m.editing = nil
+	m.dropRecording()
 	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
 	cv := &conversation{chat: *c, limit: 100, picked: -1}
 	m.open = cv
@@ -376,13 +399,15 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 
 func (m *Model) closeChat() {
 	m.saveDraft()
+	m.editing = nil
+	m.dropRecording()
 	m.open, m.focus, m.replyTo, m.attached = nil, focusList, nil, ""
 	m.edit.set("")
 	m.petOffline()
 }
 
 func (m *Model) saveDraft() {
-	if m.open == nil {
+	if m.open == nil || m.editing != nil {
 		return
 	}
 	k := m.openKey()

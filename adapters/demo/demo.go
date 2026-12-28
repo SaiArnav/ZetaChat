@@ -5,13 +5,19 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
 )
 
 // Self is the sample user.
@@ -20,6 +26,7 @@ const Self = "Nila"
 type Adapter struct {
 	plat  core.Platform
 	now   func() time.Time
+	Raw   bool          // downloads are not pictures, whatever they claim
 	Delay time.Duration // before someone answers; 0 = nobody answers
 
 	mu       sync.Mutex
@@ -169,7 +176,18 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 		a.mu.Unlock()
 		return core.Message{}, core.ErrOffline
 	}
-	m := a.addLocked(o.ChatID, core.Message{Text: o.Text, Out: true, ClientID: o.ClientID, Status: core.StatusSent, Timestamp: a.now()})
+	out := core.Message{Text: o.Text, Out: true, ClientID: o.ClientID, Status: core.StatusSent, Timestamp: a.now()}
+	if o.Attachment != "" {
+		if in, err := media.Inspect(o.Attachment); err == nil {
+			out.Attachments = []core.Attachment{{Kind: in.Kind, FileName: in.Name, MimeType: in.Mime, SizeBytes: in.Size, Width: in.Width, Height: in.Height, Seconds: int(in.Duration.Seconds())}}
+		}
+	}
+	for _, q := range a.msgs[o.ChatID] {
+		if o.ReplyTo != "" && q.ID == o.ReplyTo {
+			out.ReplyTo = &core.Quote{ID: q.ID, Sender: q.Sender.DisplayName, Text: q.Preview()}
+		}
+	}
+	m := a.addLocked(o.ChatID, out)
 	c := a.chats[o.ChatID]
 	a.mu.Unlock()
 	if a.Delay > 0 && !c.ReadOnly {
@@ -251,6 +269,40 @@ func (a *Adapter) ForwardMessage(from, msg, to string) (core.Message, error) {
 		}
 	}
 	return core.Message{}, fmt.Errorf("message not found")
+}
+
+// Download paints a picture; the other sample files are only text.
+func (a *Adapter) Download(_ context.Context, _ core.Message, att core.Attachment, path string) error {
+	if a.Raw || att.Kind != core.KindPhoto {
+		return os.WriteFile(path, []byte("A sample file from the ZetaChat demo.\n"), 0o600)
+	}
+	const w, h = 240, 160
+	im := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := color.RGBA{uint8(250 - y/2), uint8(170 + y/4), uint8(110 + y), 255} // evening sky
+			if dx, dy := x-170, y-50; dx*dx+dy*dy < 400 {
+				c = color.RGBA{255, 236, 170, 255}
+			}
+			if y > 105 { // balcony wall
+				c = color.RGBA{120, 72, 58, 255}
+			}
+			for i, px := range []int{50, 110, 185} { // tomato plants
+				if dx, dy := x-px, y-85; dx*dx+dy*dy < 700 {
+					c = color.RGBA{44, 120, 62, 255}
+					if (x+i*3)%17 < 6 && (y+i*5)%19 < 6 {
+						c = color.RGBA{214, 50, 40, 255}
+					}
+				}
+			}
+			im.Set(x, y, c)
+		}
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	return errors.Join(png.Encode(f, im), f.Close())
 }
 
 func (a *Adapter) wait(d time.Duration) bool {

@@ -21,6 +21,7 @@ var errOutdated = errors.New("WhatsApp says this ZetaChat version is too old. Up
 // codes expire, so none is requested until StartLink.
 func (a *Adapter) Connect(ctx context.Context) {
 	a.mu.Lock()
+	a.parent = ctx
 	a.ctx, a.cancel = context.WithCancel(ctx)
 	a.mu.Unlock()
 	go a.run()
@@ -64,7 +65,7 @@ func (a *Adapter) loadDevice() (*store.Device, error) {
 		}
 		var err error
 		container, err = sqlstore.New(a.context(), "sqlite",
-			"file:"+a.storePath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+			storage.FileURI(a.storePath)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
 			newFileLogger(logOut, "store", "ERROR"))
 		if err != nil {
 			return nil, fmt.Errorf("WhatsApp session file: %w", err)
@@ -259,6 +260,28 @@ func (a *Adapter) emit(ev core.Event) {
 	case a.events <- ev:
 	default: // UI far behind; everything durable is already in the cache
 	}
+}
+
+// retryAfter is how long to wait when the server itself said no.
+var retryAfter = time.Minute
+
+// retryLater tries again by itself, unless something else happened meanwhile.
+func (a *Adapter) retryLater(why error) {
+	a.mu.Lock()
+	ctx, parent := a.ctx, a.parent
+	a.mu.Unlock()
+	if ctx == nil {
+		return
+	}
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(retryAfter):
+			if a.AuthErr() == why && ctx.Err() == nil {
+				a.Reconnect(parent)
+			}
+		}
+	}()
 }
 
 // Reconnect starts over after a failure on a linked session.

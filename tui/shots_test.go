@@ -229,3 +229,43 @@ func TestLinkShots(t *testing.T) {
 		savePNG(t, filepath.Join(dir, "link-"+s.theme+"-"+s.name+".png"), picture(a.m.draw(), f))
 	}
 }
+
+// TestPopupShots pictures the menus, the search and the picture viewer.
+func TestPopupShots(t *testing.T) {
+	dir := os.Getenv("ZETA_SHOTS")
+	if dir == "" {
+		t.Skip("set ZETA_SHOTS to a folder")
+	}
+	f := loadFonts(t)
+	for _, s := range []struct {
+		w, h int
+		name string
+	}{{80, 24, "80x24"}, {120, 35, "120x35"}} {
+		a := newApp(t, s.w, s.h, allPlatforms...)
+		shot := func(name string) {
+			savePNG(t, filepath.Join(dir, name+"-"+s.name+".png"), picture(a.m.draw(), f))
+			a.m.closePopup()
+		}
+		a.open(core.PlatformWhatsApp, "trek")
+		a.keys("ctrl+k")
+		shot("commands")
+		a.m.openSearch()
+		a.typeText("dra")
+		a.run(a.m.pop.typed("dra"))
+		shot("search")
+		a.pickMsg("I can bring")
+		shot("picked")
+		a.pickMsg("I can bring")
+		a.keys("enter")
+		shot("actions")
+		a.pickMsg("I can bring")
+		a.keys("e")
+		shot("editing")
+		a.keys("esc")
+		a.open(core.PlatformWhatsApp, "mum")
+		a.pickMsg("Photo")
+		a.keys("o")
+		shot("photo")
+		a.keys("esc")
+	}
+}

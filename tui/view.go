@@ -24,7 +24,7 @@ func (m *Model) composerWidth() int { return max(10, m.regions().Composer.W-1) }
 // composerRows: reply line, text, attachment line.
 func (m *Model) composerRows(w int) int {
 	n := min(max(1, min(6, m.h/4)), len(m.edit.lines(w)))
-	if m.replyTo != nil && m.theme.Border != BorderRound {
+	if _, _, ok := m.banner(); ok && m.theme.Border != BorderRound {
 		n++
 	}
 	if m.attached != "" {
@@ -45,7 +45,7 @@ func (m *Model) regions() Regions {
 
 // petVisible: is there a penguin on screen that can move?
 func (m *Model) petVisible() bool {
-	if m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
+	if m.pop != nil || m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
 		return false
 	}
 	if m.home {
@@ -54,7 +54,22 @@ func (m *Model) petVisible() bool {
 	return m.open != nil && (shapeFor(m.w) != Single || m.h >= 30)
 }
 
+// draw paints the screen, and on top of it whatever is open over it.
 func (m *Model) draw() *Canvas {
+	c := m.drawScreen()
+	if m.w < minW || m.h < minH {
+		return c
+	}
+	if m.view != nil {
+		m.drawViewer(c)
+		m.drawFooter(c)
+	} else if m.pop != nil {
+		m.drawPopup(c)
+	}
+	return c
+}
+
+func (m *Model) drawScreen() *Canvas {
 	t := m.theme
 	c := newCanvas(m.w, m.h, t.Bg)
 	c.mono = m.opt.Profile == termenv.Ascii
@@ -85,9 +100,7 @@ func (m *Model) draw() *Canvas {
 		ch := m.open.chat
 		v.hasChat, v.chatPlat, v.title = true, ch.Platform, rowView{chat: ch}.name()
 		v.sub, v.subGood = m.chatStatus(ch)
-		if m.replyTo != nil {
-			v.reply = "Reply to " + msgView{m: *m.replyTo}.name()
-		}
+		v.reply, _, _ = m.banner()
 	}
 	t.skin.chrome(c, g, v)
 	m.drawHeader(c)
@@ -144,9 +157,9 @@ func (m *Model) drawMain(c *Canvas, g Regions) {
 	}
 	c.within(r, func() {
 		y := r.Y
-		if q := m.replyTo; q != nil && t.Border != BorderRound {
-			n := c.textIn(r.X, y, r.W/2, "Reply to "+msgView{m: *q}.name(), fg(t.accentText()).bold())
-			c.textIn(r.X+n+2, y, r.W-n-2, q.Preview(), fg(t.Muted))
+		if title, text, ok := m.banner(); ok && t.Border != BorderRound {
+			n := c.textIn(r.X, y, r.W/2, title, fg(t.accentText()).bold())
+			c.textIn(r.X+n+2, y, r.W-n-2, text, fg(t.Muted))
 			y++
 		}
 		room := r.Y + r.H - y
@@ -288,6 +301,12 @@ func (m *Model) drawFooter(c *Canvas) {
 	if t.Border == BorderNone {
 		c.fill(Rect{0, y, c.W, 1}, t.Bar)
 	}
+	if m.rec != nil {
+		d := int(m.now().Sub(m.rec.since).Seconds())
+		n := c.text(2, y, fmt.Sprintf("● Recording %d:%02d", d/60, d%60), fg(t.Bad).bold())
+		c.hints(Rect{n + 5, y, c.W - n - 7, 1}, t, []hint{{"enter", "send"}, {"esc", "throw away"}})
+		return
+	}
 	if m.toast != "" && m.now().Before(m.toastUntil) {
 		st := fg(t.Good)
 		if m.toastBad {
@@ -298,16 +317,18 @@ func (m *Model) drawFooter(c *Canvas) {
 	}
 	var hs []hint
 	switch {
+	case m.view != nil:
+		hs = []hint{{"o", "open in another program"}, {"s", "save"}, {"esc", "close"}}
 	case m.link != nil:
 		hs = []hint{{"r", "try again"}, {"esc", "back"}}
 	case m.home:
-		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {"q", "quit"}}
+		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("search"), "search"}, {"q", "quit"}}
 	case m.finding:
 		hs = []hint{{"enter", "open"}, {"esc", "clear"}}
 	case m.focus == focusMessages:
-		hs = []hint{{"up/down", "choose"}, {m.key("reply"), "reply"}, {"esc", "back to writing"}}
+		hs = []hint{{"up/down", "choose"}, {"enter", "actions"}, {m.key("reply"), "reply"}, {m.key("react"), "react"}, {m.key("open"), "open"}, {"esc", "back"}}
 	case m.focus == focusComposer:
-		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "pick a message"}, {m.key("switch"), "chats"}, {"esc", "back"}}
+		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "messages"}, {m.key("attach"), "file"}, {m.key("commands"), "commands"}, {m.key("switch"), "chats"}, {"esc", "back"}}
 	default:
 		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(filterNames[(m.filter+1)%3])}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
 	}

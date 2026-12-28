@@ -23,7 +23,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.quitting {
 		return m, tea.Quit
 	}
-	return m, tea.Batch(cmd, m.animate())
+	return m, tea.Batch(cmd, m.animate(), m.title())
 }
 
 func (m *Model) update(msg tea.Msg) tea.Cmd {
@@ -32,9 +32,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.w, m.h, m.follow = msg.Width, msg.Height, true
 	case tea.FocusMsg:
 		m.focused, m.pet.focused = true, true
-		return m.markRead()
+		return tea.Batch(m.markRead(), m.here(true))
 	case tea.BlurMsg:
 		m.focused, m.pet.focused = false, false
+		return m.here(false)
 	case tickMsg:
 		if msg.gen == m.tickGen {
 			m.tickAt = time.Time{}
@@ -79,6 +80,28 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case codeMsg:
 		return tea.Batch(m.listenCodes(msg.plat, m.plats[msg.plat]), m.onCode(msg))
+	case foundMsg:
+		m.onFound(msg)
+	case unlinkedMsg:
+		m.onUnlinked(msg)
+	case mediaMsg:
+		return m.onMedia(msg)
+	case recEndMsg:
+		return m.onRecorded(msg)
+	case redrawMsg:
+		if m.rec != nil {
+			return redrawIn(time.Second)
+		}
+	case noteMsg:
+		m.say(false, "%s", msg.s)
+		if msg.key == m.openKey() {
+			m.reload()
+		}
+	case eventAppliedMsg:
+		if c := m.chat(chatKey{Platform: msg.ev.Platform, ChatID: msg.ev.ChatID}); c != nil && c.LastMessage != nil {
+			msg.ev.Apply(c.LastMessage)
+		}
+		m.reload()
 	case groupMsg:
 		m.groups[msg.key] = msg.info
 	case connMsg:
@@ -126,6 +149,7 @@ func (m *Model) onIncoming(in incomingMsg) tea.Cmd {
 		delete(t, msg.Sender.DisplayName)
 	}
 	c := m.chat(k)
+	note := m.notify(msg, c)
 	if !msg.Out && !c.Muted(m.now()) && !c.Archived {
 		n := 1
 		if m.openKey() != k || !m.focused {
@@ -135,9 +159,9 @@ func (m *Model) onIncoming(in incomingMsg) tea.Cmd {
 	}
 	if m.openKey() == k {
 		m.reload()
-		return m.markRead()
+		return tea.Batch(note, m.markRead())
 	}
-	return nil
+	return note
 }
 
 func (m *Model) onPresence(ev core.PresenceEvent) {
@@ -223,7 +247,7 @@ func (m *Model) onConn(c connMsg) tea.Cmd {
 	if !c.st.on || was.on {
 		return nil
 	}
-	cmds := []tea.Cmd{m.loadChats(c.plat), m.wake(c.plat, "")}
+	cmds := []tea.Cmd{m.loadChats(c.plat), m.wake(c.plat, ""), m.here(m.focused)}
 	if m.open != nil && m.open.chat.Platform == c.plat {
 		cmds = append(cmds, m.fetchHistory(m.openKey()), m.watch(m.open.chat))
 	}
@@ -272,6 +296,9 @@ func (m *Model) send() tea.Cmd {
 	if cv == nil || text == "" && m.attached == "" {
 		return nil
 	}
+	if m.editing != nil {
+		return m.sendEdit(text)
+	}
 	reply := ""
 	if m.replyTo != nil {
 		reply = m.replyTo.ID
@@ -293,4 +320,54 @@ func (m *Model) send() tea.Cmd {
 	cv.scroll, cv.keep, cv.newCount = 0, false, 0
 	m.follow = true
 	return tea.Batch(m.sendTyping(false), m.deliver())
+}
+
+// here tells the services whether someone is at the terminal: while a linked
+// device says so, the phone keeps quiet.
+func (m *Model) here(on bool) tea.Cmd {
+	return func() tea.Msg {
+		for p, a := range m.plats {
+			if s, ok := a.(interface{ SetActive(bool) }); ok && m.plats[p] != nil {
+				m.job(func() { s.SetActive(on) })
+			}
+		}
+		return nil
+	}
+}
+
+// notify tells the desktop about a message that nobody is looking at.
+func (m *Model) notify(msg core.Message, c *core.Chat) tea.Cmd {
+	n, now := m.set.Notify, m.now()
+	k := m.keyOf(*c)
+	if m.opt.Notify == nil || !n.On || n.Quiet(now) || msg.Out || msg.Deleted || c.Archived || c.Muted(now) && !msg.MentionsMe ||
+		m.focused && m.openKey() == k ||
+		now.Sub(msg.Timestamp) > 5*time.Minute || // old ones, sent while we were away
+		now.Sub(m.noted[k]) < 3*time.Second {
+		return nil
+	}
+	m.noted[k] = now
+	title, body := rowView{chat: *c}.name(), "New message"
+	if n.Preview {
+		body = msg.Preview()
+		if c.IsGroup {
+			body = msgView{m: msg}.name() + ": " + body
+		}
+	} else {
+		title = "ZetaChat"
+	}
+	send, sound := m.opt.Notify, n.Sound
+	return func() tea.Msg { _ = send(title, body, sound); return nil }
+}
+
+// title keeps the unread count in the window's title.
+func (m *Model) title() tea.Cmd {
+	s := "ZetaChat"
+	if n, _ := m.unreadTotals(); n[core.PlatformAll] > 0 {
+		s = "(" + countText(n[core.PlatformAll]) + ") ZetaChat"
+	}
+	if s == m.titled {
+		return nil
+	}
+	m.titled = s
+	return tea.SetWindowTitle(s)
 }

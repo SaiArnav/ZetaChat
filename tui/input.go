@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
@@ -15,6 +16,7 @@ func trimMessage(s string) string { return strings.TrimSpace(s) }
 
 func (m *Model) quit() {
 	m.saveDraft()
+	m.dropRecording()
 	m.quitting = true
 	m.stop()
 }
@@ -25,9 +27,27 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 		m.quit()
 		return nil
 	}
+	if m.view != nil {
+		return m.viewKey(s)
+	}
+	if m.rec != nil {
+		return m.recKey(s)
+	}
 	if m.is(s, "home") {
+		m.closePopup()
 		m.goHome()
 		return nil
+	}
+	if m.pop != nil {
+		return m.popKey(k, s)
+	}
+	if m.link == nil && !m.finding && (m.focus != focusComposer || m.home || len(s) > 1) {
+		switch {
+		case m.is(s, "commands"):
+			return m.openCommands()
+		case m.is(s, "search"):
+			return m.openSearch()
+		}
 	}
 	if m.link != nil {
 		return m.linkKey(s)
@@ -180,11 +200,8 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 
 func (m *Model) rescan() tea.Cmd {
 	if p := m.plat; m.plats[p] != nil && m.conn[p].known && !m.conn[p].on {
-		if r, ok := m.plats[p].(core.Reconnector); ok {
-			m.conn[p] = connState{}
-			m.say(false, "Connecting to %s again…", platformTitle(p))
-			m.job(func() { r.Reconnect(m.ctx) })
-			return nil
+		if _, ok := m.plats[p].(core.Reconnector); ok {
+			return m.reconnect(p)
 		}
 	}
 	r, ok := m.plats[core.PlatformLocal].(core.Refresher)
@@ -202,6 +219,10 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 		return nil
 	}
 	if k.Paste {
+		if f := media.CleanPath(string(k.Runes)); f != "" { // a file dropped on the window
+			m.attach(f)
+			return nil
+		}
 		e.insert(string(k.Runes))
 		return m.typed()
 	}
@@ -210,6 +231,8 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 		return m.send()
 	case "esc":
 		switch {
+		case m.editing != nil:
+			m.dropEdit()
 		case m.replyTo != nil:
 			m.replyTo = nil
 		case m.attached != "":
@@ -249,6 +272,10 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 		return m.typed()
 	default:
 		switch {
+		case m.is(s, "attach"):
+			return m.openFiles()
+		case m.is(s, "record"):
+			return m.startRecording()
 		case m.is(s, "newline"):
 			e.insert("\n")
 			return m.typed()
@@ -319,18 +346,15 @@ func (m *Model) messageKey(s string) tea.Cmd {
 		m.pick(cv.picked + 1)
 	case "esc", "i":
 		cv.picked, m.focus = -1, focusComposer
+	case "enter", " ":
+		return m.openActions()
 	default:
-		switch {
-		case m.is(s, "reply"):
-			q := cv.msgs[cv.picked]
-			if strings.HasPrefix(q.ID, "local-") {
-				m.say(true, "This message is not sent yet")
-				return nil
-			}
-			m.replyTo, cv.picked, m.focus = &q, -1, focusComposer
-		case m.is(s, "switch"):
-			cv.picked, m.focus = -1, focusComposer
+		if m.is(s, "switch") {
+			m.unpick()
+			return nil
 		}
+		cmd, _ := m.actionKey(s)
+		return cmd
 	}
 	return nil
 }
@@ -352,10 +376,14 @@ func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
 	default:
 		return nil
 	}
+	if wheel != 0 && m.pop != nil {
+		m.pop.move(-wheel)
+		return nil
+	}
 	if wheel != 0 {
 		g := m.regions()
 		switch {
-		case m.home, m.link != nil:
+		case m.home, m.link != nil, m.view != nil:
 		case g.listBox.in(e.X, e.Y):
 			m.listTop = max(0, m.listTop-wheel)
 		default:
@@ -372,6 +400,11 @@ func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
 
 func (m *Model) click(z Zone) tea.Cmd {
 	switch z.ID {
+	case "shut":
+		m.view = nil
+		m.closePopup()
+	case "choice":
+		return m.choose(z.Arg)
 	case "pet":
 		m.pet.event(petPoke, "squeak!", m.now())
 	case "card":
@@ -398,6 +431,9 @@ func (m *Model) click(z Zone) tea.Cmd {
 			return m.openChat(m.keyOf(l[z.Arg]))
 		}
 	case "msg":
+		if m.open != nil && m.open.picked == z.Arg {
+			return m.openActions()
+		}
 		if m.open != nil {
 			m.pick(z.Arg)
 			m.open.reveal = false

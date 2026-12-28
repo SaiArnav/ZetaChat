@@ -28,6 +28,21 @@ Never commit or share these: whoever has `whatsapp.db` can read and write as you
 | Session kept over a restart | Tested: a stored device is found again with the same keys, files are 0600. **Not tested with a real account** |
 | Chat list, history, live receive, text reply | Built and tested with a pretend service and with recorded event types. **Not tested with real WhatsApp** |
 
+### Daily use (stage 1)
+
+Built and tested with pretend services. **None of it is tested with a real account.**
+
+| Part | How |
+|---|---|
+| Reconnect after a drop | By itself; messages wait and go out once. If WhatsApp refuses, it tries again after a minute. `r` in the list tries at once |
+| Unlink | ctrl+k, "Unlink WhatsApp"; keep or delete its chats here. Unlinking on the phone is noticed too |
+| Typing, read receipts | Both ways, only while the chat is on screen and the window has focus |
+| Notifications | Windows, macOS, Linux; not for muted chats, quiet hours or the chat you are looking at. Tested up to the command that is run, **not seen on a real desktop** |
+| Search | ctrl+f, all messages stored on this computer, enter jumps to the message |
+| Photos, voice, documents | up to pick a message, `o` opens, `s` saves. Photos show in the terminal, voice opens in the system's player. File types that could run something are only saved |
+| Sending files | ctrl+o browses, or drop a file on the window. ctrl+r records a voice message (needs `ffmpeg`; tested with a tone, **not with a microphone**) |
+| React, edit, delete, forward, copy | up to pick a message, enter shows what is possible |
+
 Everything after the scan needs the owner's phone, and is left to the live check below so
 that the session stays on the owner's own computer. No account was ever linked in the cloud.
 
@@ -52,8 +67,7 @@ Read the log before sharing it; it can contain phone numbers.
 
 - Telegram cannot be linked in the app yet. With `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` set,
   `./zetachat chats` in a terminal asks for the sign-in, and the app then uses that session (not tested live).
-- No settings screen, theme or penguin picker, command palette, help screen, message search,
-  or buttons for photos, reactions, editing and deleting. The adapters can do most of it already.
+- No settings screen, theme or penguin picker, or help screen yet.
 - The checks from the 38 removed old-interface tests are only partly carried over
   (home cards, counts, frame sizes, QR code, retry, no doubled messages are). To compare:
   `git show 5cbc409:tui/<file>_test.go`.
