@@ -38,7 +38,7 @@ Done and tested offline: T1 to T6, config, settings package, log permissions. No
 
 - [x] **T7a** `tui2/canvas.go`, `tui2/theme.go` written, vetted, no tests yet
 - [ ] **T7b** canvas tests (wide characters, clipping, escape sequences, click zones, 256/no colour); ANSI-to-PNG script
-- [ ] **T8** 3 UI concepts and 3 penguins as PNGs, dark and light. **STOP: show them with this plan, wait for the user's pick**
+- [ ] **T8** 3 UI concepts and 3 penguins as PNGs, dark and light. Drawn, in `docs/design/`. **STOP: waiting for the user's pick and their yes to this plan**
 - [ ] **T9** (after the pick) `adapters/demo`, `Chat(id)` on adapters, `main.go` with `--demo`, `--version`, CLI sign-in on stdin
 - [ ] **T10** model, keymap, home, chat list, transcript, composer; port the old UI tests
 - [ ] **T11** WhatsApp QR, Telegram setup and sign-in, error/offline/empty states, help, palette
