@@ -46,8 +46,8 @@ All three concepts ship as themes the user can choose. A theme is layout, colour
 
 - Switching applies live, without a restart, and is saved. Three ways: Settings, the ctrl+k palette, `/theme`.
 - First run asks the user to pick, with a live preview.
-- Penguins **Pebble** (default), **Ziggy**, **Bloc**: all selectable in Settings, with on/off and size. In the chat view the penguin is always mini.
-- Inbox and Local logos redrawn: an envelope and a Wi-Fi disc (`docs/design/logos.png`).
+- Penguins **Pebble** (default), **Ziggy**, **Bloc**: all selectable in Settings, with on/off and size. In the chat view the penguin is a small **live animated companion on the composer**, breaking out over its border, not a picture in a panel; on an ice-blue chip, with a tiny bubble that never covers messages. Hidden only at 80x24 with just a chat open. Home keeps the bigger one on the ice strip.
+- Inbox and Local logos redrawn: an envelope and a Wi-Fi disc (`docs/design/logos.png`), approved.
 - Home, chat, settings, search, help, pairing and errors work in every theme at 80x24, 120x35, 150x45.
 - Shared components underneath: one model, one set of screens. A theme only supplies what differs.
 

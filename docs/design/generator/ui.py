@@ -1,4 +1,10 @@
 from lib import *
+from perch import *
+PET=dict(who='pebble',state='message',n=1)
+def pet(c,x,y,l,T):
+    perch(c,x,y,l,PET['who'],PET['state'],PET['n'],T['ac'])
+    s=SAY.get(PET['state'])
+    if s: bubble(c,x+3,y,s,l)
 def TH(**k): return {a:h(b) for a,b in k.items()}
 A={0:TH(bg=0x0e1a24,surf=0x142430,raise_=0x1c3040,sel=0x2a4a60,bar=0x0a141c,tx=0xe4eef5,mu=0x8fa6b6,fa=0x55697a,ac=0xff8fa3,on=0x10202b,good=0x5fd08c,warn=0xf0b849,link=0x7cc4ff,tg=0x37aee2,wa=0x25c45f,lo=0xf5b83d,mine=0x1f4a63,their=0x1b2f3d,**{'in':0x9d97f2}),
    1:TH(bg=0xf3f7fa,surf=0xe3ebf1,raise_=0xffffff,sel=0xc0d6e5,bar=0xd0dde6,tx=0x14232f,mu=0x4d6373,fa=0x8ea1b0,ac=0xc92f55,on=0xffffff,good=0x0f7a48,warn=0x8f5a00,link=0x0b62b0,tg=0x1b86c4,wa=0x12894a,lo=0xb87200,mine=0xcfe6f3,their=0xffffff,**{'in':0x5a55b8})}
@@ -71,7 +77,6 @@ def a_chat(l):
         y=2+i*6
         if i==0: c.fill(0,y-1,12,6,T['surf'])
         logo(c,k,2,y,T[k],True); u=info[k][1].split()[0]; c.m(0,12,y+4,u+' new',T['tx'] if i==0 else T['mu'])
-    scene(c,0,28,12,6,l,'Pebble','mini',T['ac'],seed=5,snow_h=1,rnd=False)
     c.fill(12,1,38,33,T['surf']); c.t(14,1,'Inbox',T['tx'],1); c.r(48,1,'All  Unread  Groups',T['mu'])
     for i,(n,p,pv,t,u,f,ini,av) in enumerate(chats[:10]):
         y=3+i*3
@@ -81,8 +86,9 @@ def a_chat(l):
         c.r(48,y,t,T['ac'] if u else T['mu']); c.t(19,y+1,pv,T['good'] if 'typ' in pv else T['warn'] if 'Queued' in pv else T['mu'],w=25)
         if u: badge(c,48,y+1,u,T)
     X=52; c.fill(50,1,70,2,T['raise_']); c.t(X,1,'Weekend trek',T['tx'],1); c.t(X,2,'6 members, Mina is online',T['mu']); c.r(118,1,'WhatsApp',T['wa']); c.r(118,2,'i info',T['mu'])
-    y=4; last=None
+    y=3; last=None
     for m in msgs:
+        if m[1]=='12 km, mostly shade': continue
         if m[0]=='sep': c.m(50,70,y,m[1],T['mu']); y+=2; last=None; continue
         if m[0]=='new': y+=1; c.t(X,y,'─'*66,T['ac']); c.m(50,70,y,' '+m[1]+' ',T['ac'],1); y+=2; last=None; continue
         who,s,t,o=m; me=who=='me'; bg=T['mine'] if me else T['their']; 
@@ -100,11 +106,13 @@ def a_chat(l):
         c.r(x+w-1,y,t+(' '+o['tick'] if 'tick' in o else ''),T['link'] if 'tick' in o else T['mu'])
         if 'like' in o: c.t(x+w+1,y,o['like'],T['ac'],1)
         y+=1; last=who
-    for j in range(4,30): c.t(119,j,'│',T['raise_'])
-    for j in range(24,30): c.t(119,j,'│',T['mu'])
-    c.fill(50,30,70,4,T['raise_']); c.t(X,30,'Replying to Mina',T['ac'],1); c.t(X+18,30,'can you book the train seats?',T['mu']); c.r(118,30,'esc cancels',T['mu'])
-    c.t(X,31,'On it, six seats by the window :cof',T['tx']); c.t(X+35,31,' ',T['tx'],0,T['ac'])
-    c.t(X,32,'',T['mu']); c.t(X,33,'tickets.png attached',T['good']); c.r(118,33,'35',T['mu'])
+    for j in range(4,28): c.t(119,j,'│',T['raise_'])
+    for j in range(20,28): c.t(119,j,'│',T['mu'])
+    c.t(X,28,'Mina is typing…',T['mu'])
+    c.fill(50,29,70,5,T['raise_']); c.t(X,29,'Replying to Mina',T['ac'],1); c.t(X+18,29,'can you book the seats?',T['mu'])
+    c.t(X,30,'On it, six seats by the window :cof',T['tx']); c.t(X+35,30,' ',T['tx'],0,T['ac'])
+    c.t(X,33,'tickets.png attached',T['good']); c.r(98,33,'35',T['mu'])
+    pet(c,101,28,l,T)
     c.fill(0,34,120,1,T['bar']); keys(c,2,34,T,[('enter','send'),('alt+enter','new line'),('up','pick a message'),('ctrl+o','attach'),('esc','back'),('?','help')])
     return c.png()
 # ---------- B Ledger
@@ -124,15 +132,15 @@ def b_home(l):
     scene(c,80,23,38,10,l,'Pebble','idle',T['ac'],seed=4,snow_h=2)
     c.t(0,33,'─'*120,T['fa']); keys(c,2,34,T,[('1-4','open'),('arrows','move'),('ctrl+k','commands'),('ctrl+f','search'),(',','settings'),('?','help'),('q','quit')])
     return c.png()
+more=[('Hostel Lena','wa','Two beds are free','Thu',0,'','HL',2),('Ravi','tg','✓✓ See you there','Thu',0,'','R',0),('Climbing','wa','Mina: Tuesday at 7?','Wed',0,'mute','C',4),('Uncle Ben','tg','Voice note 1:10','Tue',0,'','UB',7)]
 def b_chat(l):
     T=B[l]; c=C(120,35,T['bg']); b_top(c,T,'Inbox, 10 unread')
     for j in range(2,33): c.t(42,j,'│',T['fa'])
-    for i,(n,p,pv,t,u,f,ini,av) in enumerate(chats):
+    for i,(n,p,pv,t,u,f,ini,av) in enumerate(chats+more):
         y=2+i*2
         if i==0: c.fill(0,y,42,2,T['sel'])
         c.t(1,y,str(u) if u else ' ',T['ac'],1); x=c.t(4,y,n,T['tx'],1 if u or i==0 else 0); c.t(x+1,y,'muted' if f=='mute' else '',T['fa']); c.r(33,y,PN[p],T[p]); c.r(41,y,t,T['mu'])
         c.t(4,y+1,pv,T['good'] if 'typ' in pv else T['warn'] if 'Queued' in pv else T['mu'],w=36)
-    scene(c,1,26,40,7,l,'Pebble','mini',T['ac'],seed=6,snow_h=1)
     c.t(44,2,'Weekend trek',T['tx'],1); c.t(58,2,'WhatsApp group, 6 members, Mina is online',T['mu']); c.t(43,3,'─'*77,T['fa'])
     y=4; last=None
     for m in msgs:
@@ -151,8 +159,10 @@ def b_chat(l):
         if 'like' in o: c.t(63+len(s),y,o['like'],T['ac'],1)
         if 'tick' in o: c.r(118,y,'read '+o['tick'],T['link'])
         y+=1; last=who
-    c.t(43,29,'─'*77,T['fa']); c.t(44,30,'Reply to Mina',T['ac'],1); c.t(59,30,'can you book the train seats?',T['mu']); c.r(118,30,'tickets.png attached',T['good'])
-    c.r(58,31,'You',T['ac'],1); c.t(60,31,'│',T['fa']); c.t(62,31,'On it, six seats by the window :cof',T['tx']); c.t(97,31,' ',T['tx'],0,T['ac']); c.t(60,32,'│',T['fa'])
+    c.t(44,27,'Mina is typing…',T['mu']); c.t(43,28,'─'*77,T['fa']); c.t(44,29,'Reply to Mina',T['ac'],1); c.t(59,29,'can you book the train seats?',T['mu'])
+    c.r(58,30,'You',T['ac'],1); c.t(62,30,'On it, six seats by the window :cof',T['tx']); c.t(97,30,' ',T['tx'],0,T['ac']); c.t(62,32,'tickets.png attached',T['good'])
+    for j in (30,31,32): c.t(60,j,'│',T['fa'])
+    pet(c,101,27,l,T)
     c.t(0,33,'─'*120,T['fa']); keys(c,2,34,T,[('enter','send'),('alt+enter','new line'),('up','pick a message'),('ctrl+o','attach'),('esc','back'),('?','help')])
     return c.png()
 # ---------- C Igloo
@@ -171,14 +181,13 @@ def c_home(l):
     return c.png()
 def c_chat(l):
     T=G[l]; c=C(120,35,T['bg']); c.t(2,0,'ZetaChat',T['ac'],1); c.t(12,0,'10 unread',T['mu']); conns(c,118,0,T)
-    c.box(0,1,40,25,T['fa'],'Inbox',T['tx'])
-    for i,(n,p,pv,t,u,f,ini,av) in enumerate(chats[:7]):
+    c.box(0,1,40,33,T['fa'],'Inbox',T['tx'])
+    for i,(n,p,pv,t,u,f,ini,av) in enumerate(chats[:10]):
         y=3+i*3
         if i==0: c.fill(1,y,38,2,T['sel'])
         avatar(c,2,y,av,ini,T); x=c.t(7,y,n,T['tx'],1); c.t(x+1,y,PN[p],T[p]); c.r(38,y,t,T['mu']); c.t(7,y+1,pv,T['good'] if 'typ' in pv else T['warn'] if 'Queued' in pv else T['mu'],w=26)
         if u: badge(c,38,y+1,u,T)
-    c.box(0,26,40,8,T['fa'],'Pebble',T['tx']); scene(c,1,27,38,6,l,'Pebble','mini',T['ac'],seed=6,snow_h=1,rnd=False)
-    c.box(40,1,80,28,T['ac'],'Weekend trek',T['tx']); c.r(117,1,' 6 members, Mina is online ',T['mu'])
+    c.box(40,1,80,26,T['ac'],'Weekend trek',T['tx']); c.r(117,1,' 6 members, Mina is online ',T['mu'])
     y=2; last=None
     for m in msgs[1:]:
         if m[0]=='new': c.m(40,80,y,'3 new messages',T['ac'],1); y+=1; last=None; continue
@@ -186,7 +195,7 @@ def c_chat(l):
         who,s,t,o=m; me=who=='me'; col=T['ac'] if me else T['fa'] if not l else T['mu']
         body=([('│ '+o['quote'][1],T['mu'])] if 'quote' in o else [])+([('p',0)]*3 if 'photo' in o else [])+([(s,T['tx'])] if s else [])
         w=max([len(b[0]) for b in body]+[26 if 'photo' in o else 14])+4; hh=len(body)+2; x=118-w if me else 42
-        if y+hh>28: break
+        if y+hh>26: break
         c.box(x,y,w,hh,col,None if me else who,T['tg'] if who=='Mina' else T['wa'])
         if 'photo' in o: photo(c,x+2,y+1,14,3,l); c.t(x+17,y+1,'ridge.jpg',T['mu'])
         for j,b in enumerate(body):
@@ -194,7 +203,9 @@ def c_chat(l):
         tt=' '+t+(' '+o['tick'] if me else '')+' '; c.r(x+w-1,y+hh-1,tt,T['mu'])
         if 'like' in o: c.t(x+2,y+hh-1,' '+o['like']+' ',T['ac'],1)
         y+=hh; last=who
-    c.box(40,29,80,5,T['ac'],'Reply to Mina',T['tx']); c.t(42,30,'On it, six seats by the window :cof',T['tx']); c.t(77,30,' ',T['tx'],0,T['ac']); c.t(42,32,'tickets.png attached',T['good']); c.r(118,32,'35',T['mu'])
+    c.t(42,27,'Mina is typing…',T['mu'])
+    c.box(40,28,80,6,T['ac'],'Reply to Mina',T['tx']); c.t(42,29,'On it, six seats by the window :cof',T['tx']); c.t(77,29,' ',T['tx'],0,T['ac']); c.t(42,32,'tickets.png attached',T['good']); c.r(98,32,'35',T['mu'])
+    pet(c,100,27,l,T)
     keys(c,2,34,T,[('enter','send'),('alt+enter','new line'),('up','pick a message'),('ctrl+o','attach'),('esc','back'),('?','help')])
     return c.png()
 def sheet(name,ho,ch):
@@ -202,4 +213,4 @@ def sheet(name,ho,ch):
     im=Image.new('RGB',(2*w+3*g,2*hh+3*g),(120,130,138))
     for i,m in enumerate(ims): im.paste(m,(g+(i%2)*(w+g),g+(i//2)*(hh+g))); m.save(f'{name}-{["home-dark","home-light","chat-dark","chat-light"][i]}.png')
     im.quantize(200,dither=0).save(f'{name}.png',optimize=True)
-sheet('ui-1-aurora',a_home,a_chat); sheet('ui-2-ledger',b_home,b_chat); sheet('ui-3-frame',c_home,c_chat)
+if __name__=='__main__': sheet('ui-1-aurora',a_home,a_chat); sheet('ui-2-ledger',b_home,b_chat); sheet('ui-3-frame',c_home,c_chat)

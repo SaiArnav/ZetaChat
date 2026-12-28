@@ -15,7 +15,8 @@
 - Anything not exercised on a real account is labelled untested.
 - Theme names are exactly `aurora` (default), `ledger`, `frame`; modes `dark`, `light`; penguins `pebble` (default), `ziggy`, `bloc`.
 - No theme name is tested outside `theme.go`, `skin_*.go` and settings. Screens ask the skin.
-- In the chat view the penguin is mini or hidden, never large.
+- In the chat view the penguin sits on the composer (T14). It never covers a message or the text being typed.
+- Platform colours are for logos and dots. As text they need their own darker shade in light themes: the mock-up shades are too pale (measured 3.2 to 4.4 against 4.5).
 - No code before the user approves this plan.
 
 ## Review Focus
@@ -63,7 +64,7 @@ type Look struct {
 
 type Shape int // Single (<100 columns), Two (100-139), Three (140 and more)
 
-type Regions struct{ Header, Rail, List, Head, Body, Composer, Info, Pet, Footer Rect }
+type Regions struct{ Header, Rail, List, Head, Body, Strip, Composer, Pet, Info, Footer Rect }
 
 type skin interface {
 	regions(w, h, composerLines int, s Shape) Regions
@@ -76,6 +77,8 @@ type skin interface {
 func newTheme(name, mode, accent string) *Theme // Theme{Name, Mode, Look, skin}
 ```
 
+`Strip` is one row between messages and composer: typing notice on the left, the penguin's bubble on the right. `Pet` is 18x6 cells: that row plus five composer rows, at the right end. The text field ends left of it.
+
 `Regions` with zero size are not shown. Zones (`c.zone`) use the same IDs in every skin, so mouse handling is shared.
 
 ### Files
@@ -87,7 +90,7 @@ func newTheme(name, mode, accent string) *Theme // Theme{Name, Mode, Look, skin}
 | `model.go`, `update.go`, `keys.go`, `jobs.go` | state, input, key names, serial database queue |
 | `home.go`, `chats.go`, `transcript.go`, `composer.go` | view data and behaviour of the main screens |
 | `link.go`, `settings.go`, `search.go`, `palette.go`, `help.go`, `welcome.go`, `media.go`, `group.go` | shared screens |
-| `pet.go` | penguin state and frames |
+| `pet.go` | penguin state, frame timing, chip, bubble; same code in every skin |
 
 ## Phase 2 — new interface
 
@@ -95,14 +98,14 @@ Every task: write the named tests, run them and see them fail, implement, run `g
 
 ### T7 Canvas and six palettes
 - [ ] Tests in `canvas_test.go`: wide character cut at the clip edge leaves no half cell; `"\x1b[31mhi"` draws `hi` only; `hit` returns the topmost zone; encoding for 256 and no colour contains no 24-bit sequence.
-- [ ] Tests in `theme_test.go`, for all six: `Text` on every plane has contrast of at least 4.5, `Muted` at least 4.5 on `Bg` and `Surface`, `Accent` on `Bg` at least 3; accent override changes `Accent` only.
+- [ ] Tests in `theme_test.go`, for all six: `Text` on every plane has contrast of at least 4.5, `Muted` at least 4.5 on `Bg`, `Surface` and `Sel`, platform text at least 4.5 on `Bg` and `Surface`, `Accent` on `Bg` at least 3; accent override changes `Accent` only.
 - [ ] Rework `theme.go` to `newTheme(name, mode, accent)` with `Look`. Colours come from the tables in `docs/design/generator/ui.py`.
-- [ ] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`.
+- [ ] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`; update the four old tests that use `dark`/`light` as the theme to use `Mode`.
 
 ### T8 Art
-- [ ] Port logos (12x12 and small) and penguins (idle, wave, mini) from `docs/design/generator/lib.py` to `art.go`; add blink, waddle, sleep, shiver, slide, squeak frames for all three.
+- [ ] Port logos and the large home penguins from `docs/design/generator/lib.py`, and the composer penguins with all their frames from `perch.py`, to `art.go`. The Aurora rail becomes 14 columns so the Local logo has a margin.
 - [ ] Tests: every row of a sprite has equal width; every penguin has every state; penguin pixels never equal the sky colour next to them, both modes.
-- [ ] `cmd/shots` (build tag `shots`): writes any screen as a PNG for checking and for the README. Delete `docs/design/generator` afterwards.
+- [ ] `shots_test.go` in the package (runs only with `ZETA_SHOTS=<folder>`): writes any screen as a PNG for checking and for the README. Delete `docs/design/generator` afterwards.
 
 ### T9 Demo platform and program start
 - [ ] `Chat(id string) (core.Chat, bool)` on the three adapters, with tests; unread totals come from here.
@@ -129,9 +132,30 @@ Every task: write the named tests, run them and see them fail, implement, run `g
 - [ ] Offline, error and empty states with a next step; help overlay from `keys.go`; ctrl+k palette.
 - [ ] Tests: no screen without a working esc; expired QR shows retry; wrong code allows another try.
 
-### T14 Penguin
-- [ ] `pet.go`: states idle, typing, new message, peer found, asleep, offline, sent, poked; at most 3 frames a second, stopped when unfocused or with reduced motion; bubble at most every 20 s; `/pet`, `/pet feed`; click squeaks.
-- [ ] Size applies to home. Chat view: mini, hidden in single pane. Tests: `TestPetMiniInChat` for all skins, `TestPetStopsWithoutFocus`.
+### T14 Penguin, live on the composer
+Renders: `docs/design/pet-in-chat.png`, `docs/design/pet-states.png`; the animation comes from `generator/petsheet.py`.
+
+- [ ] `pet.go`: `func (p *pet) event(e petEvent, now time.Time)`, `func (p *pet) next(now time.Time) time.Duration` (0 = no timer), `func (p *pet) draw(c *Canvas, r Rect, t *Theme)`.
+
+| State | When | Moves | Frames a second | Bubble |
+|---|---|---|---|---|
+| idle | default | bob, blink | 2 | none |
+| typing | a key in the composer, until 1.5 s later | waddles, foot to foot | 6 | none |
+| message | new message arrives | hop, flipper wave, 2 s | 5 | "3 new" |
+| peer | someone appears nearby | excited hops, 2 s | 5 | "Leo is nearby" |
+| sent | a queued message goes out | belly slide, 1.5 s | 5 | "sent to Leo!" |
+| offline | the open chat's platform is offline | shivers, grey-blue chip | 4 for 3 s, then 1 | "offline", once |
+| poke | click, `/pet`, `/pet feed` | squeak hop, 1 s | 5 | "squeak!" / "yum!" |
+| asleep | nothing for 3 minutes | slumped, Zzz | 1 | none |
+
+- [ ] A stronger event interrupts a weaker one: poke, sent, message, peer, typing, offline, asleep, idle. Bubbles stay 4 s, at most one every 20 s; a poke always answers.
+- [ ] Ice-blue chip with rounded corners and a snow edge behind the penguin in every theme; bubble white on dark, dark on light.
+- [ ] Low cost: a frame redraws only the penguin's rows; no timer while the terminal is unfocused, the pet is off or covered.
+- [ ] Reduced motion: one still pose per state, bubbles stay. No colour or ASCII icons: the text penguin from `perch.py`.
+- [ ] Settings: penguin (Pebble, Ziggy, Bloc), on/off, size, bubbles. Size `auto` and `small`: 18x6 on the composer. `large`: 22x8, only when the window has 45 rows or more, else small. Home keeps the big one on the ice strip.
+- [ ] Hidden only when the window is a single pane under 30 rows high (80x24 with a chat open). The composer then uses the full width and 3 rows.
+- [ ] Tests: `TestPetNeverCoversText` (all skins, sizes, states: message area and typed text identical with the pet on and off, apart from wrapping), `TestPetPriority`, `TestPetStopsWithoutFocus`, `TestPetReducedMotionHasNoTimer`, `TestBubbleRateLimit`, `TestPetClickPokes`, `TestPetHiddenOnlyInSmallChat`.
+- [ ] Measure CPU with the pet idle and typing in tmux; target under 1% idle. Report the number.
 - [ ] **Look** at every screen in all 6 variants x 3 sizes and fix until clean. Send the user a set of the results; go on without waiting.
 
 ## Phase 3 — daily features (each in all three skins through shared code)
