@@ -202,4 +202,4 @@ def sheet(name,ho,ch):
     im=Image.new('RGB',(2*w+3*g,2*hh+3*g),(120,130,138))
     for i,m in enumerate(ims): im.paste(m,(g+(i%2)*(w+g),g+(i//2)*(hh+g))); m.save(f'{name}-{["home-dark","home-light","chat-dark","chat-light"][i]}.png')
     im.quantize(200,dither=0).save(f'{name}.png',optimize=True)
-sheet('ui-a-floe',a_home,a_chat); sheet('ui-b-ledger',b_home,b_chat); sheet('ui-c-igloo',c_home,c_chat)
+sheet('ui-1-aurora',a_home,a_chat); sheet('ui-2-ledger',b_home,b_chat); sheet('ui-3-frame',c_home,c_chat)

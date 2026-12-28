@@ -1,8 +1,9 @@
-# Design concepts, waiting for the user's pick
+# Design
 
 Mock-ups at 120x35 with made-up data, drawn cell by cell as a terminal would. Not screenshots of the app.
 
-- `ui-a-floe.png`, `ui-b-ledger.png`, `ui-c-igloo.png`: home and chat, dark and light
+- `ui-1-aurora.png`, `ui-2-ledger.png`, `ui-3-frame.png`: the three themes, home and chat, dark and light
 - `penguins-dark.png`, `penguins-light.png`: Pebble, Ziggy, Bloc at real size
+- `logos.png`: the four marks, large and small
 
-`generator/` holds the scripts and the pixel art (needs Python and Pillow; `python3 pets.py`, `python3 ui.py`). Port the art to Go after the pick, then delete it.
+`generator/` holds the pixel art and scripts (Python and Pillow). It goes once the art is ported to Go.

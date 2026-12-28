@@ -3,7 +3,7 @@
 > **For agentic workers:** executed natively with superpowers:executing-plans; every task is test-first and ends in a commit.
 
 **Goal:** Bring ZetaChat to a state a stranger can download and use daily.
-**Architecture:** see the spec. Backend adapters gain optional capability interfaces and one event stream; the TUI is rewritten on a cell canvas.
+**Architecture:** see the spec. Backend adapters gain optional capability interfaces and one event stream; the TUI is rewritten on a cell canvas: one model and one set of screens, with three themes that supply only layout, colours and borders.
 **Tech Stack:** Go 1.26, Bubble Tea v1.3, whatsmeow, gotd/td, modernc SQLite, golang.org/x/image.
 **Spec:** docs/superpowers/specs/2026-12-28-zetachat-complete-design.md
 
@@ -13,6 +13,10 @@
 - Every frame is exactly width×height at 80x24, 120x35, 150x45.
 - Existing behaviour tests are ported, never dropped to go green.
 - Anything not exercised on a real account is labelled untested.
+- Theme names are exactly `aurora` (default), `ledger`, `frame`; modes `dark`, `light`; penguins `pebble` (default), `ziggy`, `bloc`.
+- No theme name is tested outside `theme.go`, `skin_*.go` and settings. Screens ask the skin.
+- In the chat view the penguin is mini or hidden, never large.
+- No code before the user approves this plan.
 
 ## Review Focus
 - Paste of multi-line text into the composer: inserted, never sent line by line.
@@ -20,6 +24,8 @@
 - Outbox item whose attachment copy vanished: fails with a reason, does not block the chat forever.
 - Terminal smaller than 40x12: a readable notice, no panic.
 - Message text containing escape sequences: rendered inert.
+- Switching theme with a half-written message, an open chat scrolled up, or a selected message: all three stay as they were.
+- Settings file naming an unknown theme or penguin: falls back to the default, no crash, the other settings survive.
 
 ## Phase 1 — correctness
 - [x] **T1 core + storage**: `core.Event`, `core.Outgoing`, capability interfaces; message columns `status`, `extra`; chat flags; `drafts`, `state` tables; `Store.UpdateMessage(platform, chatID, id, func(*core.Message))`. Tests: round-trip of every new field, tick status never regresses.
@@ -34,32 +40,128 @@
 Done and tested offline: T1 to T6, config, settings package, log permissions. Not tested live: WhatsApp, Telegram, two-machine Local.
 `cmd/zetachat` does not build at this commit: it still calls the old `telegram.New`/`SetPrompter`, and the old `tui` has not been adapted. The new UI replaces both.
 
-## Phase 2 — new UI
+## How the three themes share one app
 
-- [x] **T7a** `tui2/canvas.go`, `tui2/theme.go` written, vetted, no tests yet
-- [ ] **T7b** canvas tests (wide characters, clipping, escape sequences, click zones, 256/no colour); ANSI-to-PNG script
-- [ ] **T8** 3 UI concepts and 3 penguins as PNGs, dark and light. Drawn, in `docs/design/`. **STOP: waiting for the user's pick and their yes to this plan**
-- [ ] **T9** (after the pick) `adapters/demo`, `Chat(id)` on adapters, `main.go` with `--demo`, `--version`, CLI sign-in on stdin
-- [ ] **T10** model, keymap, home, chat list, transcript, composer; port the old UI tests
-- [ ] **T11** WhatsApp QR, Telegram setup and sign-in, error/offline/empty states, help, palette
-- [ ] **T12** pet in its habitat
-- [ ] Gate: look at every screen at 80x24, 120x35, 150x45, dark and light
+```
+model.go  state, keys, messages        knows no theme
+screens   build plain view data        homeView, rowView, msgView
+kit.go    panel, row, field, button,   reads Look (border kind, padding, colours)
+          tabs, list, toast, QR, form
+skin      regions, home, chat row,     the only code written three times
+          message, message header
+```
 
-## Phase 3 — Tier 1
+Settings, search, help, palette, pairing, sign-in, errors and menus are written **once**, from `kit.go`. They look different per theme because `Look` differs. Only four things have a version per theme: where the regions go, home, a chat row, a message.
 
-- [ ] **T13** message actions: reply, react, edit, delete, forward, copy
-- [ ] **T14** media: open/save, preview, clipboard image, dropped path, voice play/record
-- [ ] **T15** drafts, emoji, mentions, typing, presence, ticks
-- [ ] **T16** global search with jump; chat management; groups
-- [ ] **T17** notifications, quiet hours, title
+```go
+type Look struct {
+	Border  Border // BorderNone (aurora), BorderLine (ledger), BorderRound (frame)
+	Rail    bool   // aurora only: logos beside the chat list
+	RowH    int    // aurora 3, ledger 2, frame 3
+	Colours        // the semantic colours now in Theme
+}
 
-## Phase 4 — Tier 2
+type Shape int // Single (<100 columns), Two (100-139), Three (140 and more)
 
-- [ ] **T18** settings screen, key customisation, PIN, clear cache, accounts
-- [ ] **T19** update check and self-update with checksum; link previews (timeout, size cap, no private addresses); export; resume state
+type Regions struct{ Header, Rail, List, Head, Body, Composer, Info, Pet, Footer Rect }
+
+type skin interface {
+	regions(w, h, composerLines int, s Shape) Regions
+	home(c *Canvas, r Rect, v homeView)
+	row(c *Canvas, r Rect, v rowView)
+	messageHeight(w int, v msgView) int
+	message(c *Canvas, r Rect, v msgView)
+}
+
+func newTheme(name, mode, accent string) *Theme // Theme{Name, Mode, Look, skin}
+```
+
+`Regions` with zero size are not shown. Zones (`c.zone`) use the same IDs in every skin, so mouse handling is shared.
+
+### Files
+
+| File in `tui/` (now `tui2/`) | Holds |
+|---|---|
+| `canvas.go`, `theme.go`, `kit.go`, `art.go` | cells, Look and six palettes, shared widgets, logos and penguins |
+| `skin_aurora.go`, `skin_ledger.go`, `skin_frame.go` | one skin each, target under 250 lines |
+| `model.go`, `update.go`, `keys.go`, `jobs.go` | state, input, key names, serial database queue |
+| `home.go`, `chats.go`, `transcript.go`, `composer.go` | view data and behaviour of the main screens |
+| `link.go`, `settings.go`, `search.go`, `palette.go`, `help.go`, `welcome.go`, `media.go`, `group.go` | shared screens |
+| `pet.go` | penguin state and frames |
+
+## Phase 2 — new interface
+
+Every task: write the named tests, run them and see them fail, implement, run `go test ./...` for the packages that build, commit.
+
+### T7 Canvas and six palettes
+- [ ] Tests in `canvas_test.go`: wide character cut at the clip edge leaves no half cell; `"\x1b[31mhi"` draws `hi` only; `hit` returns the topmost zone; encoding for 256 and no colour contains no 24-bit sequence.
+- [ ] Tests in `theme_test.go`, for all six: `Text` on every plane has contrast of at least 4.5, `Muted` at least 4.5 on `Bg` and `Surface`, `Accent` on `Bg` at least 3; accent override changes `Accent` only.
+- [ ] Rework `theme.go` to `newTheme(name, mode, accent)` with `Look`. Colours come from the tables in `docs/design/generator/ui.py`.
+- [ ] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`.
+
+### T8 Art
+- [ ] Port logos (12x12 and small) and penguins (idle, wave, mini) from `docs/design/generator/lib.py` to `art.go`; add blink, waddle, sleep, shiver, slide, squeak frames for all three.
+- [ ] Tests: every row of a sprite has equal width; every penguin has every state; penguin pixels never equal the sky colour next to them, both modes.
+- [ ] `cmd/shots` (build tag `shots`): writes any screen as a PNG for checking and for the README. Delete `docs/design/generator` afterwards.
+
+### T9 Demo platform and program start
+- [ ] `Chat(id string) (core.Chat, bool)` on the three adapters, with tests; unread totals come from here.
+- [ ] `adapters/demo`: implements `LiveMessenger`, `Deliverer`, `Reactor`, `Editor`, `Deleter`, `TypingSender`; fixed sample data, replies after a delay. Marked DEMO in the header.
+- [ ] `cmd/zetachat/main.go`: `--demo`, `--version`; commands `chats/open/search/send/whoami` link and answer prompts on stdin. Test `TestVersionFlag`. The whole repo builds again after T10.
+
+### T10 Model, kit and first skin (Aurora)
+- [ ] `model.go`, `update.go`, `jobs.go`, `kit.go`, home, chat list, transcript, composer with the Aurora skin; remove old `tui/`, rename `tui2` to `tui`.
+- [ ] Port the 38 old interface tests; where a test named the old layout, keep what it proves.
+- [ ] Tests: home cards open by click, by 1 to 4 and by arrows with enter; four cards with nothing set up, each with a hint; pasted lines are inserted, not sent; 30x8 shows a notice; draft survives leaving a chat.
+
+### T11 Ledger and Frame skins
+- [ ] `skin_ledger.go`, `skin_frame.go` after `docs/design/ui-2-ledger.png`, `ui-3-frame.png`.
+- [ ] `TestEverySkin` (runs all 6 variants x 3 sizes x every screen): frame is exactly w x h; one title per card; the set of zone IDs equals Aurora's; regions never overlap; no text runs into a border.
+- [ ] `TestMessageHeightMatchesDrawing` for every skin and message kind.
+
+### T12 Choosing a theme
+- [ ] `(m *Model) setTheme(name, mode string)`: applies at once, keeps open chat, scroll, selection and draft, saves settings. Test `TestSwitchKeepsPlace`.
+- [ ] Palette entries `Theme: Aurora dark` and so on (6), `Penguin: Pebble` and so on (3). Commands `/theme`, `/theme ledger`, `/theme ledger light`; `/theme` alone opens the picker; an unknown name lists the valid ones and sends nothing.
+- [ ] `welcome.go`: first run shows a picker over the real home screen drawn with sample data. Left/right changes theme, `d` switches dark/light, enter keeps it, esc keeps Aurora. Starting mode follows the terminal background. Shown once (`Welcomed`). At 80x24 the picker is a strip at the bottom.
+
+### T13 Linking, errors, help, palette
+- [ ] WhatsApp QR: starts on opening the screen, renews itself, `r` retries, `o` opens it as a picture when the window is too small, esc goes back. Telegram: API ID and hash, then phone, code, password, each error shown in place.
+- [ ] Offline, error and empty states with a next step; help overlay from `keys.go`; ctrl+k palette.
+- [ ] Tests: no screen without a working esc; expired QR shows retry; wrong code allows another try.
+
+### T14 Penguin
+- [ ] `pet.go`: states idle, typing, new message, peer found, asleep, offline, sent, poked; at most 3 frames a second, stopped when unfocused or with reduced motion; bubble at most every 20 s; `/pet`, `/pet feed`; click squeaks.
+- [ ] Size applies to home. Chat view: mini, hidden in single pane. Tests: `TestPetMiniInChat` for all skins, `TestPetStopsWithoutFocus`.
+- [ ] **Look** at every screen in all 6 variants x 3 sizes and fix until clean. Send the user a set of the results; go on without waiting.
+
+## Phase 3 — daily features (each in all three skins through shared code)
+
+### T15 Message actions
+- [ ] Reply, react, edit, delete for me or everyone, forward, copy; actions a platform lacks are not offered. Tests drive each with the demo platform.
+
+### T16 Media
+- [ ] Save and open with one key, half-block preview, viewer, clipboard image, dropped path, file browser, voice play and record (uses the system's player and recorder; says so plainly if none is found).
+- [ ] Tests: file names cannot leave the download folder; an existing file is not overwritten.
+
+### T17 Composer and presence
+- [ ] `:shortcode:` list, @mention list, typing both ways, last seen, ticks. Tests: completion keys, mention offsets after emoji.
+
+### T18 Search, chat management, groups
+- [ ] Global text search with jump in context; pin, archive, mute, unread, clear; members, admins, leave, join. Test: jump to a message older than the loaded page.
+
+### T19 Notifications
+- [ ] `internal/notify` for Windows, macOS, Linux; mute, quiet hours, hidden preview; unread in the title. Tests: quiet hours, no message text when preview is off, message text cannot inject commands.
+
+## Phase 4 — trust and polish
+
+### T20 Settings screen, PIN, accounts
+- [ ] Theme with live preview, mode, accent, penguin, keys, notifications, privacy, downloads, clear cache with its warning, accounts (`whatsapp#2`). PIN at start. Tests: key conflict refused; five wrong PINs add a delay.
+
+### T21 Updates, links, export, resume
+- [ ] `internal/update`: release check, SHA-256 verified, brew/scoop/winget installs get the command instead. `internal/linkpreview`: 5 s, 512 KB, no private addresses, also after redirects and DNS. Export to text. Reopen last chat, scroll and drafts.
 
 ## Phase 5 — finish
 
-- [ ] **T20** tmux run-throughs: nothing configured, one service, `--demo`; crash and restart with a full outbox
-- [ ] **T21** code review by one fresh reviewer plus security review; fix; full checks
-- [ ] **T22** README, quick start, launchers, CI, packages, contents check, push, final report
+- [ ] **T22** Run in tmux: first run, one service, demo; kill with a full outbox, restart, nothing lost or sent twice; resize while each theme is open.
+- [ ] **T23** One fresh reviewer for the whole branch, then a security review; fix what matters; `go vet`, `go test -race ./...`, all builds.
+- [ ] **T24** README, quick start, launchers, CI, archives with contents check, final renders, push, final report.

@@ -34,20 +34,24 @@ Exact copy, spacing, and internal helper names.
 
 # Handoff notes (self-contained; read this instead of the whole repo)
 
-## GATE: the user picks the design
+## Design decisions by the user (2026-12-28)
 
-**No UI concept and no penguin concept has been chosen.** Before any interface code beyond the drawing base:
+All three concepts ship as themes the user can choose. A theme is layout, colours and borders together. Each has a dark and a light variant, six in total. Renders: `docs/design/`.
 
-1. Render 3 UI concepts (home + chat, 120x35, dark and light) and 3 blocky penguin concepts (real in-app size, on the ice-blue backdrop, dark and light) to PNG in `docs/design/`.
-2. Show them to the user together with the remaining plan (plans file, Phase 2 to 5) and **wait for the pick**.
+| Theme | Was | Character |
+|---|---|---|
+| **Aurora** (default) | A Floe | filled cards, pink/red accent, logo rail, aurora strip with the penguin |
+| **Ledger** | B Ledger | purple/amber, dense rows, timestamp gutter, thin lines; for power users |
+| **Frame** | C Igloo | green, bordered cards, message bubbles |
 
-Everything else goes ahead without asking. Keep outputs short.
+- Switching applies live, without a restart, and is saved. Three ways: Settings, the ctrl+k palette, `/theme`.
+- First run asks the user to pick, with a live preview.
+- Penguins **Pebble** (default), **Ziggy**, **Bloc**: all selectable in Settings, with on/off and size. In the chat view the penguin is always mini.
+- Inbox and Local logos redrawn: an envelope and a Wi-Fi disc (`docs/design/logos.png`).
+- Home, chat, settings, search, help, pairing and errors work in every theme at 80x24, 120x35, 150x45.
+- Shared components underneath: one model, one set of screens. A theme only supplies what differs.
 
-Candidates (proposals, not decisions):
-- UI A "Floe": filled colour planes, no boxes, left platform rail, aurora strip with the penguin along the bottom of home. My recommendation.
-- UI B "Ledger": hairlines, gutter transcript, dense.
-- UI C "Igloo": rounded boxes and chat bubbles.
-- Penguins: vary belly shape, eyes/beak, flippers, scarf or hat in the accent colour. Suggested name Pebble. Also the user's call.
+**Still a gate:** the user approves the plan before anything is built. Later design choices not settled here are asked first. Everything else goes ahead without asking. Keep outputs short.
 
 ## Audit findings, with status
 
@@ -73,7 +77,7 @@ Candidates (proposals, not decisions):
 
 ## Requirements still to build (condensed from the user's request)
 
-**UI**: one theme file with semantic colours, dark + light, accent, truecolor/256/none fallbacks. Pixel-art logos for ZetaChat, Telegram, WhatsApp, Inbox, Local, recognisable at their smallest size; no emoji, no letters in a box. 80x24 single pane with back; 120x35 list + messages; 150x45 adds info panel; clean live resize. Chat rows: avatar tile with initials, name, preview, time, unread badge, mute/pin/archive icons, platform mark, typing/online, two lines. Messages: grouped by sender and day, own vs other, times, ticks, quotes, reactions, media placeholders, links, date separators, unread divider, scroll indicator. Composer: multiline, draft/attachment indicators, reply banner, count/send state, `:shortcode:` completion. Designed screens: splash/first run, QR, Telegram login and API setup, settings, search, palette (ctrl+k), help (?), error/offline, empty. Header/status bar: connection per platform, unread total, key hints. Subtle motion only, no full redraw per key, works over SSH/tmux, Windows Terminal, macOS Terminal/iTerm2, Linux, no Nerd Font needed.
+**UI**: three themes as decided above, semantic colours, dark + light, optional accent override, truecolor/256/none fallbacks. Pixel-art logos for ZetaChat, Telegram, WhatsApp, Inbox, Local, recognisable at their smallest size; no emoji, no letters in a box. 80x24 single pane with back; 120x35 list + messages; 150x45 adds info panel; clean live resize. Chat rows: avatar tile with initials, name, preview, time, unread badge, mute/pin/archive icons, platform mark, typing/online, two lines. Messages: grouped by sender and day, own vs other, times, ticks, quotes, reactions, media placeholders, links, date separators, unread divider, scroll indicator. Composer: multiline, draft/attachment indicators, reply banner, count/send state, `:shortcode:` completion. Designed screens: splash/first run, QR, Telegram login and API setup, settings, search, palette (ctrl+k), help (?), error/offline, empty. Header/status bar: connection per platform, unread total, key hints. Subtle motion only, no full redraw per key, works over SSH/tmux, Windows Terminal, macOS Terminal/iTerm2, Linux, no Nerd Font needed.
 
 **Home**: four cards always visible with not-set-up hints; mouse, arrows+Enter and number keys all work; counts right, no duplicates. No screen whose only exit is quitting. QR fresh on selection, auto-refresh, retry; 80x24 cannot fit a QR, so offer to open it as a picture.
 
@@ -89,7 +93,7 @@ Candidates (proposals, not decisions):
 
 **Rules**: no secrets or personal data in repo or logs; small commits; own branch only, no merge to main, no PR; no Tier 3/AI; say plainly what was not tested live. Skills by name: systematic-debugging on failures, requesting-code-review + security review, verification-before-completion at the end; frontend-design for home polish. `tui-design`, `impeccable`, `security-guidance`, `pr-review-toolkit` are not installed.
 
-**Final report**: 1) broken/fixed + commits; 2) status table (Verified how / Untested live / Broken); 3) 3 UI + 3 pet concepts, pick and why, final renders of home, chat, pairing, settings, search, palette at 3 sizes, both themes, pet idle and new-message; 4) test/build results, packages, first-run steps; 5) phone/second machine checklist; 6) branch pushed, main untouched (`a39b8a2`).
+**Final report**: 1) broken/fixed + commits; 2) status table (Verified how / Untested live / Broken); 3) 3 themes + 3 penguins, final renders of home, chat, pairing, settings, search, palette at 3 sizes, both themes, pet idle and new-message; 4) test/build results, packages, first-run steps; 5) phone/second machine checklist; 6) branch pushed, main untouched (`a39b8a2`).
 
 ## Interfaces the UI builds on
 
