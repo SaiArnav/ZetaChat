@@ -17,7 +17,7 @@
 - No theme name is tested outside `theme.go`, `skin_*.go` and settings. Screens ask the skin.
 - In the chat view the penguin sits on the composer (T14). It never covers a message or the text being typed.
 - Platform colours are for logos and dots. As text they need their own darker shade in light themes: the mock-up shades are too pale (measured 3.2 to 4.4 against 4.5).
-- No code before the user approves this plan.
+- The user approved this plan on 2026-12-28, with the perched pet below.
 
 ## Review Focus
 - Paste of multi-line text into the composer: inserted, never sent line by line.
@@ -64,7 +64,7 @@ type Look struct {
 
 type Shape int // Single (<100 columns), Two (100-139), Three (140 and more)
 
-type Regions struct{ Header, Rail, List, Head, Body, Strip, Composer, Pet, Info, Footer Rect }
+type Regions struct{ Header, Rail, List, Head, Body, Composer, Info, Pet, Footer Rect }
 
 type skin interface {
 	regions(w, h, composerLines int, s Shape) Regions
@@ -77,7 +77,7 @@ type skin interface {
 func newTheme(name, mode, accent string) *Theme // Theme{Name, Mode, Look, skin}
 ```
 
-`Strip` is one row between messages and composer: typing notice on the left, the penguin's bubble on the right. `Pet` is 18x6 cells: that row plus five composer rows, at the right end. The text field ends left of it.
+The chat penguin has no region: it is drawn last, over free cells above the composer (T14). "Is typing" shows in the chat's header line.
 
 `Regions` with zero size are not shown. Zones (`c.zone`) use the same IDs in every skin, so mouse handling is shared.
 
@@ -90,7 +90,7 @@ func newTheme(name, mode, accent string) *Theme // Theme{Name, Mode, Look, skin}
 | `model.go`, `update.go`, `keys.go`, `jobs.go` | state, input, key names, serial database queue |
 | `home.go`, `chats.go`, `transcript.go`, `composer.go` | view data and behaviour of the main screens |
 | `link.go`, `settings.go`, `search.go`, `palette.go`, `help.go`, `welcome.go`, `media.go`, `group.go` | shared screens |
-| `pet.go` | penguin state, frame timing, chip, bubble; same code in every skin |
+| `pet.go` | penguin state, frame timing, springs, walking, bubble; same code in every skin |
 
 ## Phase 2 — new interface
 
@@ -103,7 +103,7 @@ Every task: write the named tests, run them and see them fail, implement, run `g
 - [ ] `settings`: `Theme` (`aurora|ledger|frame`), new `Mode` (`dark|light`), `Accent` gains `auto` (default: the theme's own), `Pet.Kind` (`pebble|ziggy|bloc`), `Welcomed bool`. Test `TestUnknownThemeKeepsOtherSettings`; update the four old tests that use `dark`/`light` as the theme to use `Mode`.
 
 ### T8 Art
-- [ ] Port logos and the large home penguins from `docs/design/generator/lib.py`, and the composer penguins with all their frames from `perch.py`, to `art.go`. The Aurora rail becomes 14 columns so the Local logo has a margin.
+- [ ] Port logos and the large home penguins from `docs/design/generator/lib.py`, and and new 8x8 pixel sprites for the perched penguin, to `art.go`. The Aurora rail becomes 14 columns so the Local logo has a margin.
 - [ ] Tests: every row of a sprite has equal width; every penguin has every state; penguin pixels never equal the sky colour next to them, both modes.
 - [ ] `shots_test.go` in the package (runs only with `ZETA_SHOTS=<folder>`): writes any screen as a PNG for checking and for the README. Delete `docs/design/generator` afterwards.
 
@@ -132,29 +132,31 @@ Every task: write the named tests, run them and see them fail, implement, run `g
 - [ ] Offline, error and empty states with a next step; help overlay from `keys.go`; ctrl+k palette.
 - [ ] Tests: no screen without a working esc; expired QR shows retry; wrong code allows another try.
 
-### T14 Penguin, live on the composer
-Renders: `docs/design/pet-in-chat.png`, `docs/design/pet-states.png`; the animation comes from `generator/petsheet.py`.
+### T14 Penguin, perched on the composer
+The user's words: "tiny, perched ON TOP of the chatbox top edge, feet on the border, walking along it, sometimes carrying a little mail icon". About 8 cells wide and 4 rows tall. No dome, no panel. Built together with T10, so the first checkpoint shows its real size.
 
-- [ ] `pet.go`: `func (p *pet) event(e petEvent, now time.Time)`, `func (p *pet) next(now time.Time) time.Duration` (0 = no timer), `func (p *pet) draw(c *Canvas, r Rect, t *Theme)`.
+- [ ] `pet.go`: `event(e petEvent, now time.Time)`, `next(now time.Time) time.Duration` (0 = no timer), `drawPerched(c *Canvas, border Rect, t *Theme)`, `drawHome(c *Canvas, r Rect, t *Theme)`.
+- [ ] Feet on the composer's top border. Around the body only a thin ice-blue outline.
+- [ ] It takes no rows from messages or composer. It stands only on **free cells**: it looks at the rows above the border and picks the free stretch nearest the right end. A message arriving there makes it walk aside. With no room for the whole body it peeks over the border (head only); with no room for that it waits out of sight.
+- [ ] Motion: `github.com/charmbracelet/harmonica` springs for hop, bob and walking.
 
 | State | When | Moves | Frames a second | Bubble |
 |---|---|---|---|---|
-| idle | default | bob, blink | 2 | none |
-| typing | a key in the composer, until 1.5 s later | waddles, foot to foot | 6 | none |
-| message | new message arrives | hop, flipper wave, 2 s | 5 | "3 new" |
-| peer | someone appears nearby | excited hops, 2 s | 5 | "Leo is nearby" |
-| sent | a queued message goes out | belly slide, 1.5 s | 5 | "sent to Leo!" |
-| offline | the open chat's platform is offline | shivers, grey-blue chip | 4 for 3 s, then 1 | "offline", once |
-| poke | click, `/pet`, `/pet feed` | squeak hop, 1 s | 5 | "squeak!" / "yum!" |
-| asleep | nothing for 3 minutes | slumped, Zzz | 1 | none |
+| idle | default | bob, blink, now and then a short walk | 2, 8 while walking | none |
+| typing | a key in the composer, until 1.5 s later | waddles on the spot | 6 | none |
+| message | new message arrives | hop, carries a mail icon, 3 s | 12 | "3 new" |
+| peer | someone appears nearby | excited hops, 2 s | 12 | "Leo is nearby" |
+| sent | a queued message goes out | belly slide along the border, 1.5 s | 12 | "sent to Leo!" |
+| offline | the open chat's platform is offline | shivers | 6 for 3 s, then 1 | "offline", once |
+| poke | click, `/pet`, `/pet feed` | squeak hop, 1 s | 12 | "squeak!" / "yum!" |
+| asleep | nothing for 3 minutes | slumped on the border, Zzz | 1 | none |
 
-- [ ] A stronger event interrupts a weaker one: poke, sent, message, peer, typing, offline, asleep, idle. Bubbles stay 4 s, at most one every 20 s; a poke always answers.
-- [ ] Ice-blue chip with rounded corners and a snow edge behind the penguin in every theme; bubble white on dark, dark on light.
-- [ ] Low cost: a frame redraws only the penguin's rows; no timer while the terminal is unfocused, the pet is off or covered.
-- [ ] Reduced motion: one still pose per state, bubbles stay. No colour or ASCII icons: the text penguin from `perch.py`.
-- [ ] Settings: penguin (Pebble, Ziggy, Bloc), on/off, size, bubbles. Size `auto` and `small`: 18x6 on the composer. `large`: 22x8, only when the window has 45 rows or more, else small. Home keeps the big one on the ice strip.
-- [ ] Hidden only when the window is a single pane under 30 rows high (80x24 with a chat open). The composer then uses the full width and 3 rows.
-- [ ] Tests: `TestPetNeverCoversText` (all skins, sizes, states: message area and typed text identical with the pet on and off, apart from wrapping), `TestPetPriority`, `TestPetStopsWithoutFocus`, `TestPetReducedMotionHasNoTimer`, `TestBubbleRateLimit`, `TestPetClickPokes`, `TestPetHiddenOnlyInSmallChat`.
+- [ ] A stronger event interrupts a weaker one: poke, sent, message, peer, typing, offline, asleep, idle. The bubble is tiny, above or beside the penguin, on free cells only; 4 s, at most one every 20 s; a poke always answers.
+- [ ] No timer while unfocused, off or covered. Reduced motion: one still pose per state. No colour or ASCII icons: a text penguin.
+- [ ] Settings: penguin, on/off, size (`auto`/`small` 8x4, `large` 12x6 when the window has 45 rows or more), bubbles. Home keeps the big one on the ice strip.
+- [ ] Hidden when the window is a single pane under 30 rows high.
+- [ ] Clicks use the canvas zones. They do for free-form cells what bubblezone does for strings, so bubblezone is not added.
+- [ ] Tests: `TestPetNeverCoversText` (all skins, sizes, states: every non-blank cell without the pet is the same with it), `TestPetTakesNoSpace`, `TestPetPriority`, `TestPetStopsWithoutFocus`, `TestPetReducedMotionHasNoTimer`, `TestBubbleRateLimit`, `TestPetClickPokes`.
 - [ ] Measure CPU with the pet idle and typing in tmux; target under 1% idle. Report the number.
 - [ ] **Look** at every screen in all 6 variants x 3 sizes and fix until clean. Send the user a set of the results; go on without waiting.
 

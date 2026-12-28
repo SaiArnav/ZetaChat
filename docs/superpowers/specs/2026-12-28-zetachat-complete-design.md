@@ -46,12 +46,12 @@ All three concepts ship as themes the user can choose. A theme is layout, colour
 
 - Switching applies live, without a restart, and is saved. Three ways: Settings, the ctrl+k palette, `/theme`.
 - First run asks the user to pick, with a live preview.
-- Penguins **Pebble** (default), **Ziggy**, **Bloc**: all selectable in Settings, with on/off and size. In the chat view the penguin is a small **live animated companion on the composer**, breaking out over its border, not a picture in a panel; on an ice-blue chip, with a tiny bubble that never covers messages. Hidden only at 80x24 with just a chat open. Home keeps the bigger one on the ice strip.
+- Penguins **Pebble** (default), **Ziggy**, **Bloc**: all selectable in Settings, with on/off and size. In the chat view the penguin is tiny (about 8 cells by 4 rows), **perched on the composer's top border**, feet on it, now and then walking along it, carrying a mail icon when a message arrives. No dome, no panel, only a thin ice-blue outline. It takes no message or composer space. Home keeps the bigger one on the ice strip.
 - Inbox and Local logos redrawn: an envelope and a Wi-Fi disc (`docs/design/logos.png`), approved.
 - Home, chat, settings, search, help, pairing and errors work in every theme at 80x24, 120x35, 150x45.
 - Shared components underneath: one model, one set of screens. A theme only supplies what differs.
 
-**Still a gate:** the user approves the plan before anything is built. Later design choices not settled here are asked first. Everything else goes ahead without asking. Keep outputs short.
+**Plan approved on 2026-12-28.** The first interface checkpoint shows the perched penguin at real size. Later design choices not settled here are asked first. Everything else goes ahead without asking. Keep outputs short.
 
 ## Audit findings, with status
 
