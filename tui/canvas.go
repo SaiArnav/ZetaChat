@@ -309,7 +309,7 @@ func eachGlyph(s string, f func(g string, w int) bool) {
 		r := []rune(g)
 		if r[0] == '\t' {
 			g = " "
-		} else if !unicode.IsPrint(r[0]) && r[0] != '\u200d' || r[0] == 0xfffd || unicode.Is(unicode.Bidi_Control, r[0]) {
+		} else if !unicode.IsPrint(r[0]) && r[0] != '\u200d' && !newEmoji(r[0]) || r[0] == 0xfffd || unicode.Is(unicode.Bidi_Control, r[0]) {
 			continue
 		}
 		w := glyphWidth(g)
@@ -334,7 +334,16 @@ func glyphWidth(g string) int {
 			}
 		}
 	}
+	if newEmoji(r[0]) {
+		return 2
+	}
 	return min(2, narrow.RuneWidth(r[0]))
+}
+
+// newEmoji finds emoji that this Go does not know yet and takes for
+// unprintable, in the blocks where Unicode adds some every year.
+func newEmoji(r rune) bool {
+	return !unicode.IsPrint(r) && (r >= 0x1f6d0 && r <= 0x1f6ff || r >= 0x1fa70 && r <= 0x1faff)
 }
 
 // narrow pins "ambiguous" characters to one column, whatever the locale.

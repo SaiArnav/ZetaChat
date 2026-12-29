@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/emoji"
 )
 
 func (a *app) reaction(id string) string {
@@ -169,5 +170,17 @@ func TestEmojiPickerFitsEverywhere(t *testing.T) {
 		}
 		a.send(tea.WindowSizeMsg{Width: 48, Height: 16})
 		a.screen()
+	}
+}
+
+// Builds with an older Go must not swallow emoji that are newer than it.
+func TestEveryEmojiIsDrawn(t *testing.T) {
+	for _, e := range emoji.All() {
+		if w := width(e.Char); w != 2 && w != 1 {
+			t.Errorf("%s (%s) is %d wide", e.Char, e.Name, w)
+		}
+	}
+	if width("\U0001faff") != 2 { // not assigned yet
+		t.Error("an emoji of the future is lost")
 	}
 }
