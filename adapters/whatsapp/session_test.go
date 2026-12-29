@@ -5,6 +5,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -33,11 +34,11 @@ func TestSessionSurvivesRestart(t *testing.T) {
 	}
 	files, _ := filepath.Glob(path + "*")
 	for _, f := range files {
-		if st, _ := os.Stat(f); st.Mode().Perm() != 0o600 {
+		if st, _ := os.Stat(f); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 			t.Errorf("%s is %v", filepath.Base(f), st.Mode())
 		}
 	}
-	if st, _ := os.Stat(filepath.Dir(path)); st.Mode().Perm() != 0o700 {
+	if st, _ := os.Stat(filepath.Dir(path)); runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 {
 		t.Errorf("folder is %v", st.Mode())
 	}
 	if err := first.container.Close(); err != nil {
@@ -100,17 +101,24 @@ func TestRefusedConnectionIsRetried(t *testing.T) {
 
 func TestDropAndReturnAreReported(t *testing.T) {
 	a := New(filepath.Join(t.TempDir(), "wa.db"))
+	next := func() core.Event { // a list reload may come in between
+		for {
+			if ev := <-a.Events(); ev.Kind != core.EventReload {
+				return ev
+			}
+		}
+	}
 	for _, x := range []struct {
 		ev any
 		on bool
 	}{{&events.Disconnected{}, false}, {&events.Connected{}, true}, {&events.KeepAliveTimeout{}, false}, {&events.KeepAliveRestored{}, true}} {
 		a.onEvent(x.ev)
-		if ev := <-a.Events(); ev.Kind != core.EventConn || ev.On != x.on || ev.Err != nil {
+		if ev := next(); ev.Kind != core.EventConn || ev.On != x.on || ev.Err != nil {
 			t.Fatalf("%T: %+v", x.ev, ev)
 		}
 	}
 	a.onEvent(&events.LoggedOut{})
-	if ev := <-a.Events(); !errors.Is(ev.Err, core.ErrNeedsLink) {
+	if ev := next(); !errors.Is(ev.Err, core.ErrNeedsLink) {
 		t.Fatalf("unlinked on the phone: %+v", ev)
 	}
 }

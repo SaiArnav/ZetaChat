@@ -315,7 +315,11 @@ func CleanPath(s string) string {
 	if len(s) > 1 && (s[0] == '"' || s[0] == '\'') && s[len(s)-1] == s[0] {
 		try = []string{s[1 : len(s)-1]}
 	}
-	if u, err := url.Parse(s); err == nil && u.Scheme == "file" {
+	link := s
+	if runtime.GOOS == "windows" && strings.HasPrefix(s, "file://") && len(s) > 8 && s[8] == ':' {
+		link = "file:///" + s[7:] // file://C:/ would read C as a computer's name
+	}
+	if u, err := url.Parse(link); err == nil && u.Scheme == "file" {
 		p := u.Path
 		if runtime.GOOS == "windows" {
 			p = strings.TrimPrefix(p, "/")

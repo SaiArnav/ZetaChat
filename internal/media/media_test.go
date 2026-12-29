@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -144,8 +145,13 @@ func TestJPEGConversionFlattensAndBounds(t *testing.T) {
 func TestCleanPath(t *testing.T) {
 	p := write(t, "my pic.png", pngBytes(2, 2))
 	home, _ := os.UserHomeDir()
-	for _, in := range []string{p, `"` + p + `"`, "'" + p + "'", "file://" + filepath.ToSlash(p),
-		filepath.ToSlash(filepath.Dir(p)) + `/my\ pic.png`, "  " + p + "  "} {
+	in := []string{p, `"` + p + `"`, "'" + p + "'", "file://" + filepath.ToSlash(p), "  " + p + "  "}
+	if runtime.GOOS == "windows" {
+		in = append(in, "file:///"+filepath.ToSlash(p))
+	} else { // there a backslash separates folders
+		in = append(in, filepath.Dir(p)+`/my\ pic.png`)
+	}
+	for _, in := range in {
 		if got := CleanPath(in); got != p {
 			t.Errorf("CleanPath(%q) = %q", in, got)
 		}

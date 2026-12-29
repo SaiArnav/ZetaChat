@@ -246,7 +246,8 @@ func (a *Adapter) Close() error {
 		return nil
 	}
 	a.closed = true
-	cancel, client := a.cancel, a.client
+	cancel, client, container := a.cancel, a.client, a.container
+	a.container = nil
 	owned := a.cacheOwned
 	st := a.cache
 	if owned {
@@ -259,6 +260,9 @@ func (a *Adapter) Close() error {
 	}
 	if client != nil {
 		client.Disconnect()
+	}
+	if container != nil {
+		_ = container.Close() // Windows keeps an open file locked
 	}
 	if owned && st != nil {
 		st.Close()

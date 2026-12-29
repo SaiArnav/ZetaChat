@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -27,7 +28,7 @@ func TestNothingConfiguredStillStarts(t *testing.T) {
 	if err != nil || c.AppID != 0 {
 		t.Fatalf("%+v %v", c, err)
 	}
-	if fi, _ := os.Stat(filepath.Join(home, ".zetachat")); fi.Mode().Perm() != 0o700 {
+	if fi, _ := os.Stat(filepath.Join(home, ".zetachat")); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
 		t.Fatalf("data folder is readable by others: %v", fi.Mode())
 	}
 }
@@ -56,7 +57,7 @@ func TestSaveTelegramKeepsOtherLines(t *testing.T) {
 	if err != nil || c.AppID != 42 || c.AppHash != "abcdef" || c.LocalName != "Sai" {
 		t.Fatalf("%+v %v", c, err)
 	}
-	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(p); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }

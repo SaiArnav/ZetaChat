@@ -71,8 +71,15 @@ func (a *Adapter) loadDevice() (*store.Device, error) {
 			return nil, fmt.Errorf("WhatsApp session file: %w", err)
 		}
 		a.mu.Lock()
-		a.container = container
+		closed := a.closed
+		if !closed {
+			a.container = container
+		}
 		a.mu.Unlock()
+		if closed {
+			_ = container.Close()
+			return nil, context.Canceled
+		}
 	}
 	device, err := container.GetFirstDevice(a.context())
 	if err != nil {

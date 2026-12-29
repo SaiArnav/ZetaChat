@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestReceivedFileStaysInsideFolder(t *testing.T) {
 					t.Fatalf("file escaped: %q %q", at.URL, at.FileName)
 				}
 				fi, err := os.Stat(at.URL)
-				if err != nil || fi.Mode().Perm()&0o077 != 0 {
+				if err != nil || runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
 					t.Fatalf("received file must be private: %v %v", fi, err)
 				}
 			}

@@ -223,7 +223,7 @@ func (a *Adapter) openCache() {
 		return
 	}
 	a.mu.Lock()
-	if a.cache == nil {
+	if a.cache == nil && !a.closed {
 		a.cache = st
 		a.cacheOwned = true
 		st = nil

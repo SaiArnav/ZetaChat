@@ -3,6 +3,7 @@ package storage
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -164,7 +165,11 @@ func TestSaveChatsMonotonicAndPhone(t *testing.T) {
 
 func TestOddFolderNames(t *testing.T) {
 	root := t.TempDir()
-	for _, d := range []string{"a#1", "b?x=y", "c%20d", "e f"} {
+	names := []string{"a#1", "c%20d", "e f"}
+	if runtime.GOOS != "windows" { // which forbids it
+		names = append(names, "b?x=y")
+	}
+	for _, d := range names {
 		p := filepath.Join(root, d, "cache.db")
 		s, err := Open(p)
 		if err != nil {
