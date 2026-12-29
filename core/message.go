@@ -70,6 +70,7 @@ type Attachment struct {
 	Width     int
 	Height    int
 	Seconds   int
+	Animated  bool // a video without sound that plays by itself, a GIF
 	// Ref is what the adapter needs to download the file later.
 	Ref string
 }
@@ -163,6 +164,9 @@ func (m Message) Preview() string {
 	case KindPhoto:
 		return "Photo"
 	case KindVideo:
+		if a.Animated {
+			return "GIF"
+		}
 		return "Video"
 	case KindVoice:
 		return "Voice message"

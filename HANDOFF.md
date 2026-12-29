@@ -22,8 +22,8 @@ starts with its number.
 | 2.2 Emoji: `internal/emoji` (1923 emoji from emojibase-data 18, MIT; `gen.go` rebuilds the file), picker in `tui/emoji.go` for reactions (`+`) and writing (`ctrl+t`), search, categories, recent, skin tones, `:code:` and tab; Telegram offers only what the chat takes (`core.ReactionLimiter`) | done (`04ba4e9`), fakes + demo seen in xterm |
 | 3.0 Telegram audit: already there: linking, text and media both ways, reply, edit, delete, forward, typing, read ticks, online, groups, outbox, unlink. Gaps: 3.1 to 3.4 | done |
 | 3.1 Whole history (`tui/history.go`, `storage/pages.go`): scrolling up reads older messages, places where messages are missing are marked and filled; ctrl+f also searches Telegram itself and jumps to any result (`core.ServerHistory`) | done (`e146584`), fakes |
-| 3.2 Archived chats and Telegram folders in the list (`tui/folders.go`, `core.FolderSource`): `u`, a click on More, or ctrl+k | done, fakes |
-| 3.3 Stickers and GIFs sent as such; smaller gaps | not started |
+| 3.2 Archived chats and Telegram folders in the list (`tui/folders.go`, `core.FolderSource`): `u`, a click on More, or ctrl+k | done (`8e3b3b5`), fakes |
+| 3.3 Stickers (WebP, 512 by 512, without text) are sent as stickers on Telegram and WhatsApp; GIFs are named; "last seen recently"; answers show what they are about and lead there | done, fakes |
 | 4 WhatsApp: audit against the list, fix the gaps | not started |
 | 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
 
@@ -96,6 +96,15 @@ Without internet at the start it keeps trying every 20 seconds.
 Sign-in, wrong answers, chat list, history, live receive, reply and restart are tested with a pretend
 service. **Nothing here is tested with the real Telegram.**
 
+What stays out, and why:
+
+- Secret chats: the library (gotd) has no part for them, and they live on one device only. Calls: no library for a terminal.
+- Premium's own emoji are pictures without a character. As reactions they show as ✨.
+- Moving stickers (TGS, WebM) show as a still picture. Moving WebP files go out as files, since Telegram has its own format.
+- The list holds the newest 500 chats and 100 archived ones; folders are made of those. Search and history reach everything.
+- After a long time offline Telegram may say "too much to list". Then the chats are read again: nothing is lost, but there is no
+  notification for each message.
+
 ### Settings (stage 3)
 
 The first start asks for a look and a penguin (Pebble is preselected), once. Later: `,` for settings,
@@ -131,7 +140,8 @@ Read the log before sharing it; it can contain phone numbers.
 
 ## Known gaps
 
-- Nothing was tested with real accounts, two computers, a real desktop's notifications or a microphone.
+- Seen with a real account (WhatsApp, Windows, by the owner): linking, chat list, history, unread, reactions. Everything else was
+  tested with pretend services only; no two computers, real desktop notifications or microphone yet.
 - From the original wish list, not built: group member tools, app lock, chat export, link previews,
   update check, several accounts, emoji and @name completion, changing keys inside the app, download packages.
 

@@ -65,6 +65,7 @@ type Adapter struct {
 type presence struct {
 	online bool
 	last   time.Time
+	about  string // where only that is known
 }
 
 // peerInfo is the resolved information needed to build an InputPeer.

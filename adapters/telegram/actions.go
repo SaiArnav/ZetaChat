@@ -149,7 +149,7 @@ func (a *Adapter) WatchPresence(chatID string) {
 		s, ok := a.seen[p.id]
 		a.mu.Unlock()
 		if ok {
-			a.emit(core.Event{Kind: core.EventPresence, ChatID: chatID, On: s.online, At: s.last})
+			a.emit(core.Event{Kind: core.EventPresence, ChatID: chatID, On: s.online, At: s.last, Text: s.about})
 		}
 		return nil
 	})

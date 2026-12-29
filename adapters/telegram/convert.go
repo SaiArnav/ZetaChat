@@ -176,12 +176,17 @@ func attachments(m tg.MessageMediaClass) []core.Attachment {
 				}
 			case *tg.DocumentAttributeSticker:
 				at.Kind = core.KindSticker
+			case *tg.DocumentAttributeAnimated:
+				at.Animated = true
 			case *tg.DocumentAttributeImageSize:
 				at.Width, at.Height = v.W, v.H
 				if at.Kind == core.KindFile && strings.HasPrefix(d.MimeType, "image/") {
 					at.Kind = core.KindPhoto
 				}
 			}
+		}
+		if at.Animated && at.FileName == "" {
+			at.FileName = "gif" + ext(d.MimeType)
 		}
 		if at.FileName == "" {
 			at.FileName = string(at.Kind) + ext(d.MimeType)

@@ -50,6 +50,11 @@ func buildMedia(path, caption string, ci *waE2E.ContextInfo, upload uploadFunc) 
 		in.Kind == core.KindAudio && strings.Contains(in.Mime, "wav"):
 		att.Kind = core.KindFile
 	}
+	if in.Kind == core.KindSticker && caption != "" {
+		if att.Kind = core.KindPhoto; in.Animated { // stickers have no text
+			att.Kind = core.KindFile
+		}
+	}
 	send := func(t whatsmeow.MediaType, data []byte) (whatsmeow.UploadResponse, error) {
 		if data == nil {
 			if data, err = os.ReadFile(path); err != nil {
@@ -64,6 +69,16 @@ func buildMedia(path, caption string, ci *waE2E.ContextInfo, upload uploadFunc) 
 	}
 	secs := uint32(att.Seconds)
 	switch att.Kind {
+	case core.KindSticker:
+		up, err := send(whatsmeow.MediaImage, nil)
+		if err != nil {
+			return nil, att, err
+		}
+		return &waE2E.Message{StickerMessage: &waE2E.StickerMessage{
+			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey, FileEncSHA256: up.FileEncSHA256,
+			FileSHA256: up.FileSHA256, FileLength: &up.FileLength, Mimetype: &in.Mime,
+			Width: proto.Uint32(uint32(in.Width)), Height: proto.Uint32(uint32(in.Height)),
+			IsAnimated: &in.Animated, ContextInfo: ci}}, att, nil
 	case core.KindPhoto:
 		// No hidden data, such as the place: WhatsApp cannot remove it later.
 		data, w, h, err := media.CleanJPEG(path)
@@ -168,7 +183,8 @@ func extractContent(m *waE2E.Message) (string, []core.Attachment) {
 		x := m.GetVideoMessage()
 		return x.GetCaption(), one(core.Attachment{FileName: "video.mp4", Kind: core.KindVideo, MimeType: x.GetMimetype(),
 			SizeBytes: int64(x.GetFileLength()), Width: int(x.GetWidth()), Height: int(x.GetHeight()), Seconds: int(x.GetSeconds()),
-			Ref: ref(&waE2E.Message{VideoMessage: x})})
+			Animated: x.GetGifPlayback(),
+			Ref:      ref(&waE2E.Message{VideoMessage: x})})
 	case m.GetPtvMessage() != nil:
 		x := m.GetPtvMessage()
 		return "", one(core.Attachment{FileName: "video-note.mp4", Kind: core.KindVideo, MimeType: x.GetMimetype(),

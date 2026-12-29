@@ -182,3 +182,22 @@ func TestScaleAverages(t *testing.T) {
 		}
 	}
 }
+
+func TestStickersAreKnown(t *testing.T) {
+	in, err := Inspect("testdata/sticker.webp")
+	if err != nil || in.Kind != core.KindSticker || in.Animated || in.Width != 512 || in.Mime != "image/webp" {
+		t.Fatalf("%+v %v", in, err)
+	}
+	head := make([]byte, 40)
+	copy(head, "RIFF\x20\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00")
+	moving, large := filepath.Join(t.TempDir(), "a.webp"), filepath.Join(t.TempDir(), "b.webp")
+	_ = os.WriteFile(moving, head, 0o600)
+	if in, _ := Inspect(moving); in.Kind != core.KindSticker || !in.Animated {
+		t.Fatalf("%+v", in)
+	}
+	head[25] = 4 // wider
+	_ = os.WriteFile(large, head, 0o600)
+	if in, _ := Inspect(large); in.Kind == core.KindSticker {
+		t.Fatalf("%+v", in)
+	}
+}

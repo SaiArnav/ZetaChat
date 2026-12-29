@@ -173,3 +173,22 @@ func (a *app) type1(s string) {
 	}
 	a.settle()
 }
+
+func TestGoToTheQuotedMessage(t *testing.T) {
+	a, s := withArchive(t)
+	m := s.msg(1000)
+	m.ID, m.Text, m.ReplyTo, m.Timestamp = "1001", "about that", &core.Quote{ID: "123"}, m.Timestamp.Add(time.Minute)
+	_ = a.m.store.SaveMessages([]core.Message{m})
+	a.open(wa, "long")
+	a.pickMsg("about that")
+	a.keys("enter")
+	a.choosing("Go to the message")
+	a.mustShow("the needle", "message number 124.")
+	// It is known now, so the answer says what it is about.
+	a.open(wa, "long")
+	for i := range a.m.open.msgs {
+		if q := a.m.open.msgs[i].ReplyTo; q != nil && (q.Sender != "Mia" || q.Text != "the needle") {
+			t.Fatalf("%+v", q)
+		}
+	}
+}

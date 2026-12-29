@@ -194,6 +194,12 @@ func buildMedia(ctx context.Context, raw *tg.Client, path, name string, tell pro
 		return nil, att, fmt.Errorf("unsupported: file is larger than %d MB", maxUpload>>20)
 	}
 	up := uploader.NewUploader(raw).WithPartSize(uploader.MaximumPartSize).WithProgress(tell)
+	if in.Kind == core.KindSticker && (len(caption) > 0 || in.Animated) {
+		// Telegram's stickers have no text, and move in a format of their own.
+		if in.Kind, att.Kind = core.KindPhoto, core.KindPhoto; in.Animated {
+			in.Kind, in.Animated = core.KindFile, false
+		}
+	}
 	photo := in.Kind == core.KindPhoto && !in.Animated && in.Size <= maxPhoto &&
 		in.Width+in.Height <= 10000 && in.Width <= 20*in.Height && in.Height <= 20*in.Width
 	if photo {
@@ -217,6 +223,8 @@ func buildMedia(ctx context.Context, raw *tg.Client, path, name string, tell pro
 	}
 	doc := message.UploadedDocument(f, caption...).Filename(name).MIME(in.Mime)
 	switch {
+	case in.Kind == core.KindSticker:
+		return doc.Attributes(&tg.DocumentAttributeImageSize{W: in.Width, H: in.Height}).UploadedSticker(), att, nil
 	case in.Animated:
 		return doc.Attributes(&tg.DocumentAttributeAnimated{}), att, nil
 	case in.Kind == core.KindVideo:
@@ -247,6 +255,18 @@ func randomIDFromClientID(clientID string) int64 {
 	return id
 }
 
+// getMessages reads single messages; groups count theirs on their own.
+func (a *Adapter) getMessages(ctx context.Context, raw *tg.Client, chatID string, ids []tg.InputMessageClass) (tg.MessagesMessagesClass, error) {
+	if !strings.HasPrefix(chatID, "s") {
+		return raw.MessagesGetMessages(ctx, ids)
+	}
+	p, err := a.peer(chatID)
+	if err != nil {
+		return nil, err
+	}
+	return raw.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{Channel: p.channel(), ID: ids})
+}
+
 // fetch reads one message again; file references in cached ones expire.
 func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID string) (*tg.Message, error) {
 	id, err := strconv.Atoi(msgID)
@@ -254,17 +274,8 @@ func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID strin
 		return nil, fmt.Errorf("unknown message %q", msgID)
 	}
 	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
-	var res tg.MessagesMessagesClass
-	if strings.HasPrefix(chatID, "s") {
-		p, err := a.peer(chatID)
-		if err != nil {
-			return nil, err
-		}
-		res, err = raw.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{Channel: p.channel(), ID: ids})
-		if err != nil {
-			return nil, plain(err)
-		}
-	} else if res, err = raw.MessagesGetMessages(ctx, ids); err != nil {
+	res, err := a.getMessages(ctx, raw, chatID, ids)
+	if err != nil {
 		return nil, plain(err)
 	}
 	msgs, _, _ := mapSearchResults(res)

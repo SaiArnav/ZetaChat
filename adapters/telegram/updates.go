@@ -83,7 +83,7 @@ func (a *Adapter) one(u tg.UpdateClass) {
 		s, ok := a.seen[u.UserID]
 		a.mu.Unlock()
 		if ok {
-			a.emit(core.Event{Kind: core.EventPresence, ChatID: "u" + fmt.Sprint(u.UserID), On: s.online, At: s.last})
+			a.emit(core.Event{Kind: core.EventPresence, ChatID: "u" + fmt.Sprint(u.UserID), On: s.online, At: s.last, Text: s.about})
 		}
 	case *tg.UpdateUserTyping:
 		a.typing("u"+fmt.Sprint(u.UserID), &tg.PeerUser{UserID: u.UserID}, u.Action)
@@ -149,8 +149,13 @@ func (a *Adapter) setStatusLocked(userID int64, s tg.UserStatusClass) {
 		a.seen[userID] = presence{online: true}
 	case *tg.UserStatusOffline:
 		a.seen[userID] = presence{last: time.Unix(int64(s.WasOnline), 0)}
-	case *tg.UserStatusRecently, *tg.UserStatusLastWeek, *tg.UserStatusLastMonth:
-		a.seen[userID] = presence{} // hidden by the person's privacy settings
+	// The person's privacy settings hide the time itself.
+	case *tg.UserStatusRecently:
+		a.seen[userID] = presence{about: "last seen recently"}
+	case *tg.UserStatusLastWeek:
+		a.seen[userID] = presence{about: "last seen within a week"}
+	case *tg.UserStatusLastMonth:
+		a.seen[userID] = presence{about: "last seen within a month"}
 	}
 }
 

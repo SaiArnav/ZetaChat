@@ -68,3 +68,27 @@ func TestTelegramReadsOlderMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// An answer to something far back still says what it is about.
+func TestQuotesFromOutsideThePage(t *testing.T) {
+	mia := []tg.UserClass{&tg.User{ID: 5, AccessHash: 55, FirstName: "Mia"}}
+	peer := &tg.PeerUser{UserID: 5}
+	a := online(t, &fakeServer{answer: func(req bin.Encoder) (bin.Encoder, error) {
+		switch r := req.(type) {
+		case *tg.MessagesGetHistoryRequest:
+			return &tg.MessagesMessages{Users: mia, Messages: []tg.MessageClass{
+				&tg.Message{ID: 900, PeerID: peer, Message: "yes", ReplyTo: &tg.MessageReplyHeader{ReplyToMsgID: 3}}}}, nil
+		case *tg.MessagesGetMessagesRequest:
+			if len(r.ID) != 1 || r.ID[0].(*tg.InputMessageID).ID != 3 {
+				t.Error("asked for", r.ID)
+			}
+			return &tg.MessagesMessages{Users: mia, Messages: []tg.MessageClass{&tg.Message{ID: 3, PeerID: peer, Message: "coming?"}}}, nil
+		}
+		return nil, nil
+	}})
+	a.refreshPeers(mia, nil)
+	ms, err := a.Messages("u5")
+	if err != nil || len(ms) != 1 || ms[0].ReplyTo.Sender != "Mia" || ms[0].ReplyTo.Text != "coming?" {
+		t.Fatalf("%+v %v", ms, err)
+	}
+}

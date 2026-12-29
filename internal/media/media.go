@@ -62,6 +62,9 @@ func Inspect(path string) (Info, error) {
 	in.Mime = http.DetectContentType(head)
 	ext := strings.ToLower(filepath.Ext(path))
 	switch {
+	case in.Mime == "image/webp" && isSticker(head, st.Size()):
+		in.Kind, in.Width, in.Height = core.KindSticker, stickerSize, stickerSize
+		in.Animated = head[12+3] == 'X' && head[20]&2 != 0
 	case strings.HasPrefix(in.Mime, "image/"):
 		cfg, _, err := image.DecodeConfig(rewind(f))
 		if err != nil || cfg.Width*cfg.Height > maxPixels {

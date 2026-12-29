@@ -186,3 +186,23 @@ func TestUnlinkedConnectNeedsLinkWithoutQR(t *testing.T) {
 	default:
 	}
 }
+
+func TestStickerIsSentAsSticker(t *testing.T) {
+	const p = "../../internal/media/testdata/sticker.webp"
+	var kind whatsmeow.MediaType
+	msg, att, err := buildMedia(p, "", nil, fakeUpload(&kind))
+	if x := msg.GetStickerMessage(); err != nil || x.GetWidth() != 512 || x.GetMimetype() != "image/webp" || kind != whatsmeow.MediaImage || att.Kind != core.KindSticker {
+		t.Fatal(msg, kind, err)
+	}
+	// A sticker cannot carry text, so with text it is a photo.
+	if msg, _, err = buildMedia(p, "look", nil, fakeUpload(&kind)); err != nil || msg.GetImageMessage().GetCaption() != "look" {
+		t.Fatal(msg, err)
+	}
+}
+
+func TestGIFIsNamed(t *testing.T) {
+	_, atts := extractContent(&waE2E.Message{VideoMessage: &waE2E.VideoMessage{GifPlayback: proto.Bool(true)}})
+	if len(atts) != 1 || !atts[0].Animated || (core.Message{Attachments: atts}).Preview() != "GIF" {
+		t.Fatal(atts)
+	}
+}

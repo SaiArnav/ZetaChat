@@ -226,6 +226,9 @@ func TestLiveUpdatesBecomeEvents(t *testing.T) {
 	if ev.Kind != core.EventPresence || ev.On || ev.At.Unix() != 100 {
 		t.Fatalf("presence: %+v", ev)
 	}
+	if ev = push(&tg.UpdateUserStatus{UserID: 5, Status: &tg.UserStatusRecently{}}); ev.On || ev.Text != "last seen recently" {
+		t.Fatalf("presence: %+v", ev)
+	}
 	ev = push(&tg.UpdateEditMessage{Message: &tg.Message{ID: 9, PeerID: &tg.PeerUser{UserID: 5}, Message: "new", EditDate: 5}})
 	if ev.Kind != core.EventEdited || ev.Text != "new" {
 		t.Fatalf("edit: %+v", ev)
@@ -307,5 +310,42 @@ func TestMarkChannelReadUsesReadHistory(t *testing.T) {
 	r, ok := f.calls[0].(*tg.ChannelsReadHistoryRequest)
 	if !ok || r.MaxID != 15 {
 		t.Fatalf("%#v", f.calls[0])
+	}
+}
+
+func TestStickerIsSentAsSticker(t *testing.T) {
+	const p = "../../internal/media/testdata/sticker.webp"
+	f := &fakeServer{}
+	if _, err := online(t, f).Deliver(core.Outgoing{ChatID: "u5", ClientID: "c", Attachment: p}); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := sentMedia(t, f).Media.(*tg.InputMediaUploadedDocument)
+	if !ok || d.MimeType != "image/webp" {
+		t.Fatalf("%+v", d)
+	}
+	sticker := false
+	for _, at := range d.Attributes {
+		_, is := at.(*tg.DocumentAttributeSticker)
+		sticker = sticker || is
+	}
+	if !sticker {
+		t.Fatal(d.Attributes)
+	}
+	// A sticker cannot carry text, so with text it is a photo.
+	f = &fakeServer{}
+	if _, err := online(t, f).Deliver(core.Outgoing{ChatID: "u5", ClientID: "c", Text: "look", Attachment: p}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sentMedia(t, f).Media.(*tg.InputMediaUploadedPhoto); !ok {
+		t.Fatal("not a photo")
+	}
+}
+
+func TestGIFIsNamed(t *testing.T) {
+	atts := attachments(&tg.MessageMediaDocument{Document: &tg.Document{MimeType: "video/mp4",
+		Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeAnimated{}, &tg.DocumentAttributeVideo{W: 10, H: 10}}}})
+	if len(atts) != 1 || !atts[0].Animated || atts[0].Kind != core.KindVideo || atts[0].FileName != "gif.mp4" ||
+		(core.Message{Attachments: atts}).Preview() != "GIF" {
+		t.Fatalf("%+v", atts)
 	}
 }

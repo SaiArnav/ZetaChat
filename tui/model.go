@@ -342,6 +342,9 @@ func (m *Model) chatStatus(c core.Chat) (s string, good bool) {
 		if !ev.At.IsZero() {
 			return "last seen " + shortTime(ev.At, m.now()), false
 		}
+		if ev.Text != "" {
+			return ev.Text, false
+		}
 		return "away", false
 	}
 	if c.Phone == (rowView{chat: c}).name() {
@@ -383,6 +386,15 @@ func (m *Model) reload() {
 			}
 		}
 		msgs = append(msgs, w)
+	}
+	for i := range msgs {
+		if q := msgs[i].ReplyTo; q != nil && q.Sender == "" {
+			if o, ok := m.store.Message(cv.chat.Platform, cv.chat.ID, q.ID); ok {
+				if q.Sender = (msgView{m: o}).name(); q.Text == "" {
+					q.Text = o.Preview()
+				}
+			}
+		}
 	}
 	cv.msgs, cv.picked = msgs, -1
 	for i := range msgs {

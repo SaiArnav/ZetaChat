@@ -54,6 +54,9 @@ func (m *Model) msgActions(q core.Message) []msgAction {
 	if _, ok := a.(core.Reactor); ok {
 		add("react", "React", func() tea.Cmd { return m.askReaction(q) })
 	}
+	if q.ReplyTo != nil && q.ReplyTo.ID != "" {
+		add("", "Go to the message it answers", func() tea.Cmd { return m.jump(m.openKey(), q.ReplyTo.ID) })
+	}
 	if len(q.Attachments) > 0 {
 		if t := m.transfers[mediaKey(q)]; t != nil && t.failed == "" {
 			add("stop", "Stop the download", func() tea.Cmd { return m.stopTransfer(q) })

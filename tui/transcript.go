@@ -85,6 +85,9 @@ func mediaTitle(a core.Attachment) string {
 	case core.KindPhoto:
 		return "Photo"
 	case core.KindVideo:
+		if a.Animated {
+			return "GIF"
+		}
 		return "Video"
 	case core.KindVoice:
 		return "Voice message"
