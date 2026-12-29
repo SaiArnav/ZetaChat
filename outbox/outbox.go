@@ -169,10 +169,19 @@ func (w *Worker) Process(ctx context.Context) []Result {
 // AdapterSender builds a Sender from a platform adapter. sent, when given,
 // receives the delivered message with its real platform ID.
 func AdapterSender(a core.LiveMessenger, sent ...func(core.Message)) Sender {
+	return ProgressSender(a, nil, sent...)
+}
+
+// ProgressSender also tells how much of an item's attachment is sent.
+func ProgressSender(a core.LiveMessenger, progress func(id string, done, total int64), sent ...func(core.Message)) Sender {
 	return func(ctx context.Context, it storage.OutboxItem) error {
 		if d, ok := a.(core.Deliverer); ok {
-			m, err := d.Deliver(core.Outgoing{ChatID: it.ChatID, Text: it.Text, ClientID: it.ID,
-				Attachment: it.Attachment, ReplyTo: it.ReplyTo, Mentions: it.Mentions})
+			o := core.Outgoing{ChatID: it.ChatID, Text: it.Text, ClientID: it.ID,
+				Attachment: it.Attachment, ReplyTo: it.ReplyTo, Mentions: it.Mentions}
+			if progress != nil && it.Attachment != "" {
+				o.Progress = func(done, total int64) { progress(it.ID, done, total) }
+			}
+			m, err := d.Deliver(o)
 			if err == nil {
 				m.ClientID = it.ID
 				for _, f := range sent {

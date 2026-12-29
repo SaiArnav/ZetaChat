@@ -252,11 +252,21 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		same := prev != nil && prev.Out == m.Out && prev.Sender.ID == m.Sender.ID && prev.Sender.DisplayName == m.Sender.DisplayName &&
 			m.Timestamp.Sub(prev.Timestamp) < groupWithin
 		out = append(out, item{id: m.ID, idx: i, msg: &msgView{
-			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now, move: cv.moves[mediaKey(*m)],
+			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now, move: cv.move(m),
 		}})
 		prev = m
 	}
 	return out
+}
+
+func (cv *conversation) move(m *core.Message) *transfer {
+	if t := cv.moves[mediaKey(*m)]; t != nil {
+		return t
+	}
+	if cv.sending != nil && (m.Status == core.StatusSending || m.Status == core.StatusQueued) {
+		return cv.sending.get(m.ClientID)
+	}
+	return nil
 }
 
 func (cv *conversation) height(s skin, w int, it item) int {

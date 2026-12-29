@@ -68,7 +68,8 @@ Then type your phone number, the code Telegram sends you and, if you set one, yo
 ## Local
 
 Press `4`. People who run ZetaChat on the same Wi-Fi or hotspot appear by themselves, with no internet and no
-account. Messages and files are encrypted between the two computers. `r` looks again.
+account. Messages and files (up to 1 GB) are encrypted between the two computers. A file that was interrupted goes
+on where it stopped. `r` looks again.
 
 If nobody appears: office and campus Wi-Fi often keeps devices apart, and so do VPNs; a phone hotspot helps.
 Allow ZetaChat on **private** networks when Windows Firewall asks, and local network access on macOS.

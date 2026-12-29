@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -230,11 +231,16 @@ func (m *Model) markRead() tea.Cmd {
 // deliver sends what is due.
 func (m *Model) deliver() tea.Cmd {
 	w := m.worker
-	return func() tea.Msg {
+	work := func() tea.Msg {
 		rs := w.Process(m.ctx)
 		items, err := m.store.ListOutbox()
 		return sentMsg{rs, items, err}
 	}
+	if items, _ := m.store.ListOutbox(); !slices.ContainsFunc(items, func(it storage.OutboxItem) bool { return it.Attachment != "" }) {
+		return work
+	}
+	m.delivering = true
+	return tea.Batch(work, m.watchTransfers())
 }
 
 func (m *Model) sendTyping(on bool) tea.Cmd {

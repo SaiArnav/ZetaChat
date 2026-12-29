@@ -97,7 +97,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	}
 	var res tg.UpdatesClass
 	if o.Attachment != "" {
-		opt, att, err := buildMedia(ctx, raw, o.Attachment, o.FileName(), a.styled(o.Text, o.Mentions))
+		opt, att, err := buildMedia(ctx, raw, o.Attachment, o.FileName(), o.Progress, a.styled(o.Text, o.Mentions))
 		if err != nil {
 			return core.Message{}, plain(err)
 		}
@@ -183,7 +183,7 @@ func (a *Adapter) styled(text string, mentions []core.Mention) []message.StyledT
 
 // buildMedia uploads a file and picks the message type the receiving app
 // shows inline: photo, video, music, voice note, GIF, or plain file.
-func buildMedia(ctx context.Context, raw *tg.Client, path, name string, caption []message.StyledTextOption) (message.MediaOption, core.Attachment, error) {
+func buildMedia(ctx context.Context, raw *tg.Client, path, name string, tell progress, caption []message.StyledTextOption) (message.MediaOption, core.Attachment, error) {
 	in, err := media.Inspect(path)
 	if err != nil {
 		return nil, core.Attachment{}, err
@@ -193,7 +193,7 @@ func buildMedia(ctx context.Context, raw *tg.Client, path, name string, caption 
 	if in.Size > maxUpload {
 		return nil, att, fmt.Errorf("unsupported: file is larger than %d MB", maxUpload>>20)
 	}
-	up := uploader.NewUploader(raw).WithPartSize(uploader.MaximumPartSize)
+	up := uploader.NewUploader(raw).WithPartSize(uploader.MaximumPartSize).WithProgress(tell)
 	photo := in.Kind == core.KindPhoto && !in.Animated && in.Size <= maxPhoto &&
 		in.Width+in.Height <= 10000 && in.Width <= 20*in.Height && in.Height <= 20*in.Width
 	if photo {
@@ -276,31 +276,54 @@ func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID strin
 	return nil, fmt.Errorf("the message no longer exists on Telegram")
 }
 
-// Download saves an attachment to path.
+// Download saves an attachment to path. References to files expire, so the
+// message is read again first, and once more if that was too late.
 func (a *Adapter) Download(ctx context.Context, m core.Message, _ core.Attachment, path string) error {
 	raw, err := a.api()
 	if err != nil {
 		return err
 	}
+	for try := 0; ; try++ {
+		loc, err := a.location(ctx, raw, m)
+		if err != nil {
+			return plain(err)
+		}
+		_, err = downloader.NewDownloader().Download(raw, loc).WithThreads(4).ToPath(ctx, path)
+		if e, ok := tgerr.As(err); ok && strings.HasPrefix(e.Type, "FILE_REFERENCE") {
+			if try == 0 {
+				continue
+			}
+			return plainErr{"Telegram did not give access to this file. Open the chat again, then try once more", err}
+		}
+		return plain(err)
+	}
+}
+
+func (a *Adapter) location(ctx context.Context, raw *tg.Client, m core.Message) (tg.InputFileLocationClass, error) {
 	msg, err := a.fetch(ctx, raw, m.ChatID, m.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var loc tg.InputFileLocationClass
 	switch md := msg.Media.(type) {
 	case *tg.MessageMediaPhoto:
 		if p, ok := md.Photo.(*tg.Photo); ok {
 			typ, _, _, _ := largest(p.Sizes)
-			loc = &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: typ}
+			return &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: typ}, nil
 		}
 	case *tg.MessageMediaDocument:
 		if d, ok := md.Document.(*tg.Document); ok {
-			loc = &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}
+			return &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}, nil
 		}
 	}
-	if loc == nil {
-		return fmt.Errorf("Telegram no longer has this file")
+	return nil, plainErr{"Telegram no longer has this file", nil}
+}
+
+// progress passes the uploader's steps on.
+type progress func(done, total int64)
+
+func (p progress) Chunk(_ context.Context, s uploader.ProgressState) error {
+	if p != nil {
+		p(s.Uploaded, s.Total)
 	}
-	_, err = downloader.NewDownloader().Download(raw, loc).ToPath(ctx, path)
-	return plain(err)
+	return nil
 }

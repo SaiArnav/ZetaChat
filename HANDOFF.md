@@ -12,9 +12,9 @@ starts with its number.
 
 | Step | State |
 |---|---|
-| 1.1 Sharp pictures: sixel, Kitty, iTerm2, finer blocks; viewer with zoom, pan, next, previous | done, fakes + sixel seen in a real xterm; Windows Terminal not seen |
-| 1.2 Downloads (`tui/transfer.go`): progress, `x` stops, `o` tries again, `S` saves in a chosen folder, plain errors, log lines without addresses | done, fakes |
-| 1.3 Telegram expired references, WhatsApp re-upload, Local resume | not started |
+| 1.1 Sharp pictures: sixel, Kitty, iTerm2, finer blocks; viewer with zoom, pan, next, previous | done, fakes + sixel seen in a real xterm; Windows Terminal not seen (`20aee46`) |
+| 1.2 Downloads (`tui/transfer.go`): progress, `x` stops, `o` tries again, `S` saves in a chosen folder, plain errors, log lines without addresses | done, fakes (`82b93d5`) |
+| 1.3 Telegram reads an expired reference again once; WhatsApp asks the phone to upload again (`download`, `askPhone`); Local sends files up to 1 GB in checked parts and goes on where it stopped (`adapters/local/file.go`); progress while sending (Telegram, Local) | done, fakes; both computers need this version for big Local files |
 | 1.4 Small previews in the chat, video poster frames | not started |
 | 1.5 Photos are sent as photos, with captions: audit | not started |
 | 2.1 Profile photos: cache, services, everywhere in the interface | not started |

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,9 +13,12 @@ import (
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waMmsRetry"
 	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
@@ -421,7 +425,7 @@ func (a *Adapter) outgoingContext(o core.Outgoing, out *core.Message) (*waE2E.Co
 }
 
 // Download fetches and decrypts an attachment.
-func (a *Adapter) Download(ctx context.Context, _ core.Message, att core.Attachment, path string) error {
+func (a *Adapter) Download(ctx context.Context, q core.Message, att core.Attachment, path string) error {
 	raw, err := base64.StdEncoding.DecodeString(att.Ref)
 	if err != nil || len(raw) == 0 {
 		return errors.New("this file was received before ZetaChat could download files. Open it on your phone")
@@ -434,15 +438,111 @@ func (a *Adapter) Download(ctx context.Context, _ core.Message, att core.Attachm
 	if err != nil {
 		return err
 	}
-	data, err := client.DownloadAny(ctx, &m)
+	return a.download(ctx, client, q, &m, path)
+}
+
+// mediaClient is the part of whatsmeow that downloads need.
+type mediaClient interface {
+	DownloadToFile(ctx context.Context, msg whatsmeow.DownloadableMessage, file whatsmeow.File) error
+	SendMediaRetryReceipt(ctx context.Context, message *types.MessageInfo, mediaKey []byte) error
+}
+
+// phoneWait is how long a phone gets to upload a file again.
+var phoneWait = 45 * time.Second
+
+func downloadable(m *waE2E.Message) whatsmeow.DownloadableMessage {
+	switch {
+	case m.ImageMessage != nil:
+		return m.ImageMessage
+	case m.VideoMessage != nil:
+		return m.VideoMessage
+	case m.AudioMessage != nil:
+		return m.AudioMessage
+	case m.DocumentMessage != nil:
+		return m.DocumentMessage
+	case m.StickerMessage != nil:
+		return m.StickerMessage
+	}
+	return nil
+}
+
+// download gets a file. WhatsApp's servers keep files for some weeks; after
+// that the user's own phone is asked to upload it once more.
+func (a *Adapter) download(ctx context.Context, client mediaClient, q core.Message, m *waE2E.Message, path string) error {
+	dm := downloadable(m)
+	if dm == nil {
+		return errors.New("this kind of file cannot be downloaded")
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_RDWR, 0o600)
 	if err != nil {
-		var httpErr whatsmeow.DownloadHTTPError
-		if errors.As(err, &httpErr) && (httpErr.StatusCode == 403 || httpErr.StatusCode == 404 || httpErr.StatusCode == 410) {
-			return errors.New("WhatsApp no longer stores this file. Open it on your phone")
-		}
 		return err
 	}
-	return os.WriteFile(path, data, 0o600)
+	defer f.Close()
+	err = client.DownloadToFile(ctx, dm, f)
+	var gone whatsmeow.DownloadHTTPError
+	if !errors.As(err, &gone) || gone.StatusCode != 403 && gone.StatusCode != 404 && gone.StatusCode != 410 {
+		return offline(err)
+	}
+	fresh, err := a.askPhone(ctx, client, q, dm.GetMediaKey())
+	if err != nil {
+		return err
+	}
+	r := dm.(proto.Message).ProtoReflect()
+	r.Set(r.Descriptor().Fields().ByName("directPath"), protoreflect.ValueOfString(fresh))
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if err := f.Truncate(0); err != nil {
+		return err
+	}
+	if err := client.DownloadToFile(ctx, dm, f); err != nil {
+		return fmt.Errorf("your phone sent the file again, but it did not arrive: %w", offline(err))
+	}
+	return nil
+}
+
+// askPhone returns the new place of a file.
+func (a *Adapter) askPhone(ctx context.Context, client mediaClient, q core.Message, key []byte) (string, error) {
+	chat, err := parseJID(strings.TrimPrefix(q.ChatID, chatIDPrefix))
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimPrefix(q.ID, chatIDPrefix)
+	info := &types.MessageInfo{ID: types.MessageID(id), MessageSource: types.MessageSource{Chat: chat, IsFromMe: q.Out, IsGroup: chat.Server == types.GroupServer}}
+	info.Sender, _ = parseJID(q.Sender.ID)
+	answer := make(chan *events.MediaRetry, 1)
+	a.mu.Lock()
+	if a.retries == nil {
+		a.retries = map[string]chan *events.MediaRetry{}
+	}
+	a.retries[id] = answer
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		delete(a.retries, id)
+		a.mu.Unlock()
+	}()
+	if err := client.SendMediaRetryReceipt(ctx, info, key); err != nil {
+		return "", offline(err)
+	}
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(phoneWait):
+		return "", errors.New("WhatsApp no longer stores this file and your phone did not answer. Open WhatsApp on the phone")
+	case e := <-answer:
+		n, err := whatsmeow.DecryptMediaRetryNotification(e, key)
+		if errors.Is(err, whatsmeow.ErrMediaNotAvailableOnPhone) || err == nil && n.GetResult() == waMmsRetry.MediaRetryNotification_NOT_FOUND {
+			return "", errors.New("WhatsApp and your phone no longer have this file")
+		}
+		if err != nil {
+			return "", fmt.Errorf("your phone could not send the file again: %w", err)
+		}
+		if n.GetResult() != waMmsRetry.MediaRetryNotification_SUCCESS || n.GetDirectPath() == "" {
+			return "", errors.New("your phone could not send the file again")
+		}
+		return n.GetDirectPath(), nil
+	}
 }
 
 // online returns the client, or core.ErrOffline when sending cannot work.

@@ -1,0 +1,106 @@
+package whatsapp
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waMmsRetry"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"go.mau.fi/whatsmeow/util/gcmutil"
+	"go.mau.fi/whatsmeow/util/hkdfutil"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/SaiArnav/ZetaChat/core"
+)
+
+// fakeMedia is a WhatsApp whose servers have thrown the file away.
+type fakeMedia struct {
+	a      *Adapter
+	paths  []string
+	asked  *types.MessageInfo
+	answer func(id string, key []byte) *events.MediaRetry
+}
+
+func (f *fakeMedia) DownloadToFile(_ context.Context, m whatsmeow.DownloadableMessage, to whatsmeow.File) error {
+	f.paths = append(f.paths, m.GetDirectPath())
+	if m.GetDirectPath() != "/new" {
+		_, _ = to.Write([]byte("half a fi"))
+		return whatsmeow.ErrMediaDownloadFailedWith410
+	}
+	_, err := to.Write([]byte("photo"))
+	return err
+}
+
+func (f *fakeMedia) SendMediaRetryReceipt(_ context.Context, info *types.MessageInfo, key []byte) error {
+	f.asked = info
+	if f.answer != nil {
+		go f.a.onEvent(f.answer(string(info.ID), key))
+	}
+	return nil
+}
+
+func retryAnswer(t *testing.T, res waMmsRetry.MediaRetryNotification_ResultType, path string) func(string, []byte) *events.MediaRetry {
+	return func(id string, key []byte) *events.MediaRetry {
+		b, _ := proto.Marshal(&waMmsRetry.MediaRetryNotification{StanzaID: &id, DirectPath: &path, Result: res.Enum()})
+		iv := make([]byte, 12)
+		c, err := gcmutil.Encrypt(hkdfutil.SHA256(key, nil, []byte("WhatsApp Media Retry Notification"), 32), iv, b, []byte(id))
+		if err != nil {
+			t.Error(err)
+		}
+		return &events.MediaRetry{MessageID: types.MessageID(id), IV: iv, Ciphertext: c}
+	}
+}
+
+func expired(t *testing.T) (*Adapter, *fakeMedia, core.Message, *waE2E.Message, string) {
+	a, _ := liveAdapter(t)
+	m := core.Message{ID: chatIDPrefix + "M1", Platform: core.PlatformWhatsApp, ChatID: chatIDPrefix + "123@g.us", Sender: core.User{ID: "919876543210@s.whatsapp.net"}}
+	w := &waE2E.Message{ImageMessage: &waE2E.ImageMessage{DirectPath: proto.String("/old"), MediaKey: []byte("0123456789abcdef0123456789abcdef")}}
+	return a, &fakeMedia{a: a}, m, w, filepath.Join(t.TempDir(), "x.part")
+}
+
+func TestExpiredFileIsAskedFromThePhone(t *testing.T) {
+	a, f, m, w, to := expired(t)
+	f.answer = retryAnswer(t, waMmsRetry.MediaRetryNotification_SUCCESS, "/new")
+	if err := a.download(context.Background(), f, m, w, to); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(to); string(b) != "photo" {
+		t.Fatalf("%q", b)
+	}
+	if !f.asked.IsGroup || f.asked.Sender.User != "919876543210" || f.asked.ID != "M1" || f.asked.Chat.User != "123" {
+		t.Fatalf("asked for %+v", f.asked)
+	}
+	if len(a.retries) != 0 {
+		t.Fatal("still waiting for an answer")
+	}
+}
+
+func TestExpiredFileThePhoneNoLongerHas(t *testing.T) {
+	a, f, m, w, to := expired(t)
+	f.answer = retryAnswer(t, waMmsRetry.MediaRetryNotification_NOT_FOUND, "")
+	if err := a.download(context.Background(), f, m, w, to); err == nil || !strings.Contains(err.Error(), "phone no longer have this file") {
+		t.Fatal(err)
+	}
+	f.answer = func(id string, _ []byte) *events.MediaRetry {
+		return &events.MediaRetry{MessageID: types.MessageID(id), Error: &events.MediaRetryError{Code: 2}}
+	}
+	if err := a.download(context.Background(), f, m, w, to); err == nil || !strings.Contains(err.Error(), "phone no longer have this file") {
+		t.Fatal(err)
+	}
+}
+
+func TestPhoneThatDoesNotAnswer(t *testing.T) {
+	a, f, m, w, to := expired(t)
+	defer func(d time.Duration) { phoneWait = d }(phoneWait)
+	phoneWait = 20 * time.Millisecond
+	if err := a.download(context.Background(), f, m, w, to); err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Fatal(err)
+	}
+}

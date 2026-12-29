@@ -285,7 +285,7 @@ func (m *Model) useTelegram(id int, hash string) tea.Cmd {
 		m.job(func() { _ = old.Close() }) // it must let go of the session file first
 	}
 	m.plats[p], m.conn[p] = a, connState{}
-	send := map[core.Platform]outbox.Sender{p: outbox.AdapterSender(a, m.keepSent)}
+	send := map[core.Platform]outbox.Sender{p: m.sender(a)}
 	for q, s := range m.worker.Send {
 		if q != p {
 			send[q] = s

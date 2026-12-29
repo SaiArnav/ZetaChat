@@ -42,8 +42,9 @@ const (
 	RoomChatID   = chatPrefix + "room"
 	defaultDisc  = 47821
 	maxFrame     = 24 << 20 // 24 MiB encrypted frame cap (files included)
-	maxFile      = 16 << 20
-	maxPeers     = 500 // forged announcements must not grow the list forever
+	maxFile      = 1 << 30
+	maxInline    = 16 << 20 // what a ZetaChat without parts takes
+	maxPeers     = 500      // forged announcements must not grow the list forever
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
 	announceTick = 3 * time.Second
@@ -93,6 +94,7 @@ type Adapter struct {
 	opts  Options
 	store *storage.Store
 
+	fileMu     sync.Mutex // the files being received
 	mu         sync.Mutex
 	priv       *ecdh.PrivateKey
 	id         string
@@ -257,6 +259,7 @@ func (a *Adapter) run() {
 		return
 	}
 	a.restoreCache()
+	a.dropOldParts()
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", a.opts.TCPPort))
 	if err != nil {
 		a.fail(fmt.Errorf("local listen: %w", err))
@@ -520,10 +523,12 @@ type hello struct {
 	Pub  string `json:"pub"` // base64
 	Eph  string `json:"eph"` // base64 one-time key, new for every connection
 	TCP  int    `json:"tcp,omitempty"`
+	// Parts says that this side takes files in parts.
+	Parts bool `json:"parts,omitempty"`
 }
 
 type wireMsg struct {
-	Type     string `json:"type"` // "msg" | "event" | "ack"
+	Type     string `json:"type"` // "msg" | "part" | "event" | "ack"
 	ID       string `json:"id"`
 	Room     bool   `json:"room,omitempty"`
 	FromID   string `json:"from_id"`
@@ -532,7 +537,14 @@ type wireMsg struct {
 	TS       int64  `json:"ts"`
 	FileName string `json:"file_name,omitempty"`
 	Mime     string `json:"mime,omitempty"`
-	Data     string `json:"data,omitempty"` // base64 attachment bytes
+	Data     string `json:"data,omitempty"` // base64 attachment bytes, or a part of them
+
+	// Files in parts: where this part starts (in an answer: how much is
+	// there), the whole size, and the checksum.
+	Off   int64  `json:"off,omitempty"`
+	Total int64  `json:"total,omitempty"`
+	Sum   string `json:"sum,omitempty"`
+	Err   string `json:"err,omitempty"`
 
 	ReplyTo  *core.Quote    `json:"reply,omitempty"`
 	Mentions []core.Mention `json:"mentions,omitempty"`
@@ -620,7 +632,7 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 		return hello{}, nil, nil, err
 	}
 	a.mu.Lock()
-	me := hello{ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
+	me := hello{Parts: true, ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
 		Eph: base64.StdEncoding.EncodeToString(eph.PublicKey().Bytes())}
 	if a.tcpLn != nil {
 		me.TCP = a.tcpLn.Addr().(*net.TCPAddr).Port
@@ -697,15 +709,23 @@ func (a *Adapter) serveConn(conn net.Conn) {
 			continue
 		}
 		wm.FromID, wm.FromName = peerHello.ID, peerHello.Name
+		answer := wireMsg{Type: "ack", ID: wm.ID}
 		switch wm.Type {
 		case "msg":
-			a.receive(wm)
+			if err := a.receive(wm); err != nil {
+				answer.Err = err.Error()
+			}
+		case "part":
+			n, err := a.takePart(wm)
+			if answer.Off = n; err != nil {
+				answer.Err = err.Error()
+			}
 		case "event":
 			a.receiveEvent(wm)
 		default:
 			continue
 		}
-		ack, _ := json.Marshal(wireMsg{Type: "ack", ID: wm.ID})
+		ack, _ := json.Marshal(answer)
 		if writeFrame(conn, gcm, ack) != nil {
 			return
 		}
@@ -726,7 +746,7 @@ func (a *Adapter) inbound(h hello, conn net.Conn) {
 	a.learn(h.ID, h.Name, net.JoinHostPort(host, fmt.Sprint(h.TCP)), pub)
 }
 
-func (a *Adapter) receive(wm wireMsg) {
+func (a *Adapter) receive(wm wireMsg) error {
 	chatID := chatPrefix + wm.FromID
 	name := wm.FromName
 	group := false
@@ -748,11 +768,17 @@ func (a *Adapter) receive(wm wireMsg) {
 	dup := a.seen[msg.ID]
 	a.mu.Unlock()
 	if dup || len(msg.ID) > 100 {
-		return
+		return nil
 	}
-	if wm.Data != "" {
+	if wm.Sum != "" {
+		path, err := a.finishFile(wm)
+		if err != nil {
+			return err
+		}
+		msg.Attachments = []core.Attachment{attachment(path, safeFile(wm.FileName))}
+	} else if wm.Data != "" {
 		if data, err := base64.StdEncoding.DecodeString(wm.Data); err == nil {
-			dir := filepath.Join(a.opts.DataDir, "local-files")
+			dir := a.filesDir()
 			_ = os.MkdirAll(dir, 0o700)
 			safe := safeFile(wm.FileName)
 			path := filepath.Join(dir, peerID([]byte(wm.ID))+"-"+safe)
@@ -764,7 +790,7 @@ func (a *Adapter) receive(wm wireMsg) {
 	a.mu.Lock()
 	if a.seen[msg.ID] {
 		a.mu.Unlock()
-		return
+		return nil
 	}
 	a.seen[msg.ID] = true
 	c := a.ensureChatLocked(chatID, name, group)
@@ -783,6 +809,7 @@ func (a *Adapter) receive(wm wireMsg) {
 	case a.updates <- msg:
 	default:
 	}
+	return nil
 }
 
 // safeFile turns a name from the network into one that is safe in any folder
@@ -874,31 +901,34 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 		}
 	}
 	var atts []core.Attachment
+	var file *outFile
 	if o.Attachment != "" {
 		st, err := os.Stat(o.Attachment)
 		if err != nil {
 			return core.Message{}, fmt.Errorf("local: read attachment: %w", err)
 		}
 		if st.Size() > maxFile {
-			return core.Message{}, fmt.Errorf("unsupported: Local mode sends files up to %d MB", maxFile>>20)
+			return core.Message{}, fmt.Errorf("unsupported: Local mode sends files up to %d GB", maxFile>>30)
 		}
-		data, err := os.ReadFile(o.Attachment)
-		if err != nil {
+		if file, err = openOutFile(o.Attachment); err != nil {
 			return core.Message{}, fmt.Errorf("local: read attachment: %w", err)
 		}
 		wm.FileName = o.FileName()
-		wm.Data = base64.StdEncoding.EncodeToString(data)
 		atts = []core.Attachment{attachment(o.Attachment, wm.FileName)}
 	}
 	targets, err := a.targets(o.ChatID)
 	if err != nil {
 		return core.Message{}, err
 	}
-	payload, _ := json.Marshal(wm)
 	delivered := 0
 	var lastErr error
-	for _, p := range targets {
-		if err := a.deliver(p, payload, id, 15*time.Second); err != nil {
+	for i, p := range targets {
+		tell := func(done int64) {
+			if o.Progress != nil {
+				o.Progress((int64(i)*file.size+done)/int64(len(targets)), file.size)
+			}
+		}
+		if err := a.deliver(p, wm, file, tell, 15*time.Second); err != nil {
 			lastErr = err
 			continue
 		}
@@ -937,7 +967,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	return msg, nil
 }
 
-func (a *Adapter) deliver(p *peer, payload []byte, id string, limit time.Duration) error {
+func (a *Adapter) deliver(p *peer, wm wireMsg, file *outFile, tell func(done int64), limit time.Duration) error {
 	var conn net.Conn
 	var err error
 	if a.opts.Dial != nil {
@@ -956,20 +986,24 @@ func (a *Adapter) deliver(p *peer, payload []byte, id string, limit time.Duratio
 	if h.ID != p.ID { // the address now belongs to someone else
 		return errors.New("local: a different device answered")
 	}
-	// Room for slow Wi-Fi: at least 100 KB/s.
-	conn.SetDeadline(time.Now().Add(limit + time.Duration(len(payload)/100_000)*time.Second))
-	if err := writeFrame(conn, gcm, payload); err != nil {
-		return err
+	switch {
+	case file == nil:
+	case h.Parts:
+		if err := sendParts(conn, br, gcm, wm.ID, file, tell); err != nil {
+			return err
+		}
+		wm.Total, wm.Sum = file.size, file.sum
+	case file.size > maxInline:
+		return fmt.Errorf("unsupported: the ZetaChat on the other computer is older and takes files up to %d MB", maxInline>>20)
+	default:
+		data, err := os.ReadFile(file.path)
+		if err != nil {
+			return err
+		}
+		wm.Data = base64.StdEncoding.EncodeToString(data)
 	}
-	ackPayload, err := readFrame(br, gcm)
-	if err != nil {
-		return err
-	}
-	var ack wireMsg
-	if json.Unmarshal(ackPayload, &ack) != nil || ack.Type != "ack" || ack.ID != id {
-		return errors.New("local: bad ack")
-	}
-	return nil
+	_, err = ask(conn, br, gcm, wm, limit)
+	return err
 }
 
 // --- UDP broadcast discovery ---

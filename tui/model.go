@@ -60,6 +60,7 @@ type connState struct {
 
 type conversation struct {
 	moves    map[string]*transfer
+	sending  *sends
 	chat     core.Chat
 	msgs     []core.Message
 	limit    int
@@ -106,20 +107,22 @@ type Model struct {
 	view *viewer // a picture over everything
 	pics *loader
 
-	transfers map[string]*transfer // downloads by mediaKey
-	watching  bool
-	saveDir   string // where the last "save in a folder" went
-	rec       *recording
-	found     foundMsg
-	lastDir   string
-	noted     map[chatKey]time.Time // last notification
-	titled    string                // the window title now
-	open      *conversation
-	edit      editor
-	replyTo   *core.Message
-	editing   *core.Message
-	attached  string
-	drafts    map[chatKey]storage.Draft
+	transfers  map[string]*transfer // downloads by mediaKey
+	watching   bool
+	sending    *sends
+	delivering bool   // the outbox is sending files
+	saveDir    string // where the last "save in a folder" went
+	rec        *recording
+	found      foundMsg
+	lastDir    string
+	noted      map[chatKey]time.Time // last notification
+	titled     string                // the window title now
+	open       *conversation
+	edit       editor
+	replyTo    *core.Message
+	editing    *core.Message
+	attached   string
+	drafts     map[chatKey]storage.Draft
 
 	conn   map[core.Platform]connState
 	names  map[core.Platform]string
@@ -154,7 +157,7 @@ func New(o Options) *Model {
 		opt: o, set: o.Settings, store: o.Store, plats: o.Adapters, ctx: ctx, stop: stop,
 		home: true, plat: core.PlatformAll, focused: true, pet: newPet(o.Now()),
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
-		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{},
+		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{},
 	}
 	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)
@@ -162,7 +165,7 @@ func New(o Options) *Model {
 	m.applySettings()
 	m.worker = &outbox.Worker{Store: m.store, Send: map[core.Platform]outbox.Sender{}}
 	for p, a := range m.plats {
-		m.worker.Send[p] = outbox.AdapterSender(a, m.keepSent)
+		m.worker.Send[p] = m.sender(a)
 	}
 	_ = m.store.ResetSendingOutbox()
 	if d, err := m.store.Drafts(); err == nil {
@@ -397,7 +400,7 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 	m.editing = nil
 	m.dropRecording()
 	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
-	cv := &conversation{moves: m.transfers, chat: *c, limit: 100, picked: -1}
+	cv := &conversation{moves: m.transfers, sending: m.sending, chat: *c, limit: 100, picked: -1}
 	m.open = cv
 	m.reload()
 	cv.newCount = c.UnreadCount

@@ -89,6 +89,8 @@ type Adapter struct {
 	historyReq map[string]string
 	// groupFetch throttles async group-name lookups per chat.
 	groupFetch map[string]bool
+	// retries are the files that the phone was asked to upload again.
+	retries map[string]chan *events.MediaRetry
 	// nameRefreshTimer debounces bulk chat-name re-resolution.
 	nameRefreshTimer *time.Timer
 }
@@ -332,6 +334,17 @@ func (a *Adapter) onEvent(evt interface{}) {
 			// The sender's phone resends it; the real one replaces this.
 			a.onMessage(&events.Message{Info: e.Info, Message: &waE2E.Message{
 				Conversation: proto.String("Waiting for this message. Open WhatsApp on your phone if it does not appear.")}})
+		}
+
+	case *events.MediaRetry:
+		a.mu.Lock()
+		c := a.retries[string(e.MessageID)]
+		a.mu.Unlock()
+		if c != nil {
+			select {
+			case c <- e:
+			default: // answered twice
+			}
 		}
 
 	case *events.Receipt:

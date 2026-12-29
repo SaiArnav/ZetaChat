@@ -114,6 +114,8 @@ type Outgoing struct {
 	Attachment string // local file path, "" for text only
 	ReplyTo    string // ID of the quoted message
 	Mentions   []Mention
+	// Progress, when set, is told how much of the attachment is sent.
+	Progress func(done, total int64)
 }
 
 // FileName is the attachment's name without the ID that the outbox puts in

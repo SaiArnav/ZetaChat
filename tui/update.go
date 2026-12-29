@@ -277,6 +277,8 @@ func (m *Model) wake(p core.Platform, chatID string) tea.Cmd {
 }
 
 func (m *Model) onSent(s sentMsg) {
+	m.delivering = false
+	m.sending.clear()
 	waited := m.waited
 	m.setQueue(s.items, s.err)
 	for _, r := range s.results {

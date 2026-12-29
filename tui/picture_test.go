@@ -39,6 +39,7 @@ func photo(t *testing.T, w, h int) string {
 func (a *app) wait(what string, ok func() bool) {
 	a.t.Helper()
 	for i := 0; i < 400; i++ {
+		a.settle()
 		_ = a.m.View()
 		if ok() {
 			return
@@ -65,9 +66,7 @@ func viewing(t *testing.T, proto graphics.Protocol) (*app, *bytes.Buffer) {
 	a.open(wa, "mum")
 	a.addPhoto("big", photo(t, 1600, 1200))
 	a.keys("o")
-	if a.m.view == nil {
-		t.Fatalf("no picture\n%s", a.screen())
-	}
+	a.wait("the picture", func() bool { return a.m.view != nil })
 	return a, &out
 }
 

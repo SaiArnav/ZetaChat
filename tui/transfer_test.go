@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,17 +135,18 @@ func TestSaveToAFolderOfMyChoice(t *testing.T) {
 	a.typeText(filepath.Join(dir, "Family") + string(filepath.Separator))
 	a.mustShow("Save here", "2026")
 	a.keys("enter")
-	if _, err := os.Stat(filepath.Join(dir, "Family", "holiday.png")); err != nil {
-		t.Fatalf("%v\n%s", err, a.screen())
+	saved := func(name string) func() bool {
+		return func() bool { _, err := os.Stat(filepath.Join(dir, "Family", name)); return err == nil }
 	}
+	a.wait("the file", saved("holiday.png"))
 	// Also from the picture itself, and it starts where the last one went.
 	a.pickLast()
-	a.keys("o", "S")
+	a.keys("o")
+	a.wait("the picture", func() bool { return a.m.view != nil })
+	a.keys("S")
 	a.mustShow("Save here", "Family")
 	a.keys("enter")
-	if _, err := os.Stat(filepath.Join(dir, "Family", "holiday (1).png")); err != nil {
-		t.Fatal(err)
-	}
+	a.wait("the second file", saved("holiday (1).png"))
 }
 
 func TestNamelessFilesGetTheDate(t *testing.T) {
@@ -167,4 +169,34 @@ func TestLogLineHasReasonButNoAddressOrHome(t *testing.T) {
 	if !strings.Contains(got, "timeout") || !strings.Contains(got, "mmg.whatsapp.net") || strings.Contains(got, "SECRET") || strings.Contains(got, home) {
 		t.Fatal(got)
 	}
+}
+
+// slowSender reports how much of a file is sent, step by step.
+type slowSender struct {
+	*demo.Adapter
+	step chan int64
+}
+
+func (s *slowSender) Deliver(o core.Outgoing) (core.Message, error) {
+	for n := range s.step {
+		o.Progress(n, 100)
+	}
+	return s.Adapter.Deliver(o)
+}
+
+func TestSendingAFileShowsProgress(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	s := &slowSender{a.demo[core.PlatformLocal], make(chan int64)}
+	a.m.plats[core.PlatformLocal] = s
+	a.m.worker.Send[core.PlatformLocal] = a.m.sender(s)
+	a.open(core.PlatformLocal, a.m.chats[slices.IndexFunc(a.m.chats, func(c core.Chat) bool { return c.Platform == core.PlatformLocal })].ID)
+	f := filepath.Join(t.TempDir(), "film.bin")
+	_ = os.WriteFile(f, make([]byte, 100), 0o600)
+	a.m.attach(f)
+	a.m.focus = focusComposer
+	a.keys("enter")
+	s.step <- 37
+	a.wait("37%", func() bool { a.send(transferMsg{}); return strings.Contains(a.screen(), "Sending, 37%") })
+	close(s.step)
+	a.wait("sent", func() bool { a.settle(); a.m.reload(); return !strings.Contains(a.screen(), "Sending, ") })
 }

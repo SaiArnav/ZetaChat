@@ -2,7 +2,6 @@ package local
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sort"
 	"strings"
@@ -94,9 +93,8 @@ func (a *Adapter) tell(chatID string, wm wireMsg) error {
 		return err
 	}
 	wm.Type, wm.Room = "event", chatID == RoomChatID
-	payload, _ := json.Marshal(wm)
 	for _, p := range ps {
-		if e := a.deliver(p, payload, wm.ID, 5*time.Second); e != nil {
+		if e := a.deliver(p, wm, nil, nil, 5*time.Second); e != nil {
 			err = e
 		}
 	}

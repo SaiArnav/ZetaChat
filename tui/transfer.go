@@ -12,12 +12,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
+	"github.com/SaiArnav/ZetaChat/outbox"
 )
 
 // transfer is a download that is under way, or that failed. Services write to
@@ -25,6 +27,7 @@ import (
 type transfer struct {
 	part       string
 	got, total int64
+	out        bool // being sent
 	stop       context.CancelFunc
 	failed     string
 }
@@ -46,10 +49,45 @@ func (t *transfer) text() string {
 	if t.failed != "" {
 		return t.failed
 	}
+	if t.out {
+		return fmt.Sprintf("Sending, %d%% of %s", t.got*100/max(1, t.total), sizeText(t.total))
+	}
 	if t.total <= 0 {
 		return "Getting it, " + sizeText(t.got)
 	}
 	return fmt.Sprintf("Getting it, %d%% of %s", min(100, t.got*100/t.total), sizeText(t.total))
+}
+
+// sends is how much of the files on their way out is gone, by outbox ID. The
+// outbox works beside the interface.
+type sends struct {
+	mu sync.Mutex
+	m  map[string]*transfer
+}
+
+func (s *sends) set(id string, done, total int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m == nil {
+		s.m = map[string]*transfer{}
+	}
+	s.m[id] = &transfer{out: true, got: done, total: total}
+}
+
+func (s *sends) get(id string) *transfer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.m[id]
+}
+
+func (s *sends) clear() {
+	s.mu.Lock()
+	s.m = nil
+	s.mu.Unlock()
+}
+
+func (m *Model) sender(a core.LiveMessenger) outbox.Sender {
+	return outbox.ProgressSender(a, m.sending.set, m.keepSent)
 }
 
 func (m *Model) running() int {
@@ -183,7 +221,7 @@ func (m *Model) onTransfers() tea.Cmd {
 			t.got = st.Size()
 		}
 	}
-	if m.running() == 0 {
+	if m.running() == 0 && !m.delivering {
 		return nil
 	}
 	return m.watchTransfers()
