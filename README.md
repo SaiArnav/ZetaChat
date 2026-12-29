@@ -14,8 +14,9 @@ The pictures show the built-in sample data (`zetachat --demo`).
 
 ## State of this version
 
-Everything below is tested with pretend services. Showing a real WhatsApp code works. **Linking a real
-WhatsApp or Telegram account, and Local between two computers, have not been tested yet.**
+Seen working with a real account, on Windows on 2026-12-29: linking WhatsApp, its chat list, history, unread
+counts and reactions. **Everything else has only been tested with pretend services**: Telegram, Local between
+two computers, and the newer pictures, downloads, profile photos and emoji.
 [HANDOFF.md](HANDOFF.md) lists exactly what was and was not tested.
 
 ## Run it
@@ -83,13 +84,17 @@ Allow ZetaChat on **private** networks when Windows Firewall asks, and local net
 | `1` to `4`, arrows, enter | open Inbox, Telegram, WhatsApp, Local |
 | tab | chat list or message box |
 | enter, alt+enter | send, new line |
-| up, in an empty message box | pick a message; then `r` reply, `+` react, `o` open, `s` save, `c` copy, `f` forward, `e` edit, `d` delete |
+| up, in an empty message box | pick a message; then `r` reply, `+` react, `o` open, `s` save, `S` save in another folder, `x` stop a download, `c` copy, `f` forward, `e` edit, `d` delete |
 | ctrl+f | search all messages on this computer |
 | ctrl+o, or drop a file on the window | send a file or photo |
+| ctrl+t, or `:tada:` while writing | any emoji; tab completes a code that you began |
 | ctrl+r | record a voice message (needs `ffmpeg`) |
-| `u`, `/` in the chat list | unread or groups only, find a chat |
+| `u`, `/`, `P` in the chat list | unread or groups only, find a chat, show the profile photo |
 | `,` | settings |
 | ctrl+g, ctrl+c | home, quit |
+
+In an open photo: `+` and `-` zoom, arrows move, `0` fits, `n` and `p` next and previous, `s` or `S` save, `o` opens it
+in another program. Programs and scripts that someone sends are only ever saved, never started.
 
 In the message box: `/theme`, `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`, `/help`.
 
@@ -101,6 +106,16 @@ Three themes, Aurora, Ledger and Frame, each dark and light, and three penguins,
 
 ![Themes](docs/images/themes.png)
 
+## Photos
+
+Photos are sharp in terminals that can show pictures, such as Windows Terminal 1.22 or newer, iTerm2, WezTerm, Kitty,
+foot and xterm with sixel (so far seen only in xterm). Elsewhere, and inside tmux or screen, ZetaChat draws them with coloured blocks, which
+is coarse; `o` in the photo opens the original. To choose yourself, set `ZETACHAT_GRAPHICS` to `sixel`, `kitty`, `iterm2`
+or `blocks`. The setting "Photos inside chats" turns the small ones off. Video posters need `ffmpeg`.
+
+Profile photos come from each service. Whoever has none, or hides it from you, keeps coloured initials. The one that
+people nearby see is under Settings, "My photo in Local".
+
 ## Where things are kept
 
 Everything is in the folder `.zetachat` in your home folder, and readable only by you:
@@ -110,6 +125,7 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | `whatsapp.db`, `sessions/telegram.json` | your sign-ins. **Never share these** |
 | `.env` | the Telegram keys |
 | `cache.db` | chats and messages |
+| `faces` | profile photos |
 | `settings.json` | settings |
 | `zetachat.log` | log. Read it before sharing; it can contain phone numbers |
 
