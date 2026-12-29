@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,6 +24,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/applog"
+	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/internal/notify"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -96,7 +98,10 @@ func runUI(demoMode bool) error {
 	if !set.Welcomed && !termenv.HasDarkBackground() {
 		set.Mode = "light" // what the first-run picker starts with
 	}
-	opt := tui.Options{Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
+	// Asks the terminal questions, so before anything else reads its answers.
+	screen := graphics.Open(os.Stdin, os.Stdout)
+	log.Printf("pictures: %v, cell %dx%d", screen.Proto, screen.CellW, screen.CellH)
+	opt := tui.Options{Screen: screen.Screen, Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
 	if !demoMode {
 		opt.Notify = notify.Send
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
@@ -107,7 +112,7 @@ func runUI(demoMode bool) error {
 			model.Warn(w)
 		}
 	}
-	_, err = tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
+	_, err = tea.NewProgram(model, tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
 	return err
 }
 

@@ -108,7 +108,11 @@ func (m *Model) drawScreen() *Canvas {
 		if m.finding || m.listQuery != "" {
 			r := Rect{g.ListHead.X + 1, g.ListHead.Y, g.ListHead.W - 2, 1}
 			c.fill(r, t.Raised)
-			n := c.text(r.X+1, r.Y, "Find: "+m.listQuery, fg(t.Text))
+			q := m.listQuery
+			for width(q) > r.W-9 { // the end is what is being typed
+				q = string([]rune(q)[1:])
+			}
+			n := c.text(r.X+1, r.Y, "Find: "+q, fg(t.Text))
 			if m.finding {
 				c.text(r.X+1+n, r.Y, " ", Style{BG: t.Accent, Mark: true})
 			}
@@ -326,7 +330,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	var hs []hint
 	switch {
 	case m.view != nil:
-		hs = []hint{{"o", "open in another program"}, {"s", "save"}, {"esc", "close"}}
+		hs = []hint{{"esc", "close"}, {"+ -", "zoom"}, {"arrows", "move"}, {"0", "fit"}, {"n p", "next, previous"}, {"s", "save"}, {"o", "open in another program"}}
 	case m.link != nil:
 		hs = m.link.hints()
 	case m.home:

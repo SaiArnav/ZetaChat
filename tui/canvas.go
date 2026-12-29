@@ -49,6 +49,7 @@ type cell struct {
 	s    string // one grapheme; "" continues the wide cell to the left
 	st   Style
 	wide bool
+	pic  int // number of the picture shown here, 0 = none
 }
 
 type Rect struct{ X, Y, W, H int }
@@ -96,6 +97,7 @@ type Canvas struct {
 	clip  Rect
 	zones []Zone
 	mono  bool
+	pics  []placed
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {
@@ -171,6 +173,7 @@ func (c *Canvas) dim(r Rect, to Color, t float64) {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			p := &c.cells[y*c.W+x]
+			p.pic = 0
 			p.st.BG = mix(p.st.BG, to, t)
 			if p.st.FG != 0 {
 				p.st.FG = mix(p.st.FG, to, t)
@@ -429,6 +432,7 @@ func (c *Canvas) encode(p termenv.Profile) string {
 			jump = cl.wide || len(cl.s) > 4
 		}
 		b.WriteString("\x1b[0m")
+		b.WriteString(c.strips(y))
 	}
 	return b.String()
 }

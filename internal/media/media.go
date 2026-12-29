@@ -181,10 +181,23 @@ func atLeast1(n int) int {
 }
 
 // Scale draws im into a w×h image on white, so transparency stays legible.
-func Scale(im image.Image, w, h int) *image.RGBA {
+func Scale(im image.Image, w, h int) *image.RGBA { return ScalePart(im, im.Bounds(), w, h) }
+
+// ScalePart resizes a part of a picture. Every pixel counts: a resize that
+// skips pixels makes text in a photo unreadable.
+func ScalePart(im image.Image, part image.Rectangle, w, h int) *image.RGBA {
+	return scale(xdraw.BiLinear, im, part, w, h)
+}
+
+// Rough is quick and coarse, for what is replaced a moment later.
+func Rough(im image.Image, part image.Rectangle, w, h int) *image.RGBA {
+	return scale(xdraw.ApproxBiLinear, im, part, w, h)
+}
+
+func scale(by xdraw.Scaler, im image.Image, part image.Rectangle, w, h int) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(out, out.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
-	xdraw.ApproxBiLinear.Scale(out, out.Bounds(), im, im.Bounds(), draw.Over, nil)
+	by.Scale(out, out.Bounds(), im, part, draw.Over, nil)
 	return out
 }
 

@@ -18,7 +18,7 @@ func (m *Model) Init() tea.Cmd {
 		a := a
 		cmds = append(cmds, func() tea.Msg { a.Connect(m.ctx); return nil })
 	}
-	return tea.Batch(append(cmds, heartbeat(), m.animate())...)
+	return tea.Batch(append(cmds, heartbeat(), m.listenPics(), m.animate())...)
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -33,6 +33,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h, m.follow = msg.Width, msg.Height, true
+	case picMsg:
+		return m.listenPics()
 	case tea.FocusMsg:
 		m.focused, m.pet.focused = true, true
 		return tea.Batch(m.markRead(), m.here(true))

@@ -886,7 +886,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 		if err != nil {
 			return core.Message{}, fmt.Errorf("local: read attachment: %w", err)
 		}
-		wm.FileName = strings.TrimPrefix(filepath.Base(o.Attachment), o.ClientID+"-")
+		wm.FileName = o.FileName()
 		wm.Data = base64.StdEncoding.EncodeToString(data)
 		atts = []core.Attachment{attachment(o.Attachment, wm.FileName)}
 	}

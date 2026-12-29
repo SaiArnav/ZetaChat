@@ -97,7 +97,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	}
 	var res tg.UpdatesClass
 	if o.Attachment != "" {
-		opt, att, err := buildMedia(ctx, raw, o.Attachment, a.styled(o.Text, o.Mentions))
+		opt, att, err := buildMedia(ctx, raw, o.Attachment, o.FileName(), a.styled(o.Text, o.Mentions))
 		if err != nil {
 			return core.Message{}, plain(err)
 		}
@@ -183,12 +183,12 @@ func (a *Adapter) styled(text string, mentions []core.Mention) []message.StyledT
 
 // buildMedia uploads a file and picks the message type the receiving app
 // shows inline: photo, video, music, voice note, GIF, or plain file.
-func buildMedia(ctx context.Context, raw *tg.Client, path string, caption []message.StyledTextOption) (message.MediaOption, core.Attachment, error) {
+func buildMedia(ctx context.Context, raw *tg.Client, path, name string, caption []message.StyledTextOption) (message.MediaOption, core.Attachment, error) {
 	in, err := media.Inspect(path)
 	if err != nil {
 		return nil, core.Attachment{}, err
 	}
-	att := core.Attachment{FileName: in.Name, MimeType: in.Mime, SizeBytes: in.Size, URL: path,
+	att := core.Attachment{FileName: name, MimeType: in.Mime, SizeBytes: in.Size, URL: path,
 		Kind: in.Kind, Width: in.Width, Height: in.Height, Seconds: int(in.Duration.Seconds() + 0.5)}
 	if in.Size > maxUpload {
 		return nil, att, fmt.Errorf("unsupported: file is larger than %d MB", maxUpload>>20)
@@ -215,7 +215,7 @@ func buildMedia(ctx context.Context, raw *tg.Client, path string, caption []mess
 	if err != nil {
 		return nil, att, err
 	}
-	doc := message.UploadedDocument(f, caption...).Filename(in.Name).MIME(in.Mime)
+	doc := message.UploadedDocument(f, caption...).Filename(name).MIME(in.Mime)
 	switch {
 	case in.Animated:
 		return doc.Attributes(&tg.DocumentAttributeAnimated{}), att, nil

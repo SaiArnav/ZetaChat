@@ -161,3 +161,24 @@ func TestCleanPath(t *testing.T) {
 	}
 	_ = home
 }
+
+// Shrinking must average what it leaves out: thin lines that a quick resize
+// skips over have to come out grey.
+func TestScaleAverages(t *testing.T) {
+	im := image.NewRGBA(image.Rect(0, 0, 1600, 160))
+	for y := 0; y < 160; y++ {
+		for x := 0; x < 1600; x++ {
+			v := uint8(0)
+			if x%16 >= 4 && x%16 < 12 {
+				v = 255
+			}
+			im.Set(x, y, color.RGBA{v, v, v, 255})
+		}
+	}
+	out := Scale(im, 100, 10)
+	for x := 2; x < 98; x++ {
+		if v := out.RGBAAt(x, 5).R; v < 100 || v > 155 {
+			t.Fatalf("pixel %d is %d, want about 127", x, v)
+		}
+	}
+}

@@ -332,8 +332,8 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 		}
 		msg = m
 		att.Ref = refOf(m)
-		att.URL = "" // the outbox copy is deleted after delivery
-		att.FileName = strings.TrimPrefix(att.FileName, o.ClientID+"-")
+		att.URL = o.Attachment // the outbox moves it to the media folder and says so
+		att.FileName = o.FileName()
 		if d := m.GetDocumentMessage(); d != nil {
 			d.FileName, d.Title = &att.FileName, &att.FileName
 			att.Ref = refOf(m)

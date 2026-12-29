@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"strings"
 )
 
 // Messenger is the contract every platform adapter must satisfy.
@@ -112,6 +114,12 @@ type Outgoing struct {
 	Attachment string // local file path, "" for text only
 	ReplyTo    string // ID of the quoted message
 	Mentions   []Mention
+}
+
+// FileName is the attachment's name without the ID that the outbox puts in
+// front of its copy.
+func (o Outgoing) FileName() string {
+	return strings.TrimPrefix(filepath.Base(o.Attachment), o.ClientID+"-")
 }
 
 // Deliverer is an optional adapter capability: idempotent sends with

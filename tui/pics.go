@@ -1,0 +1,228 @@
+package tui
+
+import (
+	"image"
+	"sync"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/SaiArnav/ZetaChat/internal/graphics"
+	"github.com/SaiArnav/ZetaChat/internal/media"
+)
+
+// loader prepares pictures away from the interface. Drawing asks for what it
+// needs and shows something simpler until that is ready.
+type loader struct {
+	screen *graphics.Screen
+	done   chan struct{}
+	stop   <-chan struct{}
+
+	mu      sync.Mutex
+	jobs    []picJob
+	busy    map[string]bool
+	have    map[string]*image.RGBA // the block version; nil = cannot be shown
+	workers int
+}
+
+type picJob struct {
+	key        string
+	cols, rows int
+	load       func() (image.Image, image.Rectangle, error)
+}
+
+type picMsg struct{}
+
+const (
+	picWorkers = 2
+	picQueue   = 80
+	picKept    = 600
+)
+
+func newLoader(s *graphics.Screen, stop <-chan struct{}) *loader {
+	return &loader{screen: s, stop: stop, done: make(chan struct{}, 1), busy: map[string]bool{}, have: map[string]*image.RGBA{}}
+}
+
+// need returns the block version of a picture, or asks for it. known is false
+// while it is still being made.
+func (l *loader) need(j picJob) (im *image.RGBA, known bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	im, known = l.have[j.key]
+	if l.busy[j.key] || known && (im == nil || l.screen.Proto == graphics.None || l.screen.Ready(j.key)) {
+		return im, known
+	}
+	l.busy[j.key] = true
+	l.jobs = append(l.jobs, j)
+	if len(l.jobs) > picQueue { // scrolled past long ago
+		delete(l.busy, l.jobs[0].key)
+		l.jobs = l.jobs[1:]
+	}
+	if l.workers < picWorkers {
+		l.workers++
+		go l.work()
+	}
+	return im, known
+}
+
+// work makes the newest wishes first and ends when there are none.
+func (l *loader) work() {
+	for {
+		l.mu.Lock()
+		n := len(l.jobs)
+		if n == 0 || stopped(l.stop) {
+			l.workers--
+			l.mu.Unlock()
+			return
+		}
+		j := l.jobs[n-1]
+		l.jobs = l.jobs[:n-1]
+		l.mu.Unlock()
+
+		var small *image.RGBA
+		if im, part, err := j.load(); err == nil {
+			small = media.ScalePart(im, part, 2*j.cols, 2*j.rows)
+			if l.screen.Proto != graphics.None {
+				_ = l.screen.Prepare(j.key, media.ScalePart(im, part, j.cols*l.screen.CellW, j.rows*l.screen.CellH), j.cols, j.rows)
+			}
+		}
+		l.mu.Lock()
+		if len(l.have) > picKept {
+			clear(l.have)
+		}
+		l.have[j.key] = small
+		delete(l.busy, j.key)
+		l.mu.Unlock()
+		select {
+		case l.done <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func stopped(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
+}
+
+// listenPics redraws when a picture is ready.
+func (m *Model) listenPics() tea.Cmd {
+	l := m.pics
+	return func() tea.Msg {
+		select {
+		case <-l.stop:
+			return nil
+		case <-l.done:
+			return picMsg{}
+		}
+	}
+}
+
+func (m *Model) useScreen(s *graphics.Screen) {
+	if s == nil {
+		s = graphics.New(nil, graphics.None, 10, 20)
+	}
+	m.opt.Screen = s
+	m.pics = newLoader(s, m.ctx.Done())
+}
+
+// placed is a picture on the canvas. Its cells know its number, so whatever
+// is drawn over it later hides it.
+type placed struct {
+	screen *graphics.Screen
+	key    string
+	r      Rect
+}
+
+// place shows a picture in r: blocks now, the real thing where the terminal
+// can and once it is ready.
+func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGBA) {
+	if blocks != nil {
+		c.quads(r, blocks)
+	}
+	if c.mono || !s.Ready(key) {
+		return
+	}
+	c.pics = append(c.pics, placed{s, key, r})
+	for y := r.Y; y < min(r.Y+r.H, c.H-1); y++ { // the last row would scroll
+		for x := r.X; x < r.X+r.W; x++ {
+			if p := c.at(x, y); p != nil {
+				p.pic = len(c.pics)
+			}
+		}
+	}
+}
+
+// strips are the tags for the pictures on row y that nothing covers.
+func (c *Canvas) strips(y int) string {
+	out := ""
+	for i, p := range c.pics {
+		if y < p.r.Y || y >= p.r.Y+p.r.H || p.r.X < 0 || p.r.X+p.r.W > c.W {
+			continue
+		}
+		whole := true
+		for x := p.r.X; x < p.r.X+p.r.W && whole; x++ {
+			whole = c.cells[y*c.W+x].pic == i+1
+		}
+		if whole {
+			out += p.screen.Tag(p.key, y-p.r.Y, p.r.X)
+		}
+	}
+	return out
+}
+
+// quadrant characters by which of the four pixels are set: 1 top left,
+// 2 top right, 4 bottom left, 8 bottom right.
+var quadrants = [16]string{" ", "▘", "▝", "▀", "▖", "▌", "▞", "▛", "▗", "▚", "▐", "▜", "▄", "▙", "▟", "█"}
+
+// quads draws a picture with four pixels in each cell. A cell has only two
+// colours, so its pixels are split into a light and a dark group.
+func (c *Canvas) quads(r Rect, im *image.RGBA) {
+	b := im.Bounds()
+	for cy := 0; cy < r.H; cy++ {
+		for cx := 0; cx < r.W; cx++ {
+			if c.at(r.X+cx, r.Y+cy) == nil {
+				continue
+			}
+			var px [4][3]int
+			lo, hi := 1<<30, -1
+			for i := range px {
+				q := im.RGBAAt(b.Min.X+min(2*cx+i%2, b.Dx()-1), b.Min.Y+min(2*cy+i/2, b.Dy()-1))
+				px[i] = [3]int{int(q.R), int(q.G), int(q.B)}
+				l := luma(px[i])
+				lo, hi = min(lo, l), max(hi, l)
+			}
+			mask, n := 0, [2]int{}
+			var sum [2][3]int
+			for i, p := range px {
+				g := 0
+				if c.mono && luma(p) > 140_000 || !c.mono && hi-lo > 4000 && 2*luma(p) > hi+lo {
+					g = 1
+					mask |= 1 << i
+				}
+				n[g]++
+				for k := range p {
+					sum[g][k] += p[k]
+				}
+			}
+			if c.mono {
+				c.put(r.X+cx, r.Y+cy, quadrants[mask], 1, Style{})
+				continue
+			}
+			avg := func(g int) Color {
+				d := max(1, n[g])
+				return rgb(uint32(sum[g][0]/d)<<16 | uint32(sum[g][1]/d)<<8 | uint32(sum[g][2]/d))
+			}
+			st := Style{BG: avg(0)}
+			if mask != 0 {
+				st.FG = avg(1)
+			}
+			c.put(r.X+cx, r.Y+cy, quadrants[mask], 1, st)
+		}
+	}
+}
+
+func luma(p [3]int) int { return p[0]*299 + p[1]*587 + p[2]*114 }

@@ -116,7 +116,7 @@ func TestPhotoIsSentAsPhoto(t *testing.T) {
 func TestTextFileKeepsNameAndType(t *testing.T) {
 	f := &fakeServer{}
 	a := online(t, f)
-	p := filepath.Join(t.TempDir(), "notes.txt")
+	p := filepath.Join(t.TempDir(), "c-notes.txt") // as the outbox stores it
 	_ = os.WriteFile(p, []byte("hello"), 0o600)
 	if _, err := a.Deliver(core.Outgoing{ChatID: "u5", ClientID: "c", Attachment: p}); err != nil {
 		t.Fatal(err)

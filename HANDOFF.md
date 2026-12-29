@@ -1,6 +1,39 @@
 # Handoff
 
-Branch `claude/great-bell-g5q51j`. `main` is untouched, there is no pull request.
+All work goes straight to `main`: small commits, tests first, no force-push, no pull request.
+
+## Checklist (resume here)
+
+Rules: do the phases in order, push after every green step, fix red CI before anything else, update
+this list in the same commit. Never link a real account in the cloud, never commit personal data.
+Labels: **live** = seen by the owner with a real account; **fakes** = only tested with pretend
+services; **broken** = known not to work. Commit hashes are in `git log --oneline`; a step's subject
+starts with its number.
+
+| Step | State |
+|---|---|
+| 1.1 Sharp pictures: sixel, Kitty, iTerm2, finer blocks; viewer with zoom, pan, next, previous | done, fakes + sixel seen in a real xterm; Windows Terminal not seen |
+| 1.2 Downloads: progress, cancel, retry, save to a chosen folder, plain errors + log lines | not started |
+| 1.3 Telegram expired references, WhatsApp re-upload, Local resume | not started |
+| 1.4 Small previews in the chat, video poster frames | not started |
+| 1.5 Photos are sent as photos, with captions: audit | not started |
+| 2.1 Profile photos: cache, services, everywhere in the interface | not started |
+| 2.2 Emoji: library dataset, picker, reactions per service, `:shortcode:` | not started |
+| 3 Telegram: audit against the list, fix the gaps | not started |
+| 4 WhatsApp: audit against the list, fix the gaps | not started |
+| 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
+
+Seen **live** by the owner on Windows, 2026-12-29: WhatsApp linking, chat list, history, unread, reactions.
+Reported **broken** then: Telegram and Local photos do not open. Cause not known; waiting for the exact message.
+
+### How pictures work
+
+`internal/graphics` asks the terminal what it can show before Bubble Tea starts, then sits between
+Bubble Tea and the terminal. Pictures are cut into strips of one text row; a line carries a tag per
+strip and the writer swaps tags for picture data. `tui/pics.go` prepares pictures in the background,
+`Canvas.place` puts them on screen. Blocks are always drawn underneath, so a picture that is not
+ready or half covered falls back row by row. Inside tmux, screen and zellij only blocks are used.
+`ZETACHAT_GRAPHICS=sixel|kitty|iterm2|blocks` overrules the detection; the log says what was chosen.
 
 ## Run
 

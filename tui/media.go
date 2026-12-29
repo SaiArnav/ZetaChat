@@ -22,19 +22,13 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/media"
 )
 
-// viewer shows a picture over the whole window.
-type viewer struct {
-	title, path string
-	img         image.Image
-	scaled      *image.RGBA
-}
-
 type mediaMsg struct {
 	path  string
 	name  string
 	saved bool
 	img   image.Image
 	open  bool // give it to the system
+	msg   core.Message
 }
 
 // canOpen are the kinds of file that cannot run anything. A stranger can send
@@ -117,9 +111,9 @@ func (m *Model) fetchMedia(q core.Message, save bool) tea.Cmd {
 			}
 			return mediaMsg{path: to, name: name, saved: true}
 		}
-		if a.Kind == core.KindPhoto || a.Kind == core.KindSticker {
+		if isPicture(a) {
 			if im, err := media.Decode(path); err == nil {
-				return mediaMsg{path: path, name: name, img: im}
+				return mediaMsg{path: path, name: name, img: im, msg: q}
 			}
 		}
 		if !slices.Contains(canOpen, strings.ToLower(filepath.Ext(name))) {
@@ -173,7 +167,7 @@ func (m *Model) onMedia(r mediaMsg) tea.Cmd {
 		m.say(false, "Saved to %s", r.path)
 	case r.img != nil:
 		m.toast = ""
-		m.view = &viewer{title: r.name, path: r.path, img: r.img}
+		m.view = newViewer(r)
 	case r.open:
 		m.say(false, "Opening %s", r.name)
 		return m.openOutside(r.path)
@@ -210,49 +204,6 @@ func systemOpen(path string) error {
 	}
 	go func() { _ = c.Wait() }()
 	return nil
-}
-
-func (m *Model) viewKey(s string) tea.Cmd {
-	v := m.view
-	switch s {
-	case "esc", "q", "enter", "left":
-		m.view = nil
-	case "o":
-		return m.openOutside(v.path)
-	case "s":
-		dir := m.set.Downloads
-		return func() tea.Msg {
-			to, err := copyInto(dir, v.title, v.path)
-			if err != nil {
-				return errMsg{"Not saved", err}
-			}
-			return mediaMsg{path: to, saved: true}
-		}
-	}
-	return nil
-}
-
-func (m *Model) drawViewer(c *Canvas) {
-	v, t := m.view, m.theme
-	c.fill(c.all(), t.Bg)
-	r := Rect{1, 1, c.W - 2, c.H - 2}
-	b := v.img.Bounds()
-	w, h := r.W, r.W*b.Dy()/max(1, b.Dx())
-	if h > 2*r.H {
-		w, h = 2*r.H*b.Dx()/max(1, b.Dy()), 2*r.H
-	}
-	w, h = max(1, w), max(1, h)
-	if v.scaled == nil || v.scaled.Bounds().Dx() != w || v.scaled.Bounds().Dy() != h {
-		v.scaled = media.Scale(v.img, w, h)
-	}
-	at := r.center(w, (h+1)/2)
-	c.pixels(at.X, at.Y, w, h, func(x, y int) Color {
-		p := v.scaled.RGBAAt(x, y)
-		return rgb(uint32(p.R)<<16 | uint32(p.G)<<8 | uint32(p.B))
-	})
-	c.fill(Rect{0, 0, c.W, 1}, t.Bar)
-	c.textIn(2, 0, c.W-4, v.title, fg(t.Text).bold())
-	c.zone(c.all(), "shut", 0)
 }
 
 // openFiles is a file browser: typing narrows, enter opens a folder or

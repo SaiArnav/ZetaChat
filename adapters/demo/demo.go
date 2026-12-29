@@ -179,7 +179,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	out := core.Message{Text: o.Text, Out: true, ClientID: o.ClientID, Status: core.StatusSent, Timestamp: a.now()}
 	if o.Attachment != "" {
 		if in, err := media.Inspect(o.Attachment); err == nil {
-			out.Attachments = []core.Attachment{{Kind: in.Kind, FileName: in.Name, MimeType: in.Mime, SizeBytes: in.Size, Width: in.Width, Height: in.Height, Seconds: int(in.Duration.Seconds())}}
+			out.Attachments = []core.Attachment{{Kind: in.Kind, URL: o.Attachment, FileName: o.FileName(), MimeType: in.Mime, SizeBytes: in.Size, Width: in.Width, Height: in.Height, Seconds: int(in.Duration.Seconds())}}
 		}
 	}
 	for _, q := range a.msgs[o.ChatID] {

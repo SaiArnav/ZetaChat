@@ -14,6 +14,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/outbox"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -44,6 +45,9 @@ type Options struct {
 	Open     func(path string) error
 	Copy     func(text string)
 	Recorder func(path string) (*exec.Cmd, error)
+
+	// Screen shows real pictures. nil = only block characters.
+	Screen *graphics.Screen
 
 	// NewTelegram makes the service once its keys are known.
 	NewTelegram func(id int, hash string) core.LiveMessenger
@@ -99,6 +103,7 @@ type Model struct {
 	jobs     chan func()
 	pop      *popup  // over everything
 	view     *viewer // a picture over everything
+	pics     *loader
 	rec      *recording
 	found    foundMsg
 	lastDir  string
@@ -146,6 +151,7 @@ func New(o Options) *Model {
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
 		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{},
 	}
+	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)
 	go m.runJobs()
 	m.applySettings()
