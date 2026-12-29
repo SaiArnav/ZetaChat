@@ -26,7 +26,7 @@ starts with its number.
 | 3.3 Stickers (WebP, 512 by 512, without text) are sent as stickers on Telegram and WhatsApp; GIFs are named; "last seen recently"; answers show what they are about and lead there | done (`33cc813`), fakes |
 | 4.0 WhatsApp audit: already there: linking with a fresh code, reconnect, history sync, names and LIDs, all media as the right type, reply, reactions, edit, delete, forward, typing, read receipts, online, groups and admins, search, notifications, outbox, unlink. Gaps: 4.1 | done |
 | 4.1 Older messages come from the phone while scrolling (`adapters/whatsapp/history.go`), with a clear message when it does not answer; what is sent to a chat with disappearing messages disappears too (it did not); stickers (with 3.3), animated stickers and newer polls are shown; archive (with 3.2) | done (`a48f869`), fakes |
-| 5.1 Discord: research note (`docs/discord.md`), bot set-up in the app, adapter (`adapters/discord`, discordgo): servers as folders, channels, threads, direct messages to the bot, history, search, files, reactions, reply, edit, delete, forward, typing, faces, members, presence | done, fakes: a pretend gateway and HTTP service. No real bot was ever connected |
+| 5.1 Discord: research note (`docs/discord.md`), bot set-up in the app, adapter (`adapters/discord`, discordgo): servers as folders, channels, threads, direct messages to the bot, history, search, files, reactions, reply, edit, delete, forward, typing, faces, members, presence | done, fakes: a pretend gateway and HTTP service. No real bot was ever connected (`987a236`) |
 
 Seen **live** by the owner on Windows, 2026-12-29: WhatsApp linking, chat list, history, unread, reactions.
 Reported **broken** then: Telegram and Local photos do not open. One Local cause found and fixed in 1.2: after a
@@ -172,8 +172,7 @@ Read the log before sharing it; it can contain phone numbers.
   files. This found three faults, now fixed: `r` did nothing on the home screen, a chat without a name
   showed its number twice, and the penguin was missing on two small home screens.
 - Idle CPU at 120x35, sample data, 30 s: home 0.8%, chat 0.9%, without the penguin 0.6% of one core.
-- The Windows build is made and checked with `go vet` from Linux. **It was never started on Windows.**
-  CI runs the tests on Windows and Linux, but only on main and pull requests, so not yet for this branch.
+- CI runs the tests on Windows and Linux for every push to main. The owner runs it on Windows; it was never started on macOS.
 
 ## Known gaps
 

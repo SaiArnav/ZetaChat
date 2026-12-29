@@ -240,14 +240,18 @@ func (ledgerSkin) home(c *Canvas, r Rect, v homeView) {
 			c.text(b.X+32, b.Y+1, k.count+" unread", fg(t.accentText()).bold())
 		}
 		if r.W >= 100 {
+			right := b.X + b.W
+			if side.W > 0 && b.Y+3 > side.Y {
+				right = side.X
+			}
 			for j, rv := range k.recent {
 				if j > 1 {
 					break
 				}
 				c.textIn(b.X+48, b.Y+1+j, 18, rv.name(), fg(t.Text))
 				s, col := rv.preview()
-				c.textIn(b.X+68, b.Y+1+j, r.W-68-10, s, fg(col))
-				c.right(b.X+b.W-2, b.Y+1+j, rv.time(), fg(t.Muted))
+				c.textIn(b.X+68, b.Y+1+j, right-b.X-68-10, s, fg(col))
+				c.right(right-2, b.Y+1+j, rv.time(), fg(t.Muted))
 			}
 		}
 		c.zone(Rect{b.X, y, b.W, b.H}, "card", i)

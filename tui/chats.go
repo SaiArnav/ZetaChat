@@ -207,7 +207,7 @@ func (m *Model) drawEmptyList(c *Canvas, r Rect) {
 		_, sub = m.platformState(m.plat)
 		if g, ok := m.plats[m.plat].(core.Guided); ok && m.conn[m.plat].on {
 			if _, link := g.Guide(); link != "" {
-				head, sub = "The bot is in no server yet", "Open this link in a browser and pick a server: "+link
+				head, sub = "The bot is in no server yet", "Open this link in a browser and pick a server. "+m.key("commands")+", \"bot\" copies it. "+link
 			}
 		}
 	default:
