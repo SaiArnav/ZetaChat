@@ -65,8 +65,9 @@ func buildMedia(path, caption string, ci *waE2E.ContextInfo, upload uploadFunc) 
 	secs := uint32(att.Seconds)
 	switch att.Kind {
 	case core.KindPhoto:
-		data, w, h, err := []byte(nil), in.Width, in.Height, error(nil)
-		if in.Mime != "image/jpeg" {
+		// No hidden data, such as the place: WhatsApp cannot remove it later.
+		data, w, h, err := media.CleanJPEG(path)
+		if err != nil {
 			if data, w, h, err = media.JPEG(path, 4096); err != nil {
 				return nil, att, err
 			}

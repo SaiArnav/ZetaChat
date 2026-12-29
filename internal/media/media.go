@@ -70,8 +70,15 @@ func Inspect(path string) (Info, error) {
 		if in.Mime == "image/gif" {
 			in.Animated = gifFrames(rewind(f)) > 1
 		}
+		o := 1
+		if in.Mime == "image/jpeg" {
+			o = headOrientation(rewind(f))
+		}
+		if o >= 5 {
+			in.Width, in.Height = in.Height, in.Width
+		}
 		if im, _, err := image.Decode(rewind(f)); err == nil {
-			in.Thumb = thumbnail(im)
+			in.Thumb = thumbnail(upright(im, o))
 		} else {
 			in.Kind = core.KindFile
 		}
@@ -224,7 +231,10 @@ func Decode(path string) (image.Image, error) {
 	if cfg.Width*cfg.Height > maxPixels {
 		return nil, image.ErrFormat
 	}
-	im, _, err := image.Decode(rewind(f))
+	im, format, err := image.Decode(rewind(f))
+	if err == nil && format == "jpeg" {
+		im = upright(im, headOrientation(rewind(f)))
+	}
 	return im, err
 }
 
@@ -237,7 +247,12 @@ func JPEG(path string, max int) (data []byte, w, h int, err error) {
 	}
 	w, h = fit(im.Bounds().Dx(), im.Bounds().Dy(), max)
 	var b bytes.Buffer
-	err = jpeg.Encode(&b, Scale(im, w, h), &jpeg.Options{Quality: 88})
+	small := Scale(im, w, h)
+	// JPEG has no transparency; on white it looks as it did in a chat.
+	page := image.NewRGBA(small.Bounds())
+	draw.Draw(page, page.Rect, image.White, image.Point{}, draw.Src)
+	draw.Draw(page, page.Rect, small, image.Point{}, draw.Over)
+	err = jpeg.Encode(&b, page, &jpeg.Options{Quality: 88})
 	return b.Bytes(), w, h, err
 }
 

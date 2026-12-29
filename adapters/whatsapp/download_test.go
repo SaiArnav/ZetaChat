@@ -1,7 +1,10 @@
 package whatsapp
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,5 +132,22 @@ func TestPreviewsDoNotBotherThePhone(t *testing.T) {
 	}
 	if len(f.paths) != n {
 		t.Fatal("downloaded without being asked")
+	}
+}
+
+func TestSentPhotoDoesNotTellThePlace(t *testing.T) {
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, 40, 30)), nil)
+	raw := append([]byte{0xff, 0xd8, 0xff, 0xe1, 0, 16}, "Exif\x00\x00GPS 52.5"...)
+	raw = append(raw, b.Bytes()[2:]...)
+	p := filepath.Join(t.TempDir(), "cam.jpg")
+	_ = os.WriteFile(p, raw, 0o600)
+	var sent []byte
+	msg, _, err := buildMedia(p, "", nil, func(b []byte, _ whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
+		sent = b
+		return whatsmeow.UploadResponse{}, nil
+	})
+	if err != nil || msg.GetImageMessage() == nil || len(sent) == 0 || bytes.Contains(sent, []byte("GPS")) {
+		t.Fatalf("%v %d bytes", err, len(sent))
 	}
 }
