@@ -18,8 +18,8 @@ starts with its number.
 | 1.4 Pictures inside chats (`tui/preview.go`): the full file if it is here, else a small one from the service (`core.Previewer`, up to 5 MB, never bothers the phone); video posters; setting "Photos inside chats" | done, fakes + seen in xterm (`db21d08`) |
 | 1.5 Photos are sent as photos, with captions: audit found that right; fixed: photos held sideways are upright (`internal/media/exif.go`), WhatsApp photos go out without the place and other camera data, transparent pictures get a white background | done, fakes; a look at the receiving phone is still needed (`b2ecf36`) |
 | 2.1a Profile photos in the interface (`tui/face.go`): list, chat header, details, senders in groups, members, search, commands; `P` or a click opens the full photo; kept in `~/.zetachat/faces`, checked once a day or when the service reports a change | done (`780be92`), fakes + demo seen in xterm |
-| 2.1b Profile photos from the services: `avatar.go` in the WhatsApp (asks 8 per second at most, rests 2 minutes after "too many"), Telegram and Local adapters; Local people choose theirs under Settings, "My photo in Local" | done, fakes; no real account or second computer yet |
-| 2.2 Emoji: library dataset, picker, reactions per service, `:shortcode:` | not started |
+| 2.1b Profile photos from the services: `avatar.go` in the WhatsApp (asks 8 per second at most, rests 2 minutes after "too many"), Telegram and Local adapters; Local people choose theirs under Settings, "My photo in Local" | done (`2a91daa`), fakes; no real account or second computer yet |
+| 2.2 Emoji: `internal/emoji` (1923 emoji from emojibase-data 18, MIT; `gen.go` rebuilds the file), picker in `tui/emoji.go` for reactions (`+`) and writing (`ctrl+t`), search, categories, recent, skin tones, `:code:` and tab; Telegram offers only what the chat takes (`core.ReactionLimiter`) | done, fakes + demo seen in xterm |
 | 3 Telegram: audit against the list, fix the gaps | not started |
 | 4 WhatsApp: audit against the list, fix the gaps | not started |
 | 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |

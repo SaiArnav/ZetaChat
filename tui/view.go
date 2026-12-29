@@ -349,6 +349,8 @@ func (m *Model) drawFooter(c *Canvas) {
 		hs = []hint{{"enter", "open"}, {"esc", "clear"}}
 	case m.focus == focusMessages:
 		hs = []hint{{"up/down", "choose"}, {"enter", "actions"}, {m.key("reply"), "reply"}, {m.key("react"), "react"}, {m.key("open"), "open"}, {"esc", "back"}}
+	case m.focus == focusComposer && m.codeHints() != nil:
+		hs = m.codeHints()
 	case m.focus == focusComposer:
 		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "messages"}, {m.key("attach"), "file"}, {m.key("commands"), "commands"}, {m.key("switch"), "chats"}, {"esc", "back"}}
 	default:

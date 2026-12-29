@@ -131,32 +131,6 @@ func (m *Model) copyText(s string) tea.Cmd {
 
 var quickReactions = []string{"👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉"}
 
-func (m *Model) askReaction(q core.Message) tea.Cmd {
-	a := m.plats[q.Platform].(core.Reactor)
-	mine := ""
-	for _, r := range q.Reactions {
-		if r.Mine {
-			mine = r.Emoji
-		}
-	}
-	set := func(e string) func() tea.Cmd {
-		return func() tea.Cmd {
-			return m.change("The reaction was not sent", func() error { return a.React(q.ChatID, q.ID, e) },
-				core.Event{Kind: core.EventReaction, Platform: q.Platform, ChatID: q.ChatID, MessageIDs: []string{q.ID}, Emoji: e, Mine: true, User: core.User{ID: "me"}})
-		}
-	}
-	var cs []choice
-	for _, e := range quickReactions {
-		c := choice{label: e, on: e == mine, run: set(e)}
-		if c.on {
-			c.note, c.run = "take it back", set("")
-		}
-		cs = append(cs, c)
-	}
-	m.show(&popup{title: "React", list: func(string) []choice { return cs }})
-	return nil
-}
-
 // change does something to a message on the platform, then here.
 func (m *Model) change(failed string, do func() error, ev core.Event) tea.Cmd {
 	return func() tea.Msg {

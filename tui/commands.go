@@ -47,6 +47,7 @@ func (m *Model) commands() []choice {
 		f := m.faceOf(m.open.chat)
 		add("Show the profile photo", "", func() tea.Cmd { return m.showFace(f) })
 		add("Attach a file", m.key("attach"), m.openFiles)
+		add("Insert an emoji", m.key("emoji"), m.insertEmoji)
 		add("Record a voice message", m.key("record"), m.startRecording)
 		if c := m.chat(m.openKey()); c != nil {
 			out = append(out, m.chatCommands(*c)...)

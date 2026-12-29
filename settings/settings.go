@@ -40,21 +40,25 @@ type Pet struct {
 }
 
 type Settings struct {
-	Theme         string            `json:"theme"`    // aurora, ledger, frame
-	Mode          string            `json:"mode"`     // dark, light
-	Accent        string            `json:"accent"`   // auto = the theme's own
-	Welcomed      bool              `json:"welcomed"` // the first-run theme picker was shown
-	Icons         string            `json:"icons"`    // unicode, ascii
-	ReducedMotion bool              `json:"reduced_motion"`
-	Notify        Notify            `json:"notify"`
-	Privacy       Privacy           `json:"privacy"`
-	Pet           Pet               `json:"pet"`
-	Downloads     string            `json:"downloads"`
-	Photos        bool              `json:"photos"` // show pictures inside chats
-	Updates       bool              `json:"check_updates"`
-	LocalName     string            `json:"local_name"`
-	Keys          map[string]string `json:"keys,omitempty"`     // action -> key
-	Accounts      map[string]int    `json:"accounts,omitempty"` // platform -> number of accounts
+	Theme         string  `json:"theme"`    // aurora, ledger, frame
+	Mode          string  `json:"mode"`     // dark, light
+	Accent        string  `json:"accent"`   // auto = the theme's own
+	Welcomed      bool    `json:"welcomed"` // the first-run theme picker was shown
+	Icons         string  `json:"icons"`    // unicode, ascii
+	ReducedMotion bool    `json:"reduced_motion"`
+	Notify        Notify  `json:"notify"`
+	Privacy       Privacy `json:"privacy"`
+	Pet           Pet     `json:"pet"`
+	Downloads     string  `json:"downloads"`
+	Photos        bool    `json:"photos"` // show pictures inside chats
+	Emoji         struct {
+		Recent []string `json:"recent,omitempty"`
+		Tone   int      `json:"tone,omitempty"` // 1 light to 5 dark, 0 plain
+	} `json:"emoji"`
+	Updates   bool              `json:"check_updates"`
+	LocalName string            `json:"local_name"`
+	Keys      map[string]string `json:"keys,omitempty"`     // action -> key
+	Accounts  map[string]int    `json:"accounts,omitempty"` // platform -> number of accounts
 
 	path string
 }

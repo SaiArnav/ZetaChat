@@ -23,6 +23,7 @@ var actions = []action{
 	{"older", "pgup", "older messages", "Writing"},
 	{"newer", "pgdown", "newer messages", "Writing"},
 	{"attach", "ctrl+o", "attach a file", "Writing"},
+	{"emoji", "ctrl+t", "choose an emoji", "Writing"},
 	{"record", "ctrl+r", "record a voice message", "Writing"},
 	{"reply", "r", "reply", "On a message"},
 	{"react", "+", "react", "On a message"},

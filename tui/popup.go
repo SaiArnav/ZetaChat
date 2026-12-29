@@ -31,6 +31,12 @@ type popup struct {
 	low   bool                   // at the bottom, to keep the screen in view
 	high  bool                   // with low: at the top instead
 	foot  string
+	sub   string              // a note above the choices
+	key   func(s string) bool // sees keys first
+	grid  bool                // choices are single emoji, in columns
+	tabs  []string            // groups of the choices, with tab
+	tab   int
+	cols  int
 
 	sel, top, rows int
 }
@@ -94,6 +100,12 @@ func (m *Model) popKey(k tea.KeyMsg, s string) tea.Cmd {
 	p := m.pop
 	typing := p.place != ""
 	was := p.query.text
+	if p.key != nil && p.key(s) {
+		return nil
+	}
+	if p.grid && p.gridKey(s) {
+		return nil
+	}
 	switch s {
 	case "esc":
 		m.closePopup()
@@ -153,6 +165,9 @@ func (m *Model) drawPopup(c *Canvas) {
 		room = min(room, 6)
 	}
 	p.rows = max(1, min(room, max(1, len(cs))))
+	if p.grid { // one size, so that it stays put while typing
+		p.rows = max(5, min(room, 14))
+	}
 	box := c.all().center(w, p.rows+head+2)
 	if p.low {
 		box.Y = c.H - 1 - box.H
@@ -194,6 +209,10 @@ func (m *Model) drawPopup(c *Canvas) {
 		c.text(in.X+width(s[:cur]), y, under, Style{FG: t.OnAccent, BG: t.Accent, Mark: true})
 		c.hline(in.X, y+1, in.W, "─", st(t.Faint))
 		y += 2
+	}
+	if p.grid {
+		p.drawGrid(c, Rect{in.X, y, in.W, box.Y + box.H - 1 - y}, cs, t)
+		return
 	}
 	if len(cs) == 0 {
 		c.textIn(in.X, y, in.W, p.empty, st(t.Muted))
@@ -261,4 +280,84 @@ func filterChoices(cs []choice, q string) []choice {
 		}
 	}
 	return out
+}
+
+const emojiW = 4 // columns for one emoji
+
+// gridKey moves in two directions and between the groups.
+func (p *popup) gridKey(s string) bool {
+	step := map[string]int{"left": -1, "right": 1, "up": -max(1, p.cols), "down": max(1, p.cols),
+		"pgup": -max(1, p.cols) * 5, "pgdown": max(1, p.cols) * 5}[s]
+	if step != 0 {
+		if n := len(p.choices()); n > 0 && (p.sel+step >= 0 && p.sel+step < n || step > 1 || step < -1) {
+			p.sel = max(0, min(n-1, p.sel+step))
+		}
+		return true
+	}
+	if n := len(p.tabs); n > 0 && (s == "tab" || s == "shift+tab") {
+		d := 1
+		if s == "shift+tab" {
+			d = n - 1
+		}
+		p.toTab((p.tab + d) % n)
+		return true
+	}
+	return false
+}
+
+func (p *popup) toTab(i int) {
+	p.query.set("")
+	p.tab, p.sel, p.top = i, 0, 0
+}
+
+func (p *popup) drawGrid(c *Canvas, r Rect, cs []choice, t *Theme) {
+	st := func(col Color) Style { return Style{FG: col, BG: t.Raised} }
+	switch {
+	case p.sub != "":
+		c.textIn(r.X, r.Y, r.W, p.sub, st(t.Muted))
+	case len(p.tabs) > 0:
+		x := r.X
+		for i, name := range p.tabs {
+			w := width(name) + 2
+			s := st(t.Muted)
+			if i == p.tab && p.query.text == "" {
+				s = Style{FG: t.accentText(), BG: t.Sel, Bold: true}
+				c.fill(Rect{x, r.Y, w, 1}, t.Sel)
+			}
+			c.text(x+1, r.Y, name, s)
+			c.zone(Rect{x, r.Y, w, 1}, "tab", i)
+			x += w
+		}
+	}
+	p.cols = max(1, r.W/emojiW)
+	rows := max(1, r.H-4) // the line above, a gap, the name and the keys
+	line := p.sel / p.cols
+	p.top = max(0, min(p.top, line))
+	if line >= p.top+rows {
+		p.top = line - rows + 1
+	}
+	if len(cs) == 0 {
+		c.textIn(r.X, r.Y+1, r.W, p.empty, st(t.Muted))
+	}
+	for i := p.top * p.cols; i < len(cs) && i < (p.top+rows)*p.cols; i++ {
+		cell := Rect{r.X + i%p.cols*emojiW, r.Y + 1 + i/p.cols - p.top, emojiW, 1}
+		s := st(t.Text)
+		if i == p.sel || cs[i].on {
+			s.BG = t.Sel
+			c.fill(cell, t.Sel)
+		}
+		if i == p.sel {
+			c.text(cell.X, cell.Y, "›", Style{FG: t.accentText(), BG: t.Sel, Bold: true, Mark: true})
+		}
+		c.text(cell.X+1, cell.Y, cs[i].label, s)
+		c.zone(cell, "choice", i)
+	}
+	if p.sel < len(cs) {
+		name := cs[p.sel].note
+		if cs[p.sel].on {
+			name += "   enter takes it back"
+		}
+		c.textIn(r.X, r.Y+r.H-2, r.W, name, st(t.Text))
+	}
+	c.textIn(r.X, r.Y+r.H-1, r.W, p.foot, st(t.Muted))
 }

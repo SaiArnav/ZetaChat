@@ -131,3 +131,9 @@ type AvatarOwner interface {
 	SetAvatar(path string) error // "" takes the photo away
 	HasAvatar() bool
 }
+
+// ReactionLimiter is a service that takes only some reactions.
+type ReactionLimiter interface {
+	// Reactions lists what a chat takes, and a note that says why. nil: any.
+	Reactions(ctx context.Context, chatID string) (allowed []string, note string, err error)
+}

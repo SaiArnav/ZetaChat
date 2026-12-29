@@ -137,7 +137,7 @@ func (a *Adapter) receiveEvent(wm wireMsg) {
 	ev.MessageIDs = []string{wm.ID}
 	author := !m.Out && m.Sender.ID == wm.FromID
 	switch {
-	case wm.Kind == "react" && len(wm.Text) <= 32:
+	case wm.Kind == "react" && len(wm.Text) <= 64:
 		ev.Kind, ev.Emoji = core.EventReaction, wm.Text
 	case wm.Kind == "edit" && author:
 		ev.Kind, ev.Text = core.EventEdited, wm.Text

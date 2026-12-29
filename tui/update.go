@@ -110,6 +110,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.rec != nil {
 			return redrawIn(time.Second)
 		}
+	case reactionsMsg:
+		if msg.err != nil {
+			if m.pop == msg.to.pop {
+				m.pop = nil
+			}
+			return func() tea.Msg { return errMsg{"The list of reactions did not arrive. Try again", msg.err} }
+		}
+		msg.to.waiting, msg.to.allowed, msg.to.note = false, msg.allowed, msg.note
 	case noteMsg:
 		m.say(false, "%s", msg.s)
 		if msg.key == m.openKey() {

@@ -238,6 +238,10 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 		e.insert(string(k.Runes))
 		return m.typed()
 	}
+	if code, found := m.codes(); len(found) > 0 && s == "tab" {
+		m.putEmoji(code, found[0])
+		return m.typed()
+	}
 	switch s {
 	case "enter":
 		return m.send()
@@ -288,6 +292,8 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 			return m.openFiles()
 		case m.is(s, "record"):
 			return m.startRecording()
+		case m.is(s, "emoji"):
+			return m.insertEmoji()
 		case m.is(s, "newline"):
 			e.insert("\n")
 			return m.typed()
@@ -299,6 +305,7 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 			return m.scroll(-m.pageRows())
 		case (k.Type == tea.KeyRunes || k.Type == tea.KeySpace) && !k.Alt:
 			e.insert(string(k.Runes))
+			m.closeCode()
 			return m.typed()
 		}
 	}
@@ -389,7 +396,13 @@ func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	if wheel != 0 && m.pop != nil {
-		m.pop.move(-wheel)
+		if !m.pop.grid {
+			m.pop.move(-wheel)
+		} else if wheel > 0 {
+			m.pop.gridKey("up")
+		} else {
+			m.pop.gridKey("down")
+		}
 		return nil
 	}
 	if wheel != 0 {
@@ -417,6 +430,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		m.closePopup()
 	case "choice":
 		return m.choose(z.Arg)
+	case "tab":
+		if m.pop != nil {
+			m.pop.toTab(z.Arg)
+		}
 	case "pet":
 		m.pet.event(petPoke, "squeak!", m.now())
 	case "card":

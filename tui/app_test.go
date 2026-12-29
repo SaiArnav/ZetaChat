@@ -167,7 +167,7 @@ func (a *app) keys(ks ...string) {
 func keyMsg(k string) tea.KeyMsg {
 	named := map[string]tea.KeyType{"enter": tea.KeyEnter, "esc": tea.KeyEsc, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
 		"right": tea.KeyRight, "tab": tea.KeyTab, "backspace": tea.KeyBackspace, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-		"ctrl+j": tea.KeyCtrlJ, "ctrl+u": tea.KeyCtrlU, "ctrl+g": tea.KeyCtrlG, "ctrl+k": tea.KeyCtrlK, "home": tea.KeyHome, "end": tea.KeyEnd}
+		"ctrl+j": tea.KeyCtrlJ, "ctrl+u": tea.KeyCtrlU, "ctrl+g": tea.KeyCtrlG, "ctrl+k": tea.KeyCtrlK, "ctrl+t": tea.KeyCtrlT, "home": tea.KeyHome, "end": tea.KeyEnd}
 	if t, ok := named[k]; ok {
 		return tea.KeyMsg{Type: t}
 	}
