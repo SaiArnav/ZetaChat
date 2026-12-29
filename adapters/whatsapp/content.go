@@ -141,7 +141,7 @@ func unwrap(m *waE2E.Message) *waE2E.Message {
 	for i := 0; i < 5 && m != nil; i++ {
 		var inner *waE2E.Message
 		for _, f := range []*waE2E.FutureProofMessage{m.GetEphemeralMessage(), m.GetViewOnceMessage(), m.GetViewOnceMessageV2(),
-			m.GetViewOnceMessageV2Extension(), m.GetDocumentWithCaptionMessage(), m.GetEditedMessage()} {
+			m.GetViewOnceMessageV2Extension(), m.GetLottieStickerMessage(), m.GetGroupMentionedMessage(), m.GetPollCreationMessageV4(), m.GetDocumentWithCaptionMessage(), m.GetEditedMessage()} {
 			if f.GetMessage() != nil {
 				inner = f.GetMessage()
 			}
@@ -334,6 +334,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	out := core.Message{Platform: a.plat, ChatID: o.ChatID, Text: o.Text, Out: true, ClientID: o.ClientID,
 		Status: core.StatusSent, Sender: a.selfUser(), Mentions: o.Mentions}
 	ci, wireText := a.outgoingContext(o, &out)
+	ci = a.withTimer(o.ChatID, ci)
 	msg := &waE2E.Message{Conversation: proto.String(wireText)}
 	if ci != nil {
 		msg = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(wireText), ContextInfo: ci}}

@@ -192,3 +192,21 @@ func TestGoToTheQuotedMessage(t *testing.T) {
 		}
 	}
 }
+
+// A chat of a few lines cannot be scrolled, so it fetches more by itself.
+func TestShortChatFetchesMoreByItself(t *testing.T) {
+	a, s := withArchive(t)
+	s.last = 1000
+	short := &shortArchive{s}
+	a.m.plats[wa] = short
+	a.open(wa, "long")
+	a.settle()
+	if len(a.m.open.msgs) != 101 || s.asked != 1 {
+		t.Fatal(len(a.m.open.msgs), s.asked)
+	}
+}
+
+// shortArchive has one message at hand, like a phone after linking.
+type shortArchive struct{ *archive }
+
+func (s *shortArchive) Messages(string) ([]core.Message, error) { return s.run(s.last, s.last), nil }

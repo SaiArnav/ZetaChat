@@ -85,10 +85,9 @@ type Adapter struct {
 	// a test injects one; persistence is best-effort without it.
 	cache      *storage.Store
 	cacheOwned bool
-	// historyReq remembers the oldest message ID we already asked
-	// the phone for older history before, per chat, so opening a
-	// chat repeatedly doesn't spam on-demand requests.
-	historyReq map[string]string
+	// older waits for the phone's answer, per chat.
+	older      map[string]chan olderPage
+	askHistory func(ctx context.Context, before *types.MessageInfo) error
 	// groupFetch throttles async group-name lookups per chat.
 	groupFetch map[string]bool
 	// retries are the files that the phone was asked to upload again.
@@ -100,7 +99,7 @@ type Adapter struct {
 // New creates a WhatsApp adapter. The session database lives at storePath;
 // the chat/message cache is cache.db in the same directory.
 func New(storePath string) *Adapter {
-	return &Adapter{
+	a := &Adapter{
 		plat:       core.PlatformWhatsApp,
 		events:     make(chan core.Event, 512),
 		storePath:  storePath,
@@ -112,9 +111,11 @@ func New(storePath string) *Adapter {
 		pushNames:  map[types.JID]string{},
 		savedNames: map[types.JID]string{},
 		lidPN:      map[types.JID]types.JID{},
-		historyReq: map[string]string{},
+		older:      map[string]chan olderPage{},
 		groupFetch: map[string]bool{},
 	}
+	a.askHistory = a.requestHistory
+	return a
 }
 
 // SetLogWriter routes whatsmeow's internal logging to w (a log file).
@@ -418,6 +419,9 @@ func (a *Adapter) onEvent(evt interface{}) {
 			if a.isSelf(j) {
 				a.updateChat(e.JID, func(c *core.Chat) { c.Left = false })
 			}
+		}
+		if e.Ephemeral != nil {
+			a.setTimer(a.chatID(e.JID, types.JID{}), e.Ephemeral.DisappearingTimer)
 		}
 		if e.Announce != nil {
 			ro := e.Announce.IsAnnounce

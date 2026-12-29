@@ -23,8 +23,9 @@ starts with its number.
 | 3.0 Telegram audit: already there: linking, text and media both ways, reply, edit, delete, forward, typing, read ticks, online, groups, outbox, unlink. Gaps: 3.1 to 3.4 | done |
 | 3.1 Whole history (`tui/history.go`, `storage/pages.go`): scrolling up reads older messages, places where messages are missing are marked and filled; ctrl+f also searches Telegram itself and jumps to any result (`core.ServerHistory`) | done (`e146584`), fakes |
 | 3.2 Archived chats and Telegram folders in the list (`tui/folders.go`, `core.FolderSource`): `u`, a click on More, or ctrl+k | done (`8e3b3b5`), fakes |
-| 3.3 Stickers (WebP, 512 by 512, without text) are sent as stickers on Telegram and WhatsApp; GIFs are named; "last seen recently"; answers show what they are about and lead there | done, fakes |
-| 4 WhatsApp: audit against the list, fix the gaps | not started |
+| 3.3 Stickers (WebP, 512 by 512, without text) are sent as stickers on Telegram and WhatsApp; GIFs are named; "last seen recently"; answers show what they are about and lead there | done (`33cc813`), fakes |
+| 4.0 WhatsApp audit: already there: linking with a fresh code, reconnect, history sync, names and LIDs, all media as the right type, reply, reactions, edit, delete, forward, typing, read receipts, online, groups and admins, search, notifications, outbox, unlink. Gaps: 4.1 | done |
+| 4.1 Older messages come from the phone while scrolling (`adapters/whatsapp/history.go`), with a clear message when it does not answer; what is sent to a chat with disappearing messages disappears too (it did not); stickers (with 3.3), animated stickers and newer polls are shown; archive (with 3.2) | done, fakes |
 | 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
 
 Seen **live** by the owner on Windows, 2026-12-29: WhatsApp linking, chat list, history, unread, reactions.
@@ -85,6 +86,16 @@ Built and tested with pretend services. **None of it is tested with a real accou
 
 Everything after the scan needs the owner's phone, and is left to the live check below so
 that the session stays on the owner's own computer. No account was ever linked in the cloud.
+
+What stays out, and why:
+
+- WhatsApp keeps no messages on its servers. Search covers what is on this computer; older messages come from the phone,
+  50 at a time, and only while it is online.
+- Calls, channels, status updates and voting in polls: polls show, the rest does not. The library has parts for channels and
+  votes, so those two can be added; calls it cannot answer.
+- A GIF file is sent as a file: WhatsApp takes GIFs only as video, and making one needs a video encoder.
+- Disappearing messages stay on this computer after they are gone from the phones.
+- "Last seen" shows only if both people allow it, as on the phone.
 
 ### Telegram (stage 2)
 

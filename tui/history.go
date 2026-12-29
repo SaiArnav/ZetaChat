@@ -12,6 +12,10 @@ import (
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
+// shortChat is a chat that may not fill the screen, so that nobody would think
+// of scrolling up. Older messages come by themselves then.
+const shortChat = 20
+
 type olderMsg struct {
 	key   chatKey
 	n     int

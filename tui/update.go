@@ -87,6 +87,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			if m.open.newShort > 0 {
 				m.open.findNew()
 			}
+			if len(m.open.msgs) < shortChat {
+				return tea.Batch(m.markRead(), m.readOlder())
+			}
 			return m.markRead()
 		}
 	case foldersMsg:

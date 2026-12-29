@@ -99,6 +99,8 @@ func (a *Adapter) onMessage(e *events.Message) {
 		case waE2E.ProtocolMessage_MESSAGE_EDIT:
 			text, _ := extractContent(p.GetEditedMessage())
 			a.apply(core.Event{Kind: core.EventEdited, ChatID: chatID, MessageIDs: ids, Text: text})
+		case waE2E.ProtocolMessage_EPHEMERAL_SETTING:
+			a.setTimer(chatID, p.GetEphemeralExpiration())
 		}
 		return
 	}
@@ -115,6 +117,9 @@ func (a *Adapter) onMessage(e *events.Message) {
 		msg.Sender = core.User{ID: info.Sender.ToNonAD().String(), Platform: a.plat, DisplayName: idn.name, Handle: idn.phone}
 	}
 	a.addContext(&msg, content)
+	if n := contextOf(content).GetExpiration(); n > 0 {
+		a.setTimer(chatID, n)
+	}
 	a.ingestMessage(msg, info)
 	select {
 	case a.updates <- msg:
@@ -339,6 +344,7 @@ func (a *Adapter) ForwardMessage(from, msgID, to string) (core.Message, error) {
 		return core.Message{}, err
 	}
 	ci := &waE2E.ContextInfo{IsForwarded: proto.Bool(true), ForwardingScore: proto.Uint32(1)}
+	ci = a.withTimer(to, ci)
 	msg := &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: &m.Text, ContextInfo: ci}}
 	if len(m.Attachments) > 0 {
 		raw, _ := base64.StdEncoding.DecodeString(m.Attachments[0].Ref)

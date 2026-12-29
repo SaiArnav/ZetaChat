@@ -90,11 +90,7 @@ func sortChats(chats []core.Chat) {
 
 // Messages returns the newest locally stored history for one chat,
 // oldest first: persisted messages merged with the in-memory window,
-// deduped by message ID. Opening a chat also asks the phone for the
-// next older chunk (on-demand history sync) when connected; the
-// response is absorbed and persisted asynchronously and shows on the
-// next open. WhatsApp has no server-side history API — content comes
-// from the phone's history sync plus live events.
+// deduped by message ID. Older asks the phone for more.
 func (a *Adapter) Messages(chatID string) ([]core.Message, error) {
 	if !a.isPaired() {
 		return nil, ErrNotAuthorized
@@ -115,7 +111,6 @@ func (a *Adapter) Messages(chatID string) ([]core.Message, error) {
 		}
 	}
 	out := mergeMessages(stored, mem)
-	a.requestOlderHistory(chatIDPrefix+jid, out)
 	return out, nil
 }
 
@@ -148,59 +143,6 @@ func sortMessages(msgs []core.Message) {
 		}
 		return msgs[i].ID < msgs[j].ID
 	})
-}
-
-// requestOlderHistory asks the phone for up to 50 messages older than
-// the oldest one we hold for this chat (whatsmeow
-// BuildHistorySyncRequest + SendPeerMessage; the reply arrives as an
-// ON_DEMAND HistorySync event and is absorbed/persisted like any
-// other chunk). Throttled per oldest-message ID so reopening a chat
-// doesn't re-ask for the same chunk; once older messages land, the
-// next open asks for the chunk before those. Best effort: needs the
-// phone online, failures are only logged.
-func (a *Adapter) requestOlderHistory(chatID string, msgs []core.Message) {
-	if len(msgs) == 0 {
-		return
-	}
-	oldest := msgs[0]
-	if oldest.Timestamp.IsZero() {
-		return
-	}
-	jid, err := parseJID(strings.TrimPrefix(chatID, chatIDPrefix))
-	if err != nil {
-		return
-	}
-	a.mu.Lock()
-	client, paired := a.client, a.paired
-	if !paired || client == nil || a.historyReq[chatID] == oldest.ID {
-		a.mu.Unlock()
-		return
-	}
-	a.historyReq[chatID] = oldest.ID
-	a.mu.Unlock()
-	sender := jid
-	if oldest.Sender.ID != "" {
-		if s, err := parseJID(oldest.Sender.ID); err == nil && !s.IsEmpty() {
-			sender = s.ToNonAD()
-		}
-	}
-	info := &types.MessageInfo{
-		MessageSource: types.MessageSource{
-			Chat:     jid.ToNonAD(),
-			Sender:   sender,
-			IsFromMe: oldest.Out,
-			IsGroup:  jid.Server == types.GroupServer,
-		},
-		ID:        types.MessageID(strings.TrimPrefix(oldest.ID, chatIDPrefix)),
-		Timestamp: oldest.Timestamp,
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
-		defer cancel()
-		if _, err := client.SendPeerMessage(ctx, client.BuildHistorySyncRequest(info, 50)); err != nil {
-			a.logf("whatsapp on-demand history request %s: %v", chatID, err)
-		}
-	}()
 }
 
 // Search filters all stored WhatsApp messages by query, including
@@ -748,6 +690,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 
 	var allMsgs []core.Message
 	var allChats []core.Chat
+	var answers []func() // once everything is stored
 	for _, conv := range data.GetConversations() {
 		jid, err := parseJID(conv.GetID())
 		if err != nil || jid.IsEmpty() {
@@ -850,6 +793,10 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 			a.pushMessage(m)
 		}
 		allMsgs = append(allMsgs, msgs...)
+		if conv.EphemeralExpiration != nil {
+			a.setTimer(chatID, conv.GetEphemeralExpiration())
+		}
+		answers = append(answers, func() { a.answerOlder(e, conv, chatID, msgs) })
 
 		activity := timeFromSeconds(int64(conv.GetLastMsgTimestamp()))
 		if ct := timeFromSeconds(int64(conv.GetConversationTimestamp())); ct.After(activity) {
@@ -884,6 +831,9 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 	}
 	a.persistMessages(allMsgs)
 	a.persistChats(allChats)
+	for _, f := range answers {
+		f()
+	}
 	if len(data.GetPushnames()) > 0 || len(data.GetInlineContacts()) > 0 {
 		// Names just landed in bulk; re-resolve existing chats.
 		a.scheduleRefreshAllChatNames()
