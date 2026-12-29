@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/settings"
 )
 
@@ -157,7 +158,15 @@ func (m *Model) openSettings() tea.Cmd {
 		if s.Pet.On {
 			pet = petNames[s.Pet.Kind]
 		}
-		return []choice{
+		var own []choice
+		if o, ok := m.plats[core.PlatformLocal].(core.AvatarOwner); ok {
+			note := "none"
+			if o.HasAvatar() {
+				note = "set"
+			}
+			own = []choice{{label: "My photo in Local", note: note, run: func() tea.Cmd { return m.openOwnPhoto(o, back) }}}
+		}
+		return append([]choice{
 			{label: "Theme", note: titleCase(s.Theme) + " " + s.Mode, run: func() tea.Cmd { return m.openThemes(back) }},
 			line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
 			{label: "Penguin", note: pet, run: func() tea.Cmd { return m.openPets(back) }},
@@ -175,7 +184,7 @@ func (m *Model) openSettings() tea.Cmd {
 			toggle("Others see that I read messages", &s.Privacy.ReadReceipts),
 			toggle("Others see that I am typing", &s.Privacy.Typing),
 			{label: "Downloads go to", note: s.Downloads},
-		}
+		}, own...)
 	}
 	m.show(p)
 	return nil
@@ -259,4 +268,33 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+// openOwnPhoto chooses the photo that people nearby see.
+func (m *Model) openOwnPhoto(o core.AvatarOwner, back func()) tea.Cmd {
+	set := func(path, done string) tea.Cmd {
+		return func() tea.Msg {
+			if err := o.SetAvatar(path); err != nil {
+				return errMsg{"This file is not a picture that ZetaChat can read", err}
+			}
+			return noteMsg{s: done}
+		}
+	}
+	choose := func() tea.Cmd {
+		m.browse("Choose my photo", m.lastDir, false, func(f string) tea.Cmd { return set(f, "People nearby see this photo now") })
+		return nil
+	}
+	if !o.HasAvatar() {
+		return choose()
+	}
+	p := &popup{title: "My photo in Local", foot: "enter chooses   esc closes"}
+	p.list = func(string) []choice {
+		return []choice{
+			{label: "Choose another photo", run: choose},
+			{label: "Remove my photo", run: func() tea.Cmd { return set("", "Your photo is no longer shown") }},
+			{label: "Back", run: func() tea.Cmd { back(); return nil }},
+		}
+	}
+	m.show(p)
+	return nil
 }

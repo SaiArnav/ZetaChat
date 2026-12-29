@@ -74,6 +74,7 @@ type peerInfo struct {
 	accessHash int64
 	title      string
 	username   string
+	photo      int64 // 0: none
 }
 
 func (p peerInfo) inputPeer() tg.InputPeerClass {

@@ -125,3 +125,9 @@ type Previewer interface {
 type AvatarSource interface {
 	Avatar(ctx context.Context, id, known string, big bool, path string) (version string, err error)
 }
+
+// AvatarOwner is a service where ZetaChat can set the user's own photo.
+type AvatarOwner interface {
+	SetAvatar(path string) error // "" takes the photo away
+	HasAvatar() bool
+}

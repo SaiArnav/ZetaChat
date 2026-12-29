@@ -194,7 +194,7 @@ func (m *Model) browse(title, dir string, folders bool, take func(path string) t
 	var entries []os.DirEntry
 	p.list = func(q string) []choice {
 		if f := media.CleanPath(q); f != "" && !folders {
-			return []choice{{label: filepath.Base(f), note: "attach", run: func() tea.Cmd { return take(f) }}}
+			return []choice{{label: filepath.Base(f), note: "choose", run: func() tea.Cmd { return take(f) }}}
 		}
 		if rest, ok := strings.CutPrefix(q, "~"); ok {
 			home, _ := os.UserHomeDir()

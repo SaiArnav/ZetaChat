@@ -223,3 +223,50 @@ func TestSamePhotoIsFetchedOnce(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+type ownPhoto struct {
+	core.LiveMessenger
+	path string
+	err  error
+}
+
+func (o *ownPhoto) SetAvatar(p string) error { o.path = p; return o.err }
+func (o *ownPhoto) HasAvatar() bool          { return o.path != "" && o.err == nil }
+
+func TestOwnPhotoForLocal(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	o := &ownPhoto{LiveMessenger: a.m.plats[core.PlatformLocal]}
+	a.m.plats[core.PlatformLocal] = o
+	file := photo(t, 300, 300)
+	pick := func(label string) {
+		t.Helper()
+		for _, c := range a.m.pop.list("") {
+			if c.label == label {
+				a.run(c.run())
+				return
+			}
+		}
+		t.Fatalf("no %q\n%s", label, a.screen())
+	}
+	a.run(a.m.openSettings())
+	pick("My photo in Local")
+	a.m.pop.query.set(file)
+	a.keys("enter")
+	if o.path != file {
+		t.Fatalf("%q\n%s", o.path, a.screen())
+	}
+	a.run(a.m.openSettings())
+	pick("My photo in Local")
+	pick("Remove my photo")
+	if o.path != "" {
+		t.Fatal("still there")
+	}
+	o.err = errors.New("image: unknown format")
+	a.run(a.m.openSettings())
+	pick("My photo in Local")
+	a.m.pop.query.set(file)
+	a.keys("enter")
+	if s := a.screen(); !strings.Contains(s, "not a picture") {
+		t.Fatal(s)
+	}
+}

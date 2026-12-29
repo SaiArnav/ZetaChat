@@ -399,3 +399,16 @@ func Round(im *image.RGBA, on color.RGBA) {
 		}
 	}
 }
+
+// Portrait makes a profile photo out of a picture: a JPEG with no side longer
+// than side, and none of the hidden data of the original.
+func Portrait(path string, side int) ([]byte, error) {
+	im, err := Decode(path)
+	if err != nil {
+		return nil, err
+	}
+	w, h := fit(im.Bounds().Dx(), im.Bounds().Dy(), side)
+	var out bytes.Buffer
+	err = jpeg.Encode(&out, Scale(im, w, h), &jpeg.Options{Quality: 88})
+	return out.Bytes(), err
+}

@@ -52,6 +52,8 @@ type Adapter struct {
 	logOut    io.Writer // library logs go here (file), never stdout
 
 	mu         sync.Mutex
+	photoMu    sync.Mutex
+	photoNext  time.Time // when the next profile photo may be asked for
 	client     *whatsmeow.Client
 	authed     bool
 	paired     bool
@@ -382,6 +384,9 @@ func (a *Adapter) onEvent(evt interface{}) {
 		// whatsmeow has already written it to Store.Contacts.
 		a.rememberContactEvent(e)
 		go a.refreshChatName(e.JID)
+
+	case *events.Picture:
+		a.photoChanged(e)
 
 	case *events.PushName:
 		a.rememberPushName(e.JID, e.NewPushName)

@@ -149,25 +149,27 @@ func (a *Adapter) refreshPeers(users []tg.UserClass, chats []tg.ChatClass) {
 		if u.Min && a.peers["u"+fmt.Sprint(u.ID)].id != 0 {
 			continue // "min" users carry an access hash that cannot be used for sending
 		}
-		a.peers["u"+fmt.Sprint(u.ID)] = peerInfo{
+		a.setPeerLocked("u"+fmt.Sprint(u.ID), peerInfo{
 			kind:       "user",
 			id:         u.ID,
 			accessHash: u.AccessHash,
 			username:   u.Username,
-		}
+			photo:      userPhoto(u.Photo),
+		})
 	}
 	for _, cls := range chats {
 		switch c := cls.(type) {
 		case *tg.Chat:
-			a.peers["g"+fmt.Sprint(c.ID)] = peerInfo{kind: "chat", id: c.ID, title: c.Title}
+			a.setPeerLocked("g"+fmt.Sprint(c.ID), peerInfo{kind: "chat", id: c.ID, title: c.Title, photo: chatPhoto(c.Photo)})
 		case *tg.Channel:
-			a.peers["s"+fmt.Sprint(c.ID)] = peerInfo{
+			a.setPeerLocked("s"+fmt.Sprint(c.ID), peerInfo{
 				kind:       "channel",
 				id:         c.ID,
 				accessHash: c.AccessHash,
 				title:      c.Title,
 				username:   c.Username,
-			}
+				photo:      chatPhoto(c.Photo),
+			})
 		}
 	}
 }
@@ -255,12 +257,13 @@ func (a *Adapter) resolveUsername(ctx context.Context, username string) (tg.Inpu
 	for _, cls := range resolved.Users {
 		if u, ok := cls.(*tg.User); ok {
 			a.mu.Lock()
-			a.peers["u"+fmt.Sprint(u.ID)] = peerInfo{
+			a.setPeerLocked("u"+fmt.Sprint(u.ID), peerInfo{
 				kind:       "user",
 				id:         u.ID,
 				accessHash: u.AccessHash,
 				username:   u.Username,
-			}
+				photo:      userPhoto(u.Photo),
+			})
 			a.users[u.ID] = userName(u)
 			a.mu.Unlock()
 			return &tg.InputPeerUser{UserID: u.ID, AccessHash: u.AccessHash}, nil
@@ -269,13 +272,14 @@ func (a *Adapter) resolveUsername(ctx context.Context, username string) (tg.Inpu
 	for _, cls := range resolved.Chats {
 		if ch, ok := cls.(*tg.Channel); ok {
 			a.mu.Lock()
-			a.peers["s"+fmt.Sprint(ch.ID)] = peerInfo{
+			a.setPeerLocked("s"+fmt.Sprint(ch.ID), peerInfo{
 				kind:       "channel",
 				id:         ch.ID,
 				accessHash: ch.AccessHash,
 				title:      ch.Title,
 				username:   ch.Username,
-			}
+				photo:      chatPhoto(ch.Photo),
+			})
 			a.channels[ch.ID] = ch.Title
 			a.mu.Unlock()
 			return &tg.InputPeerChannel{ChannelID: ch.ID, AccessHash: ch.AccessHash}, nil

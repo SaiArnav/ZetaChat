@@ -103,6 +103,7 @@ type Adapter struct {
 	chats      map[string]core.Chat
 	messages   map[string][]core.Message
 	seen       map[string]bool
+	faces      map[string]string // person -> version of their photo
 	ready      chan struct{}
 	updates    chan core.Message
 	presence   chan core.PresenceEvent
@@ -125,7 +126,7 @@ func New(opts Options) *Adapter {
 	return &Adapter{
 		opts: opts, store: opts.Store,
 		peers: map[string]*peer{}, chats: map[string]core.Chat{},
-		messages: map[string][]core.Message{}, seen: map[string]bool{},
+		messages: map[string][]core.Message{}, seen: map[string]bool{}, faces: map[string]string{},
 		ready: make(chan struct{}), updates: make(chan core.Message, 256),
 		presence: make(chan core.PresenceEvent, 64), events: make(chan core.Event, 256),
 	}
@@ -525,6 +526,8 @@ type hello struct {
 	TCP  int    `json:"tcp,omitempty"`
 	// Parts says that this side takes files in parts.
 	Parts bool `json:"parts,omitempty"`
+	// Face is the version of the profile photo, noFace without one.
+	Face string `json:"face,omitempty"`
 }
 
 type wireMsg struct {
@@ -631,8 +634,9 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
+	_, face := a.myFace()
 	a.mu.Lock()
-	me := hello{Parts: true, ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
+	me := hello{Parts: true, Face: face, ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
 		Eph: base64.StdEncoding.EncodeToString(eph.PublicKey().Bytes())}
 	if a.tcpLn != nil {
 		me.TCP = a.tcpLn.Addr().(*net.TCPAddr).Port
@@ -703,6 +707,7 @@ func (a *Adapter) serveConn(conn net.Conn) {
 		if !proved {
 			proved = true
 			a.inbound(peerHello, conn)
+			a.sawFace(peerHello)
 		}
 		var wm wireMsg
 		if json.Unmarshal(payload, &wm) != nil {
@@ -720,6 +725,9 @@ func (a *Adapter) serveConn(conn net.Conn) {
 			if answer.Off = n; err != nil {
 				answer.Err = err.Error()
 			}
+		case "face":
+			b, _ := a.myFace()
+			answer.Data = base64.StdEncoding.EncodeToString(b)
 		case "event":
 			a.receiveEvent(wm)
 		default:
@@ -967,25 +975,32 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	return msg, nil
 }
 
-func (a *Adapter) deliver(p *peer, wm wireMsg, file *outFile, tell func(done int64), limit time.Duration) error {
-	var conn net.Conn
-	var err error
+// dial connects to someone and makes sure that it is them.
+func (a *Adapter) dial(p *peer) (conn net.Conn, h hello, gcm cipher.AEAD, br *bufio.Reader, err error) {
 	if a.opts.Dial != nil {
 		conn, err = a.opts.Dial(p.Addr)
 	} else {
 		conn, err = net.DialTimeout("tcp", p.Addr, 5*time.Second)
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %v", core.ErrOffline, err)
+		return nil, h, nil, nil, fmt.Errorf("%w: %v", core.ErrOffline, err)
 	}
-	defer conn.Close()
-	h, gcm, br, err := a.handshake(conn)
+	if h, gcm, br, err = a.handshake(conn); err == nil && h.ID != p.ID { // the address now belongs to someone else
+		err = errors.New("local: a different device answered")
+	}
+	if err != nil {
+		conn.Close()
+		return nil, h, nil, nil, err
+	}
+	return conn, h, gcm, br, nil
+}
+
+func (a *Adapter) deliver(p *peer, wm wireMsg, file *outFile, tell func(done int64), limit time.Duration) error {
+	conn, h, gcm, br, err := a.dial(p)
 	if err != nil {
 		return err
 	}
-	if h.ID != p.ID { // the address now belongs to someone else
-		return errors.New("local: a different device answered")
-	}
+	defer conn.Close()
 	switch {
 	case file == nil:
 	case h.Parts:
