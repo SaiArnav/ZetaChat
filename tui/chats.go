@@ -103,6 +103,8 @@ const (
 	filterAll = iota
 	filterUnread
 	filterGroups
+	filterArchived
+	filterFolder
 )
 
 func unread(c core.Chat) int {
@@ -120,10 +122,7 @@ func (m *Model) visibleChats() []core.Chat {
 		if m.plat != core.PlatformAll && c.Platform.Base() != m.plat.Base() {
 			continue
 		}
-		if c.Archived && q == "" {
-			continue
-		}
-		if m.filter == filterUnread && unread(c) == 0 && m.keyOf(c) != m.openKey() || m.filter == filterGroups && !c.IsGroup {
+		if q == "" && !m.inView(c) { // a name is looked for everywhere
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(c.Name+" "+c.Phone), q) {
@@ -198,9 +197,11 @@ func (m *Model) drawEmptyList(c *Canvas, r Rect) {
 	switch {
 	case m.listQuery != "":
 		head, sub = "No chat has this name", "esc clears the search"
-	case m.filter == filterUnread:
+	case m.look.filter == filterUnread:
 		head, sub = "Nothing unread", "press u for all chats"
-	case m.filter == filterGroups:
+	case m.look.filter == filterFolder:
+		head, sub = "No chats in this folder", "press u for all chats"
+	case m.look.filter == filterGroups:
 		head, sub = "No groups here", "press u for all chats"
 	case m.plat != core.PlatformAll:
 		_, sub = m.platformState(m.plat)

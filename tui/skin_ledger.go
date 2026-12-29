@@ -46,8 +46,8 @@ func (ledgerSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	c.hline(0, 1, c.W, "─", line)
 	c.hline(0, c.H-2, c.W, "─", line)
 	if g.listBox.W > 0 {
-		platformTabs(c, g.ListHead.X, g.ListHead.Y, v)
-		filterTabs(c, g.ListHead.X+g.ListHead.W-1, g.ListHead.Y, v)
+		end := platformTabs(c, g.ListHead.X, g.ListHead.Y, v)
+		filterTabs(c, end+1, g.ListHead.X+g.ListHead.W-1, g.ListHead.Y, v)
 		c.hline(g.ListHead.X, g.ListHead.Y+1, g.ListHead.W, "─", line)
 	}
 	if g.mainBox.W > 0 {

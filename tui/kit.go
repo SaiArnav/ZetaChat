@@ -55,7 +55,8 @@ type chromeView struct {
 	t        *Theme
 	plat     core.Platform // chosen platform
 	unread   map[core.Platform]int
-	filter   int // all, unread, groups
+	tabs     []string // ways to look at the list
+	tab      int      // the chosen one
 	title    string
 	face     face
 	sub      string
@@ -79,8 +80,6 @@ func platformTitle(p core.Platform) string {
 func platformShort(p core.Platform) string {
 	return map[core.Platform]string{core.PlatformAll: "all", core.PlatformTelegram: "tg", core.PlatformWhatsApp: "wa", core.PlatformLocal: "lan"}[baseOrAll(p)]
 }
-
-var filterNames = []string{"All", "Unread", "Groups"}
 
 func (c *Canvas) box(r Rect, st Style, title string, titleStyle Style) {
 	if r.W < 2 || r.H < 2 {

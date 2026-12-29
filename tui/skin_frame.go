@@ -50,7 +50,7 @@ func (frameSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	if g.listBox.W > 0 {
 		c.box(g.listBox, edge(v.focus == focusList), platformTitle(v.plat), fg(t.Text).bold())
 		platformTabs(c, g.ListHead.X, g.ListHead.Y, v)
-		filterTabs(c, g.ListHead.X+g.ListHead.W-1, g.ListHead.Y+1, v)
+		filterTabs(c, g.ListHead.X+1, g.ListHead.X+g.ListHead.W-1, g.ListHead.Y+1, v)
 	}
 	if g.mainBox.W > 0 {
 		b := g.mainBox

@@ -69,12 +69,13 @@ type presence struct {
 
 // peerInfo is the resolved information needed to build an InputPeer.
 type peerInfo struct {
-	kind       string // "user" | "chat" | "channel"
-	id         int64
-	accessHash int64
-	title      string
-	username   string
-	photo      int64 // 0: none
+	kind                    string // "user" | "chat" | "channel"
+	id                      int64
+	accessHash              int64
+	title                   string
+	username                string
+	photo                   int64 // 0: none
+	contact, bot, broadcast bool
 }
 
 func (p peerInfo) inputPeer() tg.InputPeerClass {

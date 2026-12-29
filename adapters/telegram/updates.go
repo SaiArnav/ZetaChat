@@ -103,6 +103,8 @@ func (a *Adapter) one(u tg.UpdateClass) {
 		if p, ok := u.Peer.(*tg.NotifyPeer); ok {
 			a.change(chatIDFor(p.Peer), func(c *core.Chat) { c.MutedUntil = muteTime(u.NotifySettings) })
 		}
+	case *tg.UpdateDialogFilters, *tg.UpdateDialogFilter:
+		a.emit(core.Event{Kind: core.EventReload})
 	case *tg.UpdateFolderPeers:
 		for _, p := range u.FolderPeers {
 			a.change(chatIDFor(p.Peer), func(c *core.Chat) { c.Archived = p.FolderID == 1 })

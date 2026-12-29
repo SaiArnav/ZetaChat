@@ -156,13 +156,13 @@ func (m *Model) loadChats(p core.Platform) tea.Cmd {
 	if a == nil {
 		return nil
 	}
-	return func() tea.Msg {
+	return tea.Sequence(func() tea.Msg {
 		cs, err := a.Chats()
 		if err == nil {
 			err = m.store.SaveChats(cs)
 		}
 		return chatsMsg{p, cs, err}
-	}
+	}, func() tea.Msg { return m.loadFolders(p) }) // folders fit the chats that were read
 }
 
 func (m *Model) fetchHistory(k chatKey) tea.Cmd {

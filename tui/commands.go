@@ -53,6 +53,9 @@ func (m *Model) commands() []choice {
 			out = append(out, m.chatCommands(*c)...)
 		}
 	}
+	for _, v := range m.viewChoices("Show chats: ")[1:] {
+		out = append(out, v)
+	}
 	for i, p := range platformsInOrder {
 		add("Go to "+platformTitle(p), "", func() tea.Cmd { return m.openPlatform(i) })
 	}

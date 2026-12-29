@@ -69,12 +69,13 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	}
 	if g.listBox.W > 0 {
 		c.fill(g.listBox, t.Surface)
+		end := 0
 		if g.Rail.W > 0 {
-			c.text(g.ListHead.X+2, g.ListHead.Y, platformTitle(v.plat), fg(t.Text).bold())
+			end = g.ListHead.X + 2 + c.text(g.ListHead.X+2, g.ListHead.Y, platformTitle(v.plat), fg(t.Text).bold())
 		} else {
-			platformTabs(c, g.ListHead.X+2, g.ListHead.Y, v)
+			end = platformTabs(c, g.ListHead.X+2, g.ListHead.Y, v)
 		}
-		filterTabs(c, g.ListHead.X+g.ListHead.W-2, g.ListHead.Y, v)
+		filterTabs(c, end+1, g.ListHead.X+g.ListHead.W-2, g.ListHead.Y, v)
 	}
 	if g.infoBox.W > 0 {
 		c.fill(g.infoBox, t.Surface)
@@ -124,15 +125,28 @@ func platformTabs(c *Canvas, x, y int, v chromeView) int {
 	return x
 }
 
-// filterTabs draws All, Unread, Groups ending at column x.
-func filterTabs(c *Canvas, x, y int, v chromeView) {
+// filterTabs draws the ways to look at the list, ending at column x. Those
+// that do not fit after from are left out, the chosen one and More last.
+func filterTabs(c *Canvas, from, x, y int, v chromeView) {
 	t := v.t
-	for i := len(filterNames) - 1; i >= 0; i-- {
+	need, out := -2, [4]bool{}
+	for _, s := range v.tabs {
+		need += width(s) + 2
+	}
+	for _, i := range []int{2, 1, 0, 3} {
+		if need > x-from && i != v.tab && i < len(v.tabs) {
+			need, out[i] = need-width(v.tabs[i])-2, true
+		}
+	}
+	for i := len(v.tabs) - 1; i >= 0; i-- {
+		if out[i] {
+			continue
+		}
 		st := fg(t.Muted)
-		if v.filter == i {
+		if v.tab == i {
 			st = fg(t.accentText()).bold()
 		}
-		n := c.right(x, y, filterNames[i], st)
+		n := c.right(x, y, v.tabs[i], st)
 		c.zone(Rect{x - n, y, n, 1}, "filter", i)
 		x -= n + 2
 	}

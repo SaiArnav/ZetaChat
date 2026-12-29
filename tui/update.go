@@ -89,6 +89,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 			return m.markRead()
 		}
+	case foldersMsg:
+		m.folders[msg.plat] = msg.folders
 	case olderMsg:
 		return m.onOlder(msg)
 	case aroundMsg:

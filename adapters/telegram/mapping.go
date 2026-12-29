@@ -156,6 +156,7 @@ func (a *Adapter) refreshPeers(users []tg.UserClass, chats []tg.ChatClass) {
 			accessHash: u.AccessHash,
 			username:   u.Username,
 			photo:      userPhoto(u.Photo),
+			contact:    u.Contact, bot: u.Bot,
 		})
 	}
 	for _, cls := range chats {
@@ -170,6 +171,7 @@ func (a *Adapter) refreshPeers(users []tg.UserClass, chats []tg.ChatClass) {
 				title:      c.Title,
 				username:   c.Username,
 				photo:      chatPhoto(c.Photo),
+				broadcast:  c.Broadcast,
 			})
 		}
 	}
@@ -260,6 +262,7 @@ func (a *Adapter) resolveUsername(ctx context.Context, username string) (tg.Inpu
 				accessHash: u.AccessHash,
 				username:   u.Username,
 				photo:      userPhoto(u.Photo),
+				contact:    u.Contact, bot: u.Bot,
 			})
 			a.users[u.ID] = userName(u)
 			a.mu.Unlock()
@@ -276,6 +279,7 @@ func (a *Adapter) resolveUsername(ctx context.Context, username string) (tg.Inpu
 				title:      ch.Title,
 				username:   ch.Username,
 				photo:      chatPhoto(ch.Photo),
+				broadcast:  ch.Broadcast,
 			})
 			a.channels[ch.ID] = ch.Title
 			a.mu.Unlock()

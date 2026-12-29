@@ -196,7 +196,7 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 				m.focus = focusComposer
 			}
 		case m.is(s, "filter"):
-			m.filter, m.listTop, m.follow = (m.filter+1)%len(filterNames), 0, true
+			m.setView(m.nextView())
 		case m.is(s, "find"):
 			m.finding = true
 		case m.is(s, "rescan"):
@@ -462,7 +462,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		}
 		return cmd
 	case "filter":
-		m.filter, m.listTop, m.follow = z.Arg, 0, true
+		if z.Arg > 2 {
+			return m.openViews()
+		}
+		m.setView(m.views()[z.Arg])
 	case "chat":
 		if l := m.visibleChats(); z.Arg < len(l) {
 			return m.openChat(m.keyOf(l[z.Arg]))

@@ -96,7 +96,9 @@ func (m *Model) drawScreen() *Canvas {
 	}
 	g := m.regions()
 	msgs, _ := m.unreadTotals()
-	v := chromeView{t: t, plat: m.plat, unread: msgs, filter: m.filter, focus: m.focus}
+	m.fixView()
+	v := chromeView{t: t, plat: m.plat, unread: msgs, focus: m.focus}
+	v.tabs, v.tab = m.tabs()
 	if m.open != nil {
 		ch := m.open.chat
 		v.hasChat, v.chatPlat, v.title, v.face = true, ch.Platform, rowView{chat: ch}.name(), m.faceOf(ch)
@@ -354,7 +356,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.focus == focusComposer:
 		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "messages"}, {m.key("attach"), "file"}, {m.key("commands"), "commands"}, {m.key("switch"), "chats"}, {"esc", "back"}}
 	default:
-		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(filterNames[(m.filter+1)%3])}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
+		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(cut(m.nextView().name, 12))}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
 	}
 	c.hints(Rect{2, y, c.W - 4, 1}, t, hs)
 }

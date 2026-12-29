@@ -98,11 +98,12 @@ type Model struct {
 	pet   *pet
 	w, h  int
 
-	home   bool
-	card   int
-	plat   core.Platform
-	filter int
-	focus  focus
+	home    bool
+	card    int
+	plat    core.Platform
+	look    listView // which chats the list shows
+	folders map[core.Platform][]core.Folder
+	focus   focus
 
 	chats     []core.Chat
 	sel       chatKey
@@ -192,6 +193,7 @@ func New(o Options) *Model {
 		m.drafts = d
 	}
 	m.chats, _ = m.store.CachedChats()
+	m.knownFolders()
 	m.setQueue(m.store.ListOutbox())
 	return m
 }
