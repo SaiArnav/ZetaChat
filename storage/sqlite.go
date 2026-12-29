@@ -102,7 +102,7 @@ func PrivateFile(path string) error {
 // migrate adds columns/tables introduced after the first schema version.
 // Idempotent: safe on every Open.
 func migrate(db *sql.DB) error {
-	if _, err := db.Exec(outboxSchema + uiSchema); err != nil {
+	if _, err := db.Exec(outboxSchema + uiSchema + holesSchema); err != nil {
 		return err
 	}
 	for table, add := range map[string]map[string]string{

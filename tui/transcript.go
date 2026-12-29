@@ -238,7 +238,8 @@ func isLink(w string) bool {
 // item is one thing in the transcript: a message, or a line between them.
 type item struct {
 	day  string
-	news int // unread messages below
+	news int  // unread messages below
+	hole bool // messages are missing here
 	msg  *msgView
 	id   string
 	idx  int
@@ -252,8 +253,14 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 	var out []item
 	day := ""
 	var prev *core.Message
+	if cv.reading {
+		out = append(out, item{day: "Reading older messages…"})
+	}
 	for i := range cv.msgs {
 		m := &cv.msgs[i]
+		if cv.holes[m.ID] {
+			out, prev = append(out, item{hole: true}), nil
+		}
 		if d := dayName(m.Timestamp, now); d != day && !m.Timestamp.IsZero() {
 			day, prev = d, nil
 			out = append(out, item{day: d})
@@ -347,6 +354,8 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 				} else {
 					c.middle(row, y, it.day, fg(t.Muted))
 				}
+			case it.hole:
+				c.middle(row, y, "Messages are missing here; scroll up and they are fetched", fg(t.Warn))
 			case it.news > 0:
 				c.hline(r.X+1, y, w-2, "─", fg(t.Accent))
 				c.middle(row, y, " "+plural(it.news, "new message", "new messages")+" ", fg(t.accentText()).bold())

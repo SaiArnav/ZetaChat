@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -74,7 +75,10 @@ type conversation struct {
 	rows       int // rows at the last drawing
 	keep       bool
 	atTop      bool
-	picked     int // selected message, -1 = none
+	holes      map[string]bool // messages are missing before these
+	reading    bool            // older messages are on their way
+	start      bool            // the chat begins with the first message here
+	picked     int             // selected message, -1 = none
 	reveal     bool
 	newFrom    string
 	newCount   int
@@ -129,6 +133,7 @@ type Model struct {
 	saveDir    string // where the last "save in a folder" went
 	rec        *recording
 	found      foundMsg
+	searching  atomic.Value // the words that services look for
 	lastDir    string
 	noted      map[chatKey]time.Time // last notification
 	titled     string                // the window title now
@@ -366,6 +371,7 @@ func (m *Model) reload() {
 		m.say(true, "The chat could not be read: %v", err)
 		return
 	}
+	cv.holes, _ = m.store.Holes(cv.chat.Platform, cv.chat.ID)
 	waiting, _ := m.store.OutboxForChat(cv.chat.Platform, cv.chat.ID)
 	for _, it := range waiting {
 		w := it.Message()

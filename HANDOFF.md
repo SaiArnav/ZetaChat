@@ -19,8 +19,11 @@ starts with its number.
 | 1.5 Photos are sent as photos, with captions: audit found that right; fixed: photos held sideways are upright (`internal/media/exif.go`), WhatsApp photos go out without the place and other camera data, transparent pictures get a white background | done, fakes; a look at the receiving phone is still needed (`b2ecf36`) |
 | 2.1a Profile photos in the interface (`tui/face.go`): list, chat header, details, senders in groups, members, search, commands; `P` or a click opens the full photo; kept in `~/.zetachat/faces`, checked once a day or when the service reports a change | done (`780be92`), fakes + demo seen in xterm |
 | 2.1b Profile photos from the services: `avatar.go` in the WhatsApp (asks 8 per second at most, rests 2 minutes after "too many"), Telegram and Local adapters; Local people choose theirs under Settings, "My photo in Local" | done (`2a91daa`), fakes; no real account or second computer yet |
-| 2.2 Emoji: `internal/emoji` (1923 emoji from emojibase-data 18, MIT; `gen.go` rebuilds the file), picker in `tui/emoji.go` for reactions (`+`) and writing (`ctrl+t`), search, categories, recent, skin tones, `:code:` and tab; Telegram offers only what the chat takes (`core.ReactionLimiter`) | done, fakes + demo seen in xterm |
-| 3 Telegram: audit against the list, fix the gaps | not started |
+| 2.2 Emoji: `internal/emoji` (1923 emoji from emojibase-data 18, MIT; `gen.go` rebuilds the file), picker in `tui/emoji.go` for reactions (`+`) and writing (`ctrl+t`), search, categories, recent, skin tones, `:code:` and tab; Telegram offers only what the chat takes (`core.ReactionLimiter`) | done (`04ba4e9`), fakes + demo seen in xterm |
+| 3.0 Telegram audit: already there: linking, text and media both ways, reply, edit, delete, forward, typing, read ticks, online, groups, outbox, unlink. Gaps: 3.1 to 3.4 | done |
+| 3.1 Whole history (`tui/history.go`, `storage/pages.go`): scrolling up reads older messages, places where messages are missing are marked and filled; ctrl+f also searches Telegram itself and jumps to any result (`core.ServerHistory`) | done, fakes |
+| 3.2 Archived chats and Telegram folders in the list | not started |
+| 3.3 Stickers and GIFs sent as such; smaller gaps | not started |
 | 4 WhatsApp: audit against the list, fix the gaps | not started |
 | 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
 

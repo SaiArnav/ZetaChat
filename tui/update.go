@@ -89,6 +89,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 			return m.markRead()
 		}
+	case olderMsg:
+		return m.onOlder(msg)
+	case aroundMsg:
+		return m.onAround(msg)
 	case codeMsg:
 		return tea.Batch(m.listenCodes(msg.plat, m.plats[msg.plat]), m.onCode(msg))
 	case promptMsg:

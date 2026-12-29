@@ -137,3 +137,17 @@ type ReactionLimiter interface {
 	// Reactions lists what a chat takes, and a note that says why. nil: any.
 	Reactions(ctx context.Context, chatID string) (allowed []string, note string, err error)
 }
+
+// HistorySource reads messages that are older than the ones that came by
+// themselves. start says that nothing is older than what it returned.
+type HistorySource interface {
+	Older(ctx context.Context, chatID string, before Message) (ms []Message, start bool, err error)
+}
+
+// ServerHistory is a service that keeps all messages: Messages returns the
+// newest without a hole, Around the ones before and after any message, and
+// Search looks through everything.
+type ServerHistory interface {
+	HistorySource
+	Around(ctx context.Context, chatID, id string) ([]Message, error)
+}

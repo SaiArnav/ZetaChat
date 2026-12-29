@@ -331,6 +331,9 @@ func (m *Model) scroll(d int) tea.Cmd {
 		cv.keep = false
 	}
 	cv.scroll = max(0, cv.scroll+d)
+	if d > 0 {
+		return m.readOlder()
+	}
 	return nil
 }
 
@@ -361,6 +364,11 @@ func (m *Model) messageKey(s string) tea.Cmd {
 	switch s {
 	case "up", "k":
 		m.pick(cv.picked - 1)
+		return m.readOlder()
+	case m.key("older"):
+		return m.scroll(m.pageRows())
+	case m.key("newer"):
+		return m.scroll(-m.pageRows())
 	case "down", "j":
 		m.pick(cv.picked + 1)
 	case "esc", "i":

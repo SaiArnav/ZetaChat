@@ -206,13 +206,13 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 // ClearCache deletes cached chats, messages and media. The outbox and drafts are
 // the user's unsent work and are kept.
 func (s *Store) ClearCache() error {
-	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; VACUUM`)
+	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; DELETE FROM holes; VACUUM`)
 	return errors.Join(err, os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")), os.RemoveAll(filepath.Join(s.Dir(), "faces")))
 }
 
 // DropPlatform forgets one account's chats, messages, queue and drafts.
 func (s *Store) DropPlatform(p core.Platform) error {
-	for _, t := range []string{"messages", "chats", "outbox", "drafts"} {
+	for _, t := range []string{"messages", "chats", "outbox", "drafts", "holes"} {
 		if _, err := s.db.Exec(`DELETE FROM `+t+` WHERE platform = ?`, string(p)); err != nil {
 			return err
 		}

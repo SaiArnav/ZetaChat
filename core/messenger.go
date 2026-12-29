@@ -165,3 +165,6 @@ func GateSend(chatID, text string) error {
 	}
 	return sendGate(chatID, text)
 }
+
+// ErrGone means that the service no longer has what was asked for.
+var ErrGone = errors.New("it no longer exists")

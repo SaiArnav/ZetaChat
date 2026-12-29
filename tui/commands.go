@@ -187,24 +187,28 @@ func (m *Model) onUnlinked(u unlinkedMsg) {
 }
 
 type foundMsg struct {
-	q    string
-	msgs []core.Message
-	err  error
+	q      string
+	msgs   []core.Message
+	err    error
+	server string // the service that found them; "" is this computer
 }
 
-// openSearch looks through the text of every message on this computer.
+// openSearch looks through every message on this computer, and in services that
+// can search all their own.
 func (m *Model) openSearch() tea.Cmd {
 	m.found = foundMsg{}
 	p := &popup{title: "Search messages", place: "Words to look for", empty: "Type at least two letters"}
 	p.typed = func(q string) tea.Cmd {
+		p.foot = ""
+		m.searching.Store("")
 		if len([]rune(q)) < 2 {
 			m.found, p.empty = foundMsg{}, "Type at least two letters"
 			return nil
 		}
-		return func() tea.Msg {
+		return tea.Batch(func() tea.Msg {
 			ms, err := m.store.SearchMessages("", q, 200)
-			return foundMsg{q, ms, err}
-		}
+			return foundMsg{q: q, msgs: ms, err: err}
+		}, m.searchServers(q))
 	}
 	p.list = func(q string) []choice {
 		var out []choice
@@ -232,6 +236,11 @@ func (m *Model) onFound(f foundMsg) {
 	if m.pop == nil || strings.TrimSpace(m.pop.query.text) != f.q {
 		return // the text has changed since
 	}
+	if f.server != "" {
+		m.foundOnServer(f)
+		return
+	}
+	f.msgs = append(f.msgs, f.more(m.found)...)
 	m.found = f
 	m.pop.empty = "No message has these words"
 	if f.err != nil {
@@ -252,19 +261,11 @@ func around(s, q string) string {
 // jump opens a chat at one message, however old it is.
 func (m *Model) jump(k chatKey, id string) tea.Cmd {
 	cmd := m.openChat(k)
-	if m.open == nil {
+	if m.open == nil || m.showMessage(id) {
 		return cmd
 	}
-	if n, err := m.store.CountFrom(k.Platform, k.ChatID, id); err == nil && n+30 > m.open.limit {
-		m.open.limit = n + 30
-		m.reload()
-	}
-	for i := range m.open.msgs {
-		if m.open.msgs[i].ID == id {
-			m.pick(i)
-			m.open.keep = false
-			return cmd
-		}
+	if a, ok := m.plats[k.Platform].(core.ServerHistory); ok {
+		return tea.Batch(cmd, m.fetchAround(a, k, id))
 	}
 	m.say(true, "This message is no longer here")
 	return cmd

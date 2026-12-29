@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -207,12 +208,8 @@ func (a *Adapter) Search(query string) ([]core.Message, error) {
 	a.buildIndex(users, chats)
 	a.refreshPeers(users, chats)
 
-	out := make([]core.Message, 0, len(messages))
-	for _, cls := range messages {
-		if m, ok := a.mapMessage(cls); ok {
-			out = append(out, m)
-		}
-	}
+	out := a.mapPage(messages)
+	slices.Reverse(out) // newest first
 	return out, nil
 }
 func mapSearchResults(

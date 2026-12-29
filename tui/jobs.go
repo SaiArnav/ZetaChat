@@ -173,7 +173,11 @@ func (m *Model) fetchHistory(k chatKey) tea.Cmd {
 	return func() tea.Msg {
 		msgs, err := a.Messages(k.ChatID)
 		if err == nil {
-			err = m.store.SaveMessages(msgs)
+			if _, ok := a.(core.ServerHistory); ok {
+				err = m.store.SavePage(storage.Page{Platform: k.Platform, ChatID: k.ChatID, Messages: msgs, Newest: true})
+			} else {
+				err = m.store.SaveMessages(msgs)
+			}
 		}
 		return historyMsg{k, err}
 	}
