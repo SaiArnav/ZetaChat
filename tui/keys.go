@@ -17,6 +17,7 @@ var actions = []action{
 	{"switch", "tab", "chats or message box", "Chats"},
 	{"filter", "u", "all, unread or groups", "Chats"},
 	{"find", "/", "find a chat by name", "Chats"},
+	{"face", "P", "show the profile photo", "Chats"},
 	{"rescan", "r", "look again for people nearby", "Home, chats"},
 	{"newline", "alt+enter", "new line", "Writing"},
 	{"older", "pgup", "older messages", "Writing"},

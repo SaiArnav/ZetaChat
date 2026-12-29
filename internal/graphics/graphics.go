@@ -16,6 +16,7 @@ import (
 	"io"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -123,6 +124,17 @@ func New(out io.Writer, p Protocol, cellW, cellH int) *Screen {
 	return &Screen{Proto: p, CellW: cellW, CellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
 }
 
+// Forget drops the pictures whose key starts like this.
+func (s *Screen) Forget(prefix string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range slices.Clone(s.order) {
+		if strings.HasPrefix(p.key, prefix) {
+			s.remove(p)
+		}
+	}
+}
+
 // Prepare turns im into strips that fill cols by rows cells. It takes time:
 // call it away from the interface.
 func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
@@ -204,16 +216,19 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 	s.order = append(s.order, p)
 	s.size += p.size
 	for s.size > s.limit && len(s.order) > 1 {
-		old := s.order[0]
-		s.order = s.order[1:]
-		s.size -= old.size
-		delete(s.byKey, old.key)
-		delete(s.byID, old.id)
-		if s.Proto == Kitty {
-			s.drop += ansi.KittyGraphics(nil, "a=d", "d=I", "i="+strconv.Itoa(old.id), "q=2")
-		}
+		s.remove(s.order[0])
 	}
 	return nil
+}
+
+func (s *Screen) remove(p *picture) {
+	s.order = slices.DeleteFunc(s.order, func(o *picture) bool { return o == p })
+	s.size -= p.size
+	delete(s.byKey, p.key)
+	delete(s.byID, p.id)
+	if s.Proto == Kitty {
+		s.drop += ansi.KittyGraphics(nil, "a=d", "d=I", "i="+strconv.Itoa(p.id), "q=2")
+	}
 }
 
 func (s *Screen) Ready(key string) bool {

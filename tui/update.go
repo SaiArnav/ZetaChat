@@ -47,6 +47,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.tickAt = time.Time{}
 		}
 	case heartbeatMsg:
+		if now := m.now(); now.Sub(m.facesTried) > 5*time.Minute {
+			m.facesTried = now
+			m.faces.retry()
+			m.faceNews.retry()
+		}
 		if m.waiting() > 0 {
 			return tea.Batch(heartbeat(), m.deliver())
 		}
@@ -209,6 +214,8 @@ func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
 			}
 			return c
 		}
+	case core.EventAvatar:
+		m.newFace(p, ev.ChatID)
 	case core.EventTyping:
 		if m.typing[k] == nil {
 			m.typing[k] = map[string]time.Time{}
@@ -243,6 +250,7 @@ func (m *Model) onConn(c connMsg) tea.Cmd {
 	m.conn[c.plat] = c.st
 	if c.st.on {
 		m.photos.retry()
+		m.faces.retry()
 	}
 	if c.name != "" {
 		m.names[c.plat] = c.name

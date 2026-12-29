@@ -18,6 +18,7 @@ type msgView struct {
 	now   time.Time
 	move  *transfer // its file is on the way
 	pic   *preview
+	face  *face // the sender, at the first message of several in a group
 }
 
 func (v msgView) name() string {
@@ -269,6 +270,9 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		if cv.preview != nil {
 			out[len(out)-1].msg.pic = cv.preview(*m, cv.picW, cv.picH)
 		}
+		if cv.model != nil && cv.chat.IsGroup && !m.Out {
+			out[len(out)-1].msg.face = &face{cv.model, m.Platform, m.Sender.ID, out[len(out)-1].msg.name()}
+		}
 		prev = m
 	}
 	return out
@@ -358,4 +362,12 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 		c.vline(r.X+r.W-1, r.Y, r.H, "│", fg(mix(t.Bg, t.Faint, .5)))
 		c.vline(r.X+r.W-1, r.Y+top, knob, "┃", fg(t.Muted))
 	}
+}
+
+// faceRoom is the space n kept free for photos of senders in a group.
+func (v msgView) faceRoom(n int) int {
+	if v.group {
+		return n
+	}
+	return 0
 }

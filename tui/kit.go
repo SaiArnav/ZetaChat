@@ -43,6 +43,7 @@ type skin interface {
 	regions(w, h, composerLines int, s Shape, chatOpen bool) Regions
 	chrome(c *Canvas, g Regions, v chromeView)
 	rowHeight() int
+	faceIn(row Rect) Rect // where the profile photo is in a row
 	row(c *Canvas, r Rect, v rowView)
 	// message draws v at the top of r and returns the rows it needs. With a
 	// nil canvas it only measures.
@@ -56,6 +57,7 @@ type chromeView struct {
 	unread   map[core.Platform]int
 	filter   int // all, unread, groups
 	title    string
+	face     face
 	sub      string
 	subGood  bool
 	chatPlat core.Platform

@@ -29,8 +29,8 @@ func (m *Model) chatChoices(q, note string, ok func(core.Chat) bool, run func(ch
 	for _, c := range cs {
 		n := rowView{chat: c}.name()
 		if ok(c) && matches(n+" "+c.Phone, q) {
-			k := m.keyOf(c)
-			out = append(out, choice{label: n, note: strings.TrimSpace(note + " " + platformTitle(c.Platform)), run: func() tea.Cmd { return run(k) }})
+			k, f := m.keyOf(c), m.faceOf(c)
+			out = append(out, choice{face: &f, label: n, note: strings.TrimSpace(note + " " + platformTitle(c.Platform)), run: func() tea.Cmd { return run(k) }})
 		}
 	}
 	return out
@@ -44,6 +44,8 @@ func (m *Model) commands() []choice {
 	}
 	add("Search messages", m.key("search"), m.openSearch)
 	if m.open != nil {
+		f := m.faceOf(m.open.chat)
+		add("Show the profile photo", "", func() tea.Cmd { return m.showFace(f) })
 		add("Attach a file", m.key("attach"), m.openFiles)
 		add("Record a voice message", m.key("record"), m.startRecording)
 		if c := m.chat(m.openKey()); c != nil {
@@ -211,8 +213,9 @@ func (m *Model) openSearch() tea.Cmd {
 			if c == nil {
 				continue
 			}
-			id := msg.ID
+			id, f := msg.ID, m.faceOf(*c)
 			out = append(out, choice{
+				face:  &f,
 				label: around(msg.Preview(), m.found.q),
 				note:  rowView{chat: *c}.name() + ", " + shortTime(msg.Timestamp, m.now()),
 				run:   func() tea.Cmd { return m.jump(k, id) },

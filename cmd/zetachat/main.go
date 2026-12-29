@@ -79,7 +79,7 @@ func runUI(demoMode bool) error {
 	if demoMode {
 		adapters = map[core.Platform]core.LiveMessenger{}
 		for _, p := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal} {
-			adapters[p] = demo.New(p, nil)
+			adapters[p] = demo.WithFaces{Adapter: demo.New(p, nil)}
 		}
 	} else {
 		if set.LocalName != "" {

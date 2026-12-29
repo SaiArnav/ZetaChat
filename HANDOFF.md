@@ -16,8 +16,9 @@ starts with its number.
 | 1.2 Downloads (`tui/transfer.go`): progress, `x` stops, `o` tries again, `S` saves in a chosen folder, plain errors, log lines without addresses | done, fakes (`82b93d5`) |
 | 1.3 Telegram reads an expired reference again once; WhatsApp asks the phone to upload again (`download`, `askPhone`); Local sends files up to 1 GB in checked parts and goes on where it stopped (`adapters/local/file.go`); progress while sending (Telegram, Local) | done, fakes; both computers need this version for big Local files (`10f8fd4`) |
 | 1.4 Pictures inside chats (`tui/preview.go`): the full file if it is here, else a small one from the service (`core.Previewer`, up to 5 MB, never bothers the phone); video posters; setting "Photos inside chats" | done, fakes + seen in xterm (`db21d08`) |
-| 1.5 Photos are sent as photos, with captions: audit found that right; fixed: photos held sideways are upright (`internal/media/exif.go`), WhatsApp photos go out without the place and other camera data, transparent pictures get a white background | done, fakes; a look at the receiving phone is still needed |
-| 2.1 Profile photos: cache, services, everywhere in the interface | not started |
+| 1.5 Photos are sent as photos, with captions: audit found that right; fixed: photos held sideways are upright (`internal/media/exif.go`), WhatsApp photos go out without the place and other camera data, transparent pictures get a white background | done, fakes; a look at the receiving phone is still needed (`b2ecf36`) |
+| 2.1a Profile photos in the interface (`tui/face.go`): list, chat header, details, senders in groups, members, search, commands; `P` or a click opens the full photo; kept in `~/.zetachat/faces`, checked once a day or when the service reports a change | done, fakes + demo seen in xterm |
+| 2.1b Profile photos from the services: `Avatar` in the WhatsApp, Telegram and Local adapters (`core.AvatarSource`), `core.EventAvatar` on a change, own photo for Local | in progress |
 | 2.2 Emoji: library dataset, picker, reactions per service, `:shortcode:` | not started |
 | 3 Telegram: audit against the list, fix the gaps | not started |
 | 4 WhatsApp: audit against the list, fix the gaps | not started |

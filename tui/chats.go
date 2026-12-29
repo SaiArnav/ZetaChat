@@ -11,6 +11,7 @@ import (
 type rowView struct {
 	t      *Theme
 	chat   core.Chat
+	face   face
 	sel    bool
 	open   bool
 	typing string
@@ -174,18 +175,19 @@ func (m *Model) drawList(c *Canvas, r Rect) {
 	open := m.openKey()
 	c.within(r, func() {
 		for i := m.listTop; i < len(list) && (i-m.listTop)*h < r.H; i++ {
-			row := Rect{r.X, r.Y + (i-m.listTop)*h, r.W, min(h, 2)}
-			if row.Y+row.H > r.Y+r.H {
+			row := Rect{r.X, r.Y + (i-m.listTop)*h, r.W, h}
+			if row.Y+2 > r.Y+r.H {
 				break
 			}
 			ch := list[i]
 			k := m.keyOf(ch)
-			v := rowView{t: t, chat: ch, sel: i == sel, open: k == open, now: m.now(), typing: m.typingText(k, ch.IsGroup)}
+			v := rowView{t: t, chat: ch, face: m.faceOf(ch), sel: i == sel, open: k == open, now: m.now(), typing: m.typingText(k, ch.IsGroup)}
 			if k != open {
 				v.draft = m.drafts[k].Text
 			}
 			t.skin.row(c, row, v)
 			c.zone(row, "chat", i)
+			c.zone(t.skin.faceIn(row), "face", i)
 		}
 	})
 }

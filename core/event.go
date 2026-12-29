@@ -18,6 +18,7 @@ const (
 	EventConn                          // On, Err
 	EventChat                          // Chat: flags or name changed
 	EventReload                        // chat list changed as a whole
+	EventAvatar                        // ChatID has another profile photo
 )
 
 // Event is a live change that is not a new message.

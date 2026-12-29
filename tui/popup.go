@@ -12,6 +12,7 @@ type choice struct {
 	note  string // muted, at the right
 	on    bool   // the one in use now
 	stay  bool   // running it keeps the popup open
+	face  *face
 	run   func() tea.Cmd
 }
 
@@ -217,7 +218,12 @@ func (m *Model) drawPopup(c *Canvas) {
 		}
 		c.text(row.X, row.Y, mark, Style{FG: t.accentText(), BG: bg, Bold: true, Mark: i == p.sel})
 		note := cut(cs[i].note, in.W/2)
-		c.textIn(in.X+1, row.Y, in.W-2-width(note)-1, label, Style{FG: t.Text, BG: bg, Bold: i == p.sel})
+		x := in.X + 1
+		if f := cs[i].face; f != nil {
+			f.draw(c, Rect{x, row.Y, 2, 1}, t)
+			x += 3
+		}
+		c.textIn(x, row.Y, in.X+in.W-1-x-width(note)-1, label, Style{FG: t.Text, BG: bg, Bold: i == p.sel})
 		c.right(in.X+in.W, row.Y, note, Style{FG: t.Muted, BG: bg})
 		c.zone(row, "choice", i)
 	}

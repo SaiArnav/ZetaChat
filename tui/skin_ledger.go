@@ -5,6 +5,8 @@ type ledgerSkin struct{}
 
 func (ledgerSkin) rowHeight() int { return 2 }
 
+func (ledgerSkin) faceIn(r Rect) Rect { return Rect{r.X + 4, r.Y, 4, 2} }
+
 func (ledgerSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 2, w, h - 4}
@@ -53,6 +55,9 @@ func (ledgerSkin) chrome(c *Canvas, g Regions, v chromeView) {
 		if v.hasChat {
 			tag := platformTitle(v.chatPlat)
 			c.right(h.X+h.W, h.Y, tag, fg(t.platformWord(v.chatPlat)))
+			pic := Rect{h.X, h.Y, 2, 1}
+			v.face.draw(c, pic, t)
+			h.X, h.W = h.X+3, h.W-3
 			n := c.textIn(h.X, h.Y, h.W-width(tag)-2, v.title, fg(t.Text).bold())
 			st := fg(t.Muted)
 			if v.subGood {
@@ -60,6 +65,7 @@ func (ledgerSkin) chrome(c *Canvas, g Regions, v chromeView) {
 			}
 			c.textIn(h.X+n+2, h.Y, h.W-n-width(tag)-4, v.sub, st)
 			c.zone(h, "head", 0)
+			c.zone(pic, "headface", 0)
 		}
 		c.hline(g.Head.X, g.Head.Y+1, g.Head.W, "─", line)
 		c.hline(g.Border.X, g.Border.Y, g.Border.W, "─", line)
@@ -99,7 +105,8 @@ func (ledgerSkin) row(c *Canvas, r Rect, v rowView) {
 		}
 		c.right(r.X+3, r.Y, s, st)
 	}
-	x, end := r.X+4, r.X+r.W-1
+	v.face.draw(c, ledgerSkin{}.faceIn(r), t)
+	x, end := r.X+9, r.X+r.W-1
 	c.right(end, r.Y, v.time(), fg(t.Muted))
 	end -= 7
 	c.right(end, r.Y, platformShort(v.chat.Platform), fg(t.platformWord(v.chat.Platform)))
@@ -116,7 +123,7 @@ func (ledgerSkin) row(c *Canvas, r Rect, v rowView) {
 	x += c.textIn(x, r.Y, room, v.name(), st) + 1
 	c.text(x, r.Y, fl, fg(t.Muted))
 	s, col := v.preview()
-	c.textIn(r.X+4, r.Y+1, r.W-5, s, fg(col))
+	c.textIn(r.X+9, r.Y+1, r.W-10, s, fg(col))
 }
 
 // Columns: time 5, name 9, line, text.
@@ -126,8 +133,9 @@ func (ledgerSkin) message(c *Canvas, r Rect, v msgView) int {
 	t := v.t
 	gut, nameW := ledgerGutter, 9
 	if r.W < 70 {
-		gut, nameW = 16, 7
+		gut, nameW = 16, 6
 	}
+	gut += v.faceRoom(3)
 	st, stCol := v.state()
 	stW := 0
 	if st != "" {
@@ -161,7 +169,10 @@ func (ledgerSkin) message(c *Canvas, r Rect, v msgView) int {
 		if !v.m.Out {
 			col = t.sender(v.name())
 		}
-		c.right(r.X+gut-3, y, cut(v.name(), nameW), fg(col).bold())
+		c.right(r.X+gut-3-v.faceRoom(3), y, cut(v.name(), nameW), fg(col).bold())
+		if v.face != nil {
+			v.face.draw(c, Rect{r.X + gut - 5, y, 2, 1}, t)
+		}
 	}
 	c.vline(r.X+gut-2, y, r.Y+h-y, "│", fg(t.Faint))
 	x := r.X + gut

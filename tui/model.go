@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/config"
+	"golang.org/x/sync/singleflight"
+
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/outbox"
@@ -59,6 +62,7 @@ type connState struct {
 }
 
 type conversation struct {
+	model      *Model
 	moves      map[string]*transfer
 	sending    *sends
 	preview    func(q core.Message, maxCols, maxRows int) *preview
@@ -103,15 +107,23 @@ type Model struct {
 	listQuery string
 	finding   bool // typing into listQuery
 
-	link   *linkView // set while linking an account
-	jobs   chan func()
-	pop    *popup  // over everything
-	view   *viewer // a picture over everything
-	pics   *loader
-	photos *loader // pictures inside chats: may wait for the network
+	link      *linkView // set while linking an account
+	jobs      chan func()
+	pop       *popup  // over everything
+	view      *viewer // a picture over everything
+	pics      *loader
+	photos    *loader // pictures inside chats: may wait for the network
+	faces     *loader // profile photos
+	loading   sync.WaitGroup
+	faceOnce  singleflight.Group
+	faceDisk  sync.RWMutex      // the files of profile photos
+	faceDue   sync.Map          // file -> when the service said that there is a new one
+	faceNews  *loader           // looks whether old ones have changed
+	faceShown map[string]string // person and size -> the key shown last
 
 	transfers  map[string]*transfer // downloads by mediaKey
 	watching   bool
+	facesTried time.Time // when missing profile photos were last asked for
 	sending    *sends
 	delivering bool   // the outbox is sending files
 	saveDir    string // where the last "save in a folder" went
@@ -160,7 +172,7 @@ func New(o Options) *Model {
 		opt: o, set: o.Settings, store: o.Store, plats: o.Adapters, ctx: ctx, stop: stop,
 		home: true, plat: core.PlatformAll, focused: true, pet: newPet(o.Now()),
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
-		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{},
+		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{}, faceShown: map[string]string{},
 	}
 	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)
@@ -403,7 +415,7 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 	m.editing = nil
 	m.dropRecording()
 	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
-	cv := &conversation{preview: m.preview, moves: m.transfers, sending: m.sending, chat: *c, limit: 100, picked: -1}
+	cv := &conversation{model: m, preview: m.preview, moves: m.transfers, sending: m.sending, chat: *c, limit: 100, picked: -1}
 	m.open = cv
 	m.reload()
 	cv.newCount = c.UnreadCount

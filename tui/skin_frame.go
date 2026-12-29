@@ -5,6 +5,8 @@ type frameSkin struct{}
 
 func (frameSkin) rowHeight() int { return 3 }
 
+func (frameSkin) faceIn(r Rect) Rect { return auroraSkin{}.faceIn(r) }
+
 func (frameSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 1, w, h - 2}
@@ -54,7 +56,7 @@ func (frameSkin) chrome(c *Canvas, g Regions, v chromeView) {
 		b := g.mainBox
 		title := ""
 		if v.hasChat {
-			title = v.title
+			title = "   " + v.title
 		}
 		b.H++
 		c.box(b, edge(v.focus == focusMessages), title, fg(t.Text).bold())
@@ -71,6 +73,9 @@ func (frameSkin) chrome(c *Canvas, g Regions, v chromeView) {
 				c.right(end-1, b.Y, " "+cut(v.sub, room)+" ", st)
 			}
 			c.zone(g.Head, "head", 0)
+			pic := Rect{b.X + 3, b.Y, 2, 1}
+			v.face.draw(c, pic, t)
+			c.zone(pic, "headface", 0)
 		}
 		title = v.reply
 		c.box(Rect{g.Border.X, g.Border.Y, g.Border.W, g.Composer.H + 2}, edge(v.focus == focusComposer), title, fg(t.Text).bold())
@@ -88,7 +93,7 @@ func (frameSkin) row(c *Canvas, r Rect, v rowView) {
 
 func (frameSkin) message(c *Canvas, r Rect, v msgView) int {
 	t := v.t
-	maxW := max(10, min(r.W-12, 60))
+	maxW := max(10, min(r.W-12-v.faceRoom(5), 60))
 	ls := v.body(maxW)
 	st, stCol := v.state()
 	meta := v.clock()
@@ -114,7 +119,10 @@ func (frameSkin) message(c *Canvas, r Rect, v msgView) int {
 	if c == nil {
 		return h
 	}
-	b := Rect{r.X + 1, r.Y, inner + 4, h}
+	b := Rect{r.X + 1 + v.faceRoom(5), r.Y, inner + 4, h}
+	if v.face != nil && v.first {
+		v.face.draw(c, Rect{r.X + 1, r.Y, 4, 2}, t)
+	}
 	edge := fg(t.Faint)
 	if v.m.Out {
 		b.X = r.X + r.W - b.W - 1

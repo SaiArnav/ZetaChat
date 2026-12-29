@@ -6,6 +6,8 @@ type auroraSkin struct{}
 
 func (auroraSkin) rowHeight() int { return 3 }
 
+func (auroraSkin) faceIn(r Rect) Rect { return Rect{r.X + 2, r.Y, 6, 3} }
+
 func (auroraSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 1, w, h - 2}
@@ -97,11 +99,14 @@ func chatHead(c *Canvas, r Rect, v chromeView) {
 	}
 	tag := platformTitle(v.chatPlat)
 	c.right(r.X+r.W, r.Y, tag, fg(t.platformWord(v.chatPlat)))
-	c.textIn(r.X, r.Y, r.W-width(tag)-2, v.title, fg(t.Text).bold())
-	if r.H > 1 {
-		c.textIn(r.X, r.Y+1, r.W, v.sub, st)
-	}
 	c.zone(r, "head", 0)
+	pic := Rect{r.X, r.Y, 4, 2}
+	v.face.draw(c, pic, t)
+	c.zone(pic, "headface", 0)
+	c.textIn(r.X+5, r.Y, r.W-width(tag)-7, v.title, fg(t.Text).bold())
+	if r.H > 1 {
+		c.textIn(r.X+5, r.Y+1, r.W-5, v.sub, st)
+	}
 }
 
 func platformTabs(c *Canvas, x, y int, v chromeView) int {
@@ -139,8 +144,8 @@ func (auroraSkin) row(c *Canvas, r Rect, v rowView) {
 		c.fill(r, t.Sel)
 		c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
 	}
-	c.avatar(r.X+2, r.Y, v.name(), t)
-	x, end := r.X+7, r.X+r.W-2
+	v.face.draw(c, auroraSkin{}.faceIn(r), t)
+	x, end := r.X+9, r.X+r.W-2
 	n := unread(v.chat)
 	ts := v.time()
 	tc := t.Muted
@@ -162,12 +167,12 @@ func (auroraSkin) row(c *Canvas, r Rect, v rowView) {
 		end -= c.badge(end, r.Y+1, n, v.muted(), t) + 1
 	}
 	s, col := v.preview()
-	c.textIn(r.X+7, r.Y+1, end-r.X-7, s, fg(col))
+	c.textIn(r.X+9, r.Y+1, end-r.X-9, s, fg(col))
 }
 
 func (auroraSkin) message(c *Canvas, r Rect, v msgView) int {
 	t := v.t
-	maxW := max(12, min(r.W-9, 66))
+	maxW := max(12, min(r.W-9-v.faceRoom(5), 66))
 	ls := v.body(maxW)
 	st, stCol := v.state()
 	meta := v.clock()
@@ -214,7 +219,7 @@ func (auroraSkin) message(c *Canvas, r Rect, v msgView) int {
 		return h
 	}
 	bg := t.Theirs
-	x := r.X + 3
+	x := r.X + 3 + v.faceRoom(5)
 	if v.m.Out {
 		bg, x = t.Mine, r.X+r.W-inner-3
 	}
@@ -228,6 +233,9 @@ func (auroraSkin) message(c *Canvas, r Rect, v msgView) int {
 		c.vline(card.X+card.W, card.Y, card.H, "▐", fg(t.Accent))
 	}
 	if !v.m.Out {
+		if v.face != nil && v.first {
+			v.face.draw(c, Rect{r.X, y, 4, 2}, t)
+		}
 		c.vline(card.X-1, card.Y, card.H, "▐", fg(t.sender(v.name())))
 	}
 	if head {
@@ -324,7 +332,7 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 			rv := v.recent[i]
 			b := Rect{x + i*((r.W-6+2)/k), y, (r.W-6+2)/k - 2, 2}
 			c.within(b, func() {
-				c.avatar(b.X, y, rv.name(), t)
+				rv.face.draw(c, Rect{b.X, y, 4, 2}, t)
 				n := c.textIn(b.X+5, y, b.W-10, rv.name(), fg(t.Text).bold())
 				c.text(b.X+6+n, y, platformShort(rv.chat.Platform), fg(t.platformWord(rv.chat.Platform)))
 				s, col := rv.preview()

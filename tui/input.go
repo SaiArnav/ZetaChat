@@ -201,6 +201,10 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 			m.finding = true
 		case m.is(s, "rescan"):
 			return m.rescan()
+		case m.is(s, "face"):
+			if l := m.visibleChats(); len(l) > 0 {
+				return m.showFace(m.faceOf(l[max(0, m.selIndex(l))]))
+			}
 		}
 	}
 	return nil
@@ -437,6 +441,14 @@ func (m *Model) click(z Zone) tea.Cmd {
 	case "chat":
 		if l := m.visibleChats(); z.Arg < len(l) {
 			return m.openChat(m.keyOf(l[z.Arg]))
+		}
+	case "face":
+		if l := m.visibleChats(); z.Arg < len(l) {
+			return m.showFace(m.faceOf(l[z.Arg]))
+		}
+	case "headface":
+		if m.open != nil {
+			return m.showFace(m.faceOf(m.open.chat))
 		}
 	case "msg":
 		if m.open != nil && m.open.picked == z.Arg {

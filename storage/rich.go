@@ -207,7 +207,7 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 // the user's unsent work and are kept.
 func (s *Store) ClearCache() error {
 	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; VACUUM`)
-	return errors.Join(err, os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")))
+	return errors.Join(err, os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")), os.RemoveAll(filepath.Join(s.Dir(), "faces")))
 }
 
 // DropPlatform forgets one account's chats, messages, queue and drafts.
@@ -217,8 +217,11 @@ func (s *Store) DropPlatform(p core.Platform) error {
 			return err
 		}
 	}
-	return nil
+	return os.RemoveAll(s.FaceDir(p))
 }
+
+// FaceDir holds the profile photos of one account.
+func (s *Store) FaceDir(p core.Platform) string { return filepath.Join(s.Dir(), "faces", string(p)) }
 
 type DraftKey struct {
 	Platform core.Platform

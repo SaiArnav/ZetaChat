@@ -99,7 +99,7 @@ func (m *Model) drawScreen() *Canvas {
 	v := chromeView{t: t, plat: m.plat, unread: msgs, filter: m.filter, focus: m.focus}
 	if m.open != nil {
 		ch := m.open.chat
-		v.hasChat, v.chatPlat, v.title = true, ch.Platform, rowView{chat: ch}.name()
+		v.hasChat, v.chatPlat, v.title, v.face = true, ch.Platform, rowView{chat: ch}.name(), m.faceOf(ch)
 		v.sub, v.subGood = m.chatStatus(ch)
 		v.reply, _, _ = m.banner()
 	}
@@ -201,9 +201,17 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 	ch := m.open.chat
 	k := m.keyOf(ch)
 	y := r.Y + 1
-	c.avatar(r.X, y, rowView{chat: ch}.name(), t)
-	c.textIn(r.X+5, y, r.W-5, rowView{chat: ch}.name(), fg(t.Text).bold())
-	c.text(r.X+5, y+1, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+	if pic := (Rect{r.X, y, 14, 7}); r.H >= 24 {
+		m.faceOf(ch).draw(c, pic, t)
+		c.zone(pic, "headface", 0)
+		y += 8
+		c.textIn(r.X, y, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
+		c.text(r.X, y+1, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+	} else {
+		m.faceOf(ch).draw(c, Rect{r.X, y, 4, 2}, t)
+		c.textIn(r.X+5, y, r.W-5, rowView{chat: ch}.name(), fg(t.Text).bold())
+		c.text(r.X+5, y+1, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+	}
 	y += 3
 	line := func(a, b string) {
 		if b == "" || y >= r.Y+r.H {
@@ -254,7 +262,8 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 			n = "You"
 		}
 		c.right(r.X+r.W, y, role, fg(t.Muted))
-		c.textIn(r.X, y, r.W-width(role)-1, n, fg(t.Text))
+		face{m, ch.Platform, p.ID, p.DisplayName}.draw(c, Rect{r.X, y, 2, 1}, t)
+		c.textIn(r.X+3, y, r.W-width(role)-4, n, fg(t.Text))
 		y++
 	}
 }

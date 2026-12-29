@@ -118,3 +118,10 @@ const (
 type Previewer interface {
 	Preview(ctx context.Context, m Message, a Attachment, path string) (PreviewKind, error)
 }
+
+// AvatarSource gets profile photos. id is a chat's ID or a sender's. known is
+// the version that is here already. It returns the current version, "" for
+// none or a hidden one, and writes path only if that differs from known.
+type AvatarSource interface {
+	Avatar(ctx context.Context, id, known string, big bool, path string) (version string, err error)
+}

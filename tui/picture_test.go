@@ -196,6 +196,7 @@ func TestSentPhotoOpensTheOriginal(t *testing.T) {
 	a.pickMsg("Photo")
 	a.m.open.picked = len(a.m.open.msgs) - 1
 	a.keys("o")
+	a.wait("the picture", func() bool { return a.m.view != nil })
 	if a.m.view == nil || a.m.view.title != "holiday.png" || a.m.view.img.Bounds().Dx() != 900 {
 		t.Fatalf("%+v\n%s", a.m.view, a.screen())
 	}

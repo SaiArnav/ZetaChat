@@ -41,7 +41,7 @@ func newApp(t *testing.T, w, h int, plats ...core.Platform) *app {
 		a.demo[p], all[p] = d, d
 	}
 	a.m = New(Options{Settings: settings.Default(), Store: st, Adapters: all, Profile: termenv.TrueColor, Now: func() time.Time { return a.clock }})
-	t.Cleanup(a.m.stop)
+	t.Cleanup(func() { a.m.stop(); a.m.loading.Wait() })
 	a.send(tea.WindowSizeMsg{Width: w, Height: h})
 	for _, p := range plats {
 		a.demo[p].Connect(a.m.ctx)

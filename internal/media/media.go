@@ -13,6 +13,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -379,4 +380,22 @@ func CleanPath(s string) string {
 		}
 	}
 	return ""
+}
+
+// Round cuts an oval out of a picture and puts it on a colour, with a little
+// room around it. In a picture made for character cells that are not square,
+// that is a circle on screen.
+func Round(im *image.RGBA, on color.RGBA) {
+	w, h := im.Rect.Dx(), im.Rect.Dy()
+	r := float64(min(w, h)) / 2 * .97
+	for y := range h {
+		for x := range w {
+			dx, dy := (float64(x)+.5)/float64(w)*2-1, (float64(y)+.5)/float64(h)*2-1
+			in := min(1, max(0, (.97-math.Sqrt(dx*dx+dy*dy))*r+.5))
+			p := im.Pix[im.PixOffset(x, y):][:4]
+			for i, b := range [4]uint8{on.R, on.G, on.B, 255} {
+				p[i] = uint8(float64(p[i])*in + float64(b)*(1-in) + .5)
+			}
+		}
+	}
 }

@@ -52,7 +52,7 @@ func (m *Model) homeView() homeView {
 	}
 	row := func(c core.Chat) rowView {
 		k := m.keyOf(c)
-		return rowView{t: t, chat: c, now: now, typing: m.typingText(k, c.IsGroup), draft: m.drafts[k].Text}
+		return rowView{t: t, chat: c, face: m.faceOf(c), now: now, typing: m.typingText(k, c.IsGroup), draft: m.drafts[k].Text}
 	}
 	recent := make([]core.Chat, 0, len(m.chats))
 	for _, c := range m.chats {

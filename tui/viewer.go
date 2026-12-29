@@ -139,7 +139,7 @@ func (m *Model) drawViewer(c *Canvas) {
 	rows := min(r.H, max(1, int(float64(part.Dy())*k/float64(s.CellH)+.5)))
 
 	key := fmt.Sprintf("view|%s|%v|%dx%d", v.path, part, cols, rows)
-	im, _ := m.pics.need(picJob{key, cols, rows, func() (image.Image, image.Rectangle, error) { return v.img, part, nil }})
+	im, _ := m.pics.need(picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) { return v.img, part, nil }})
 	if im == nil {
 		if v.scaledFor != key { // rough, but at once
 			v.scaled, v.scaledFor = media.Rough(v.img, part, 2*cols, 2*rows), key

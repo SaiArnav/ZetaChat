@@ -2,7 +2,9 @@ package tui
 
 import (
 	"image"
+	"image/color"
 	"maps"
+	"strings"
 	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,13 +16,15 @@ import (
 // loader prepares pictures away from the interface. Drawing asks for what it
 // needs and shows something simpler until that is ready.
 type loader struct {
-	screen *graphics.Screen
-	done   chan struct{}
-	stop   <-chan struct{}
+	running *sync.WaitGroup
+	screen  *graphics.Screen
+	done    chan struct{}
+	stop    <-chan struct{}
 
 	mu      sync.Mutex
 	jobs    []picJob
 	busy    map[string]bool
+	stale   map[string]bool        // forgotten while being made
 	have    map[string]*image.RGBA // the block version; nil = cannot be shown
 	workers int
 }
@@ -29,6 +33,7 @@ type picJob struct {
 	key        string
 	cols, rows int
 	load       func() (image.Image, image.Rectangle, error)
+	on         Color // not 0: cut out a circle and put it on this colour
 }
 
 type picMsg struct{}
@@ -39,8 +44,8 @@ const (
 	picKept    = 600
 )
 
-func newLoader(s *graphics.Screen, stop <-chan struct{}) *loader {
-	return &loader{screen: s, stop: stop, done: make(chan struct{}, 1), busy: map[string]bool{}, have: map[string]*image.RGBA{}}
+func newLoader(s *graphics.Screen, stop <-chan struct{}, running *sync.WaitGroup) *loader {
+	return &loader{running: running, screen: s, stop: stop, done: make(chan struct{}, 1), busy: map[string]bool{}, stale: map[string]bool{}, have: map[string]*image.RGBA{}}
 }
 
 // need returns the block version of a picture, or asks for it. known is false
@@ -56,10 +61,12 @@ func (l *loader) need(j picJob) (im *image.RGBA, known bool) {
 	l.jobs = append(l.jobs, j)
 	if len(l.jobs) > picQueue { // scrolled past long ago
 		delete(l.busy, l.jobs[0].key)
+		delete(l.stale, l.jobs[0].key)
 		l.jobs = l.jobs[1:]
 	}
 	if l.workers < picWorkers {
 		l.workers++
+		l.running.Add(1)
 		go l.work()
 	}
 	return im, known
@@ -73,6 +80,26 @@ func (l *loader) failed(key string) bool {
 	return known && im == nil
 }
 
+// old returns a picture that was made before, without asking for it.
+func (l *loader) old(key string) *image.RGBA {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.have[key]
+}
+
+// forget makes the pictures whose key starts like this anew.
+func (l *loader) forget(prefix string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	maps.DeleteFunc(l.have, func(k string, _ *image.RGBA) bool { return strings.HasPrefix(k, prefix) })
+	for k := range l.busy {
+		if strings.HasPrefix(k, prefix) {
+			l.stale[k] = true
+		}
+	}
+	l.screen.Forget(prefix)
+}
+
 // retry forgets what failed.
 func (l *loader) retry() {
 	l.mu.Lock()
@@ -82,6 +109,7 @@ func (l *loader) retry() {
 
 // work makes the newest wishes first and ends when there are none.
 func (l *loader) work() {
+	defer l.running.Done()
 	for {
 		l.mu.Lock()
 		n := len(l.jobs)
@@ -96,16 +124,29 @@ func (l *loader) work() {
 
 		var small *image.RGBA
 		if im, part, err := j.load(); err == nil {
-			small = media.ScalePart(im, part, 2*j.cols, 2*j.rows)
+			shape := func(w, h int) *image.RGBA {
+				p := media.ScalePart(im, part, w, h)
+				if j.on != 0 {
+					r, g, b := j.on.parts()
+					media.Round(p, color.RGBA{uint8(r), uint8(g), uint8(b), 255})
+				}
+				return p
+			}
+			small = shape(2*j.cols, 2*j.rows)
 			if l.screen.Proto != graphics.None {
-				_ = l.screen.Prepare(j.key, media.ScalePart(im, part, j.cols*l.screen.CellW, j.rows*l.screen.CellH), j.cols, j.rows)
+				_ = l.screen.Prepare(j.key, shape(j.cols*l.screen.CellW, j.rows*l.screen.CellH), j.cols, j.rows)
 			}
 		}
 		l.mu.Lock()
 		if len(l.have) > picKept {
 			clear(l.have)
 		}
-		l.have[j.key] = small
+		if l.stale[j.key] {
+			l.screen.Forget(j.key)
+			delete(l.stale, j.key)
+		} else {
+			l.have[j.key] = small
+		}
 		delete(l.busy, j.key)
 		l.mu.Unlock()
 		select {
@@ -142,8 +183,9 @@ func (m *Model) useScreen(s *graphics.Screen) {
 		s = graphics.New(nil, graphics.None, 10, 20)
 	}
 	m.opt.Screen = s
-	m.pics, m.photos = newLoader(s, m.ctx.Done()), newLoader(s, m.ctx.Done())
-	m.photos.done = m.pics.done
+	m.pics, m.photos = newLoader(s, m.ctx.Done(), &m.loading), newLoader(s, m.ctx.Done(), &m.loading)
+	m.faces, m.faceNews = newLoader(s, m.ctx.Done(), &m.loading), newLoader(s, m.ctx.Done(), &m.loading)
+	m.photos.done, m.faces.done, m.faceNews.done = m.pics.done, m.pics.done, m.pics.done
 }
 
 // placed is a picture on the canvas. Its cells know its number, so whatever
