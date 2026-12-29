@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -16,6 +18,9 @@ type Config struct {
 	// AppID / AppHash are Telegram API credentials (from my.telegram.org).
 	AppID   int
 	AppHash string
+
+	// DiscordToken belongs to a bot, never to a personal account.
+	DiscordToken string
 
 	// WhatsAppEnabled can be set to "0"/"false" to skip the WhatsApp
 	// adapter. WhatsApp needs no credentials — it links by QR code.
@@ -100,6 +105,8 @@ func Load() (*Config, error) {
 		cfg.ConfirmSend = true
 	}
 
+	cfg.DiscordToken = envStr("DISCORD_BOT_TOKEN")
+	os.Unsetenv("DISCORD_BOT_TOKEN") // programs that ZetaChat starts need not see it
 	cfg.AppID = appID
 	cfg.AppHash = appHash
 	return cfg, nil
@@ -107,26 +114,59 @@ func Load() (*Config, error) {
 
 // SaveTelegram stores API credentials entered in the app.
 func (c *Config) SaveTelegram(id int, hash string) error {
+	if err := c.save(map[string]string{"TELEGRAM_API_ID": strconv.Itoa(id), "TELEGRAM_API_HASH": hash}); err != nil {
+		return err
+	}
+	c.AppID, c.AppHash = id, hash
+	return nil
+}
+
+// SaveDiscord stores the bot's token; "" takes it out.
+func (c *Config) SaveDiscord(token string) error {
+	if err := c.save(map[string]string{"DISCORD_BOT_TOKEN": token}); err != nil {
+		return err
+	}
+	c.DiscordToken = token
+	if token == "" && findDotEnv()["DISCORD_BOT_TOKEN"] != "" {
+		return errors.New("The token also stands in another file named .env, next to ZetaChat. Take the line DISCORD_BOT_TOKEN out of it")
+	}
+	return nil
+}
+
+// CheckDiscord returns a token without what people copy along with it, or
+// says what is wrong. It never repeats the token.
+func CheckDiscord(s string) (string, error) {
+	s = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "Bot "))
+	p := strings.Split(s, ".")
+	if len(p) != 3 || len(s) < 50 || strings.ContainsAny(s, " \t\"'=#") {
+		return "", errors.New("That is not a bot token. It has three parts with dots between them, and is on the page Bot, under Reset Token")
+	}
+	return s, nil
+}
+
+// save puts values into ZetaChat's own .env file, "" takes one out.
+func (c *Config) save(set map[string]string) error {
 	path := filepath.Join(c.DataDir, ".env")
 	var keep []string
 	if b, err := os.ReadFile(path); err == nil {
 		for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
 			k, _, _ := strings.Cut(l, "=")
-			if k = strings.TrimSpace(k); k != "TELEGRAM_API_ID" && k != "TELEGRAM_API_HASH" {
+			if _, ours := set[strings.TrimSpace(k)]; !ours {
 				keep = append(keep, l)
 			}
 		}
 	}
-	keep = append(keep, "TELEGRAM_API_ID="+strconv.Itoa(id), "TELEGRAM_API_HASH="+hash, "")
+	for _, k := range slices.Sorted(maps.Keys(set)) {
+		if set[k] != "" {
+			keep = append(keep, k+"="+set[k])
+		}
+	}
+	keep = append(keep, "")
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		return err
-	}
-	c.AppID, c.AppHash = id, hash
-	return nil
+	return os.Rename(tmp, path)
 }
 
 // findDotEnv merges the .env files in the current directory, next to the

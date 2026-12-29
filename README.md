@@ -1,6 +1,6 @@
 # ZetaChat
 
-Telegram, WhatsApp and offline chat with people nearby, in one terminal window.
+Telegram, WhatsApp, a Discord bot and offline chat with people nearby, in one terminal window.
 
 [![CI](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml/badge.svg)](https://github.com/SaiArnav/ZetaChat/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
@@ -15,7 +15,7 @@ The pictures show the built-in sample data (`zetachat --demo`).
 ## State of this version
 
 Seen working with a real account, on Windows on 2026-12-29: linking WhatsApp, its chat list, history, unread
-counts and reactions. **Everything else has only been tested with pretend services**: Telegram, Local between
+counts and reactions. **Everything else has only been tested with pretend services**: Telegram, Discord, Local between
 two computers, and the newer pictures, downloads, profile photos and emoji.
 [HANDOFF.md](HANDOFF.md) lists exactly what was and was not tested.
 
@@ -75,17 +75,33 @@ on where it stopped. `r` looks again.
 If nobody appears: office and campus Wi-Fi often keeps devices apart, and so do VPNs; a phone hotspot helps.
 Allow ZetaChat on **private** networks when Windows Firewall asks, and local network access on macOS.
 
+## Discord
+
+Discord forbids apps that run your own account, and may close it. ZetaChat therefore connects only a **bot**, which
+has its own name. It sees the servers it was added to and what people write to it. It **never** sees your friends, your own
+direct messages or your other servers, so it is useful mainly for servers where you, or an admin you know, can add it.
+[docs/discord.md](docs/discord.md) has the rules and their sources.
+
+Press `5`, then:
+
+1. Open https://discord.com/developers/applications and press New Application.
+2. On its page Bot, switch on Message Content, Server Members and Presence.
+3. Press Reset Token there and paste the token into ZetaChat.
+4. ZetaChat shows a link. Open it in a browser and pick a server (you need the right "Manage Server" there).
+
+Each server is a folder of its channels and threads: `u` in the chat list goes through them.
+
 ## Keys
 
 `?` shows all of them, ctrl+k finds any command by name, and the mouse works everywhere.
 
 | Key | What it does |
 |---|---|
-| `1` to `4`, arrows, enter | open Inbox, Telegram, WhatsApp, Local |
+| `1` to `5`, arrows, enter | open Inbox, Telegram, WhatsApp, Local, Discord |
 | tab | chat list or message box |
 | enter, alt+enter | send, new line |
 | up, in an empty message box | pick a message; then `r` reply, `+` react, `o` open, `s` save, `S` save in another folder, `x` stop a download, `c` copy, `f` forward, `e` edit, `d` delete |
-| ctrl+f | search all messages on this computer |
+| ctrl+f | search all messages on this computer, and on Telegram and Discord themselves |
 | ctrl+o, or drop a file on the window | send a file or photo |
 | ctrl+t, or `:tada:` while writing | any emoji; tab completes a code that you began |
 | ctrl+r | record a voice message (needs `ffmpeg`) |
@@ -123,13 +139,13 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | File | What |
 |---|---|
 | `whatsapp.db`, `sessions/telegram.json` | your sign-ins. **Never share these** |
-| `.env` | the Telegram keys |
+| `.env` | the Telegram keys and the Discord bot's token. **Never share it** |
 | `cache.db` | chats and messages |
 | `faces` | profile photos |
 | `settings.json` | settings |
 | `zetachat.log` | log. Read it before sharing; it can contain phone numbers |
 
-To sign out, use ctrl+k, "Unlink WhatsApp" or "Unlink Telegram".
+To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 
 `WHATSAPP_ENABLED=0` and `LOCAL_ENABLED=0` in `.env` turn a service off, and `LOCAL_NAME` sets the name
 others see in Local.
@@ -160,7 +176,7 @@ go vet ./... && go test ./...
 ```
 cmd/zetachat/   start, command line
 tui/            the interface: canvas, themes, screens, penguin
-adapters/       telegram (gotd/td), whatsapp (whatsmeow), local, demo
+adapters/       telegram (gotd/td), whatsapp (whatsmeow), discord (discordgo), local, demo
 core/           types shared by all services
 storage/        SQLite: chats, messages, waiting messages
 outbox/         sends waiting messages, in order and once

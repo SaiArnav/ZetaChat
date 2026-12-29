@@ -45,7 +45,7 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	t := v.t
 	if g.Rail.W > 0 {
 		c.fill(g.Rail, t.Bar)
-		step := min(6, max(5, g.Rail.H/len(platformsInOrder)))
+		step := min(6, g.Rail.H/len(platformsInOrder))
 		for i, p := range platformsInOrder {
 			r := Rect{g.Rail.X, g.Rail.Y + i*step, g.Rail.W, step}
 			if r.Y+r.H > g.Rail.Y+g.Rail.H {
@@ -56,6 +56,14 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 				c.fill(r, t.Surface)
 				c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
 				st = fg(t.Text).bold()
+			}
+			if step < 5 { // too low for logos
+				c.middle(r, r.Y+1, platformTitle(p), st)
+				if n := v.unread[p]; n > 0 {
+					c.middle(r, r.Y+2, countText(n)+" new", st)
+				}
+				c.zone(r, "plat", i)
+				continue
 			}
 			s := logoSmall[p]
 			c.logo(r.X+(r.W-len(s[0]))/2, r.Y+(step-5+1)/2, p, true, t)
@@ -293,9 +301,9 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 	}
 	wide := r.W >= 100 && r.H >= 26
 	n, gap := 2, 2
-	ch := 6
+	ch := 5
 	if wide {
-		n, ch = 4, 11
+		n, ch = len(v.cards), 11
 	}
 	cw := (r.W - 6 - gap*(n-1)) / n
 	for i, k := range v.cards {
@@ -311,12 +319,20 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 		c.right(b.X+b.W-2, b.Y+1, k.key, fg(t.Muted).bold())
 		if wide {
 			c.logo(b.X+2, b.Y+1, k.plat, false, t)
-			if k.count != "" {
+			switch {
+			case k.count == "":
+			case b.W >= 24:
 				c.text(b.X+16, b.Y+3, k.count, fg(t.Text).bold())
 				c.text(b.X+16, b.Y+4, "unread", fg(t.Muted))
+			default:
+				c.right(b.X+b.W-1, b.Y+8, k.count, fg(t.accentText()).bold())
 			}
 			c.text(b.X+2, b.Y+8, platformTitle(k.plat), fg(t.Text).bold())
-			c.textIn(b.X+2, b.Y+9, b.W-4, k.sub, fg(k.color(t)))
+			for j, l := range wrap(k.sub, b.W-3) {
+				if j < 2 {
+					c.text(b.X+2, b.Y+9+j, l, fg(k.color(t)))
+				}
+			}
 		} else {
 			x := b.X + 2
 			if b.W >= 34 {
@@ -335,8 +351,13 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 		}
 		c.zone(b, "card", i)
 	}
+	free := Rect{x + len(v.cards)%n*(cw+gap), y + len(v.cards)/n*(ch+1), cw, 0}
+	free.H = r.Y + r.H - free.Y
 	y += (len(v.cards) + n - 1) / n * (ch + 1)
 	left := r.Y + r.H - y
+	if left < 7 && len(v.cards)%n != 0 { // no room below: the penguin takes the empty place
+		v.pet(c, free, -1)
+	}
 	if left >= 5+8 && len(v.recent) > 0 {
 		y++
 		c.text(x, y, "Pick up where you left off", fg(t.Text).bold())

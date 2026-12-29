@@ -18,6 +18,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/adapters/demo"
+	"github.com/SaiArnav/ZetaChat/adapters/discord"
 	"github.com/SaiArnav/ZetaChat/adapters/local"
 	"github.com/SaiArnav/ZetaChat/adapters/telegram"
 	"github.com/SaiArnav/ZetaChat/adapters/whatsapp"
@@ -78,7 +79,7 @@ func runUI(demoMode bool) error {
 	var adapters map[core.Platform]core.LiveMessenger
 	if demoMode {
 		adapters = map[core.Platform]core.LiveMessenger{}
-		for _, p := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal} {
+		for _, p := range []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal, core.PlatformDiscord} {
 			adapters[p] = demo.WithFaces{Adapter: demo.New(p, nil)}
 		}
 	} else {
@@ -105,6 +106,7 @@ func runUI(demoMode bool) error {
 	if !demoMode {
 		opt.Notify = notify.Send
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
+		opt.NewDiscord = func(token string) core.LiveMessenger { return newDiscord(token, cfg, store) }
 	}
 	model := tui.New(opt)
 	for _, w := range []string{cfg.Warning, errText(setErr)} {
@@ -123,14 +125,21 @@ func errText(err error) string {
 	return err.Error()
 }
 
+func newDiscord(token string, cfg *config.Config, store *storage.Store) core.LiveMessenger {
+	return discord.New(token, store, func() error { return cfg.SaveDiscord("") })
+}
+
 // buildAdapters instantiates every enabled platform adapter.
 func buildAdapters(cfg *config.Config, store *storage.Store) map[core.Platform]core.LiveMessenger {
-	out := make(map[core.Platform]core.LiveMessenger, 3)
+	out := make(map[core.Platform]core.LiveMessenger, 4)
 
 	if cfg.AppID != 0 && cfg.AppHash != "" {
 		out[core.PlatformTelegram] = telegram.New(
 			cfg.AppID, cfg.AppHash, cfg.SessionPath,
 		)
+	}
+	if cfg.DiscordToken != "" {
+		out[core.PlatformDiscord] = newDiscord(cfg.DiscordToken, cfg, store)
 	}
 	if cfg.LocalEnabled {
 		out[core.PlatformLocal] = local.New(local.Options{

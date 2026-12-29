@@ -346,7 +346,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.link != nil:
 		hs = m.link.hints()
 	case m.home:
-		hs = []hint{{"1-4", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("settings"), "settings"}, {m.key("help"), "keys"}, {"q", "quit"}}
+		hs = []hint{{"1-5", "open"}, {"arrows", "move"}, {"enter", "open"}, {m.key("commands"), "commands"}, {m.key("settings"), "settings"}, {m.key("help"), "keys"}, {"q", "quit"}}
 	case m.finding:
 		hs = []hint{{"enter", "open"}, {"esc", "clear"}}
 	case m.focus == focusMessages:
@@ -356,7 +356,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	case m.focus == focusComposer:
 		hs = []hint{{"enter", "send"}, {m.key("newline"), "new line"}, {"up", "messages"}, {m.key("attach"), "file"}, {m.key("commands"), "commands"}, {m.key("switch"), "chats"}, {"esc", "back"}}
 	default:
-		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(cut(m.nextView().name, 12))}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
+		hs = []hint{{"enter", "open"}, {"1-5", "service"}, {m.key("filter"), strings.ToLower(cut(m.nextView().name, 12))}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
 	}
 	c.hints(Rect{2, y, c.W - 4, 1}, t, hs)
 }

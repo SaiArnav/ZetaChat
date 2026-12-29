@@ -94,7 +94,7 @@ func (m *Model) homeKey(s string) tea.Cmd {
 		m.card = (m.card + cols) % n
 	case "enter", " ":
 		return m.openPlatform(m.card)
-	case "1", "2", "3", "4":
+	case "1", "2", "3", "4", "5":
 		return m.openPlatform(int(s[0] - '1'))
 	case "q":
 		m.quit()
@@ -176,7 +176,7 @@ func (m *Model) listKey(k tea.KeyMsg, s string) tea.Cmd {
 		m.moveSel(1 << 20)
 	case "enter", "right", "l":
 		return m.openSel()
-	case "1", "2", "3", "4":
+	case "1", "2", "3", "4", "5":
 		return m.openPlatform(int(s[0] - '1'))
 	case "esc", "left", "h":
 		switch {

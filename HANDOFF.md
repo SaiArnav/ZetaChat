@@ -25,8 +25,8 @@ starts with its number.
 | 3.2 Archived chats and Telegram folders in the list (`tui/folders.go`, `core.FolderSource`): `u`, a click on More, or ctrl+k | done (`8e3b3b5`), fakes |
 | 3.3 Stickers (WebP, 512 by 512, without text) are sent as stickers on Telegram and WhatsApp; GIFs are named; "last seen recently"; answers show what they are about and lead there | done (`33cc813`), fakes |
 | 4.0 WhatsApp audit: already there: linking with a fresh code, reconnect, history sync, names and LIDs, all media as the right type, reply, reactions, edit, delete, forward, typing, read receipts, online, groups and admins, search, notifications, outbox, unlink. Gaps: 4.1 | done |
-| 4.1 Older messages come from the phone while scrolling (`adapters/whatsapp/history.go`), with a clear message when it does not answer; what is sent to a chat with disappearing messages disappears too (it did not); stickers (with 3.3), animated stickers and newer polls are shown; archive (with 3.2) | done, fakes |
-| 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
+| 4.1 Older messages come from the phone while scrolling (`adapters/whatsapp/history.go`), with a clear message when it does not answer; what is sent to a chat with disappearing messages disappears too (it did not); stickers (with 3.3), animated stickers and newer polls are shown; archive (with 3.2) | done (`a48f869`), fakes |
+| 5.1 Discord: research note (`docs/discord.md`), bot set-up in the app, adapter (`adapters/discord`, discordgo): servers as folders, channels, threads, direct messages to the bot, history, search, files, reactions, reply, edit, delete, forward, typing, faces, members, presence | done, fakes: a pretend gateway and HTTP service. No real bot was ever connected |
 
 Seen **live** by the owner on Windows, 2026-12-29: WhatsApp linking, chat list, history, unread, reactions.
 Reported **broken** then: Telegram and Local photos do not open. One Local cause found and fixed in 1.2: after a
@@ -116,6 +116,22 @@ What stays out, and why:
 - After a long time offline Telegram may say "too much to list". Then the chats are read again: nothing is lost, but there is no
   notification for each message.
 
+### Discord
+
+Press `5` and follow the screen. Only a bot token works; `docs/discord.md` says why. The token is in `~/.zetachat/.env`
+(0600), is taken out of the environment at the start, and is never logged. "What the Discord bot can see", under ctrl+k,
+names the switches that are off and copies the invitation link.
+
+What stays out, and why:
+
+- Your own account, friends and direct messages: Discord forbids it to apps.
+- Voice channels: no sound in a terminal. Forums show as their posts (threads). Old, archived threads are not listed.
+- Unread counts, pins, mutes and archive exist only in ZetaChat; bots have none. After a restart a chat with news is marked
+  without a number. Servers that notify only for mentions start muted here.
+- The bot does not write to someone first: Discord may block bots that do it often.
+- Videos have no small picture before they are downloaded. The library has no such field.
+- Buttons, menus and slash commands of other bots do not show.
+
 ### Settings (stage 3)
 
 The first start asks for a look and a penguin (Pebble is preselected), once. Later: `,` for settings,
@@ -132,10 +148,20 @@ checkout, `.gitignore` covers `*.db` with its `-wal`, `-shm` and `-journal` file
 
 ## Live check, on your own computer
 
-1. Run it, press `3`, scan. Expect "WhatsApp is linked" and chats arriving within a minute or so.
-2. Open a chat. History comes from the phone; older messages appear a little after opening.
-3. Have someone write to you; it should appear by itself. Type a reply and press enter; expect ticks.
-4. Quit with ctrl+c and start again. Press `3`: chats must show at once, with no code.
+Build first (Windows: delete `ZetaChat.exe`, then double-click `ZetaChat.bat`). Use Windows Terminal 1.22 or newer.
+
+1. **Photo:** `3`, open a chat with a photo, up to pick it, `o`. It must be sharp. Try `+`, `-`, arrows, `0`, `n`, `p`, then `S` to
+   save it in a folder. The log line `pictures:` says how pictures are drawn; `blocks` means the terminal has no sixel.
+2. **Faces:** the chat list shows profile photos within a minute. `P` opens one large.
+3. **Reactions:** up, `+`, type `heart`, enter. The phone must show it. In Telegram the picker offers fewer, and says why.
+4. **Sending:** ctrl+o, a photo, a caption, enter. On the phone it must be a photo, not a file. Then a voice message (ctrl+r) and a PDF.
+5. **WhatsApp history:** scroll up in a chat with the phone online; older messages come. Switch the phone off; a clear message comes.
+6. **Telegram:** `2`, keys, phone number, code. Read, reply, open a photo. If the photo fails, note the message on screen and the
+   `download:` line in the log. Then ctrl+f for an old word, `u` for folders and the archive.
+7. **Local:** a second computer on the same Wi-Fi, `4` on both. Send a photo and a large file; close one side halfway and start it again.
+8. **Discord:** `5`, make the bot as shown, paste the token, open the link, add it to a server of your own. Write there from your
+   phone; answer from ZetaChat; send a photo; react. Write to the bot directly from your phone; it must appear as a chat.
+9. Quit with ctrl+c, start again: no code, no sign-in, chats at once.
 
 If something fails, note what the screen says and look in `~/.zetachat/zetachat.log`.
 Read the log before sharing it; it can contain phone numbers.
@@ -158,9 +184,7 @@ Read the log before sharing it; it can contain phone numbers.
 
 ## Next step
 
-1. Do the live check above and fix what it shows.
-2. The same for Telegram: press `2`, sign in, read, reply, restart.
-3. Start it once on Windows and once on macOS.
+All five phases are built. Do the live check above and fix what it shows, Telegram's photos first.
 
 ## Checks
 

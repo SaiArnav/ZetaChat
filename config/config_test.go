@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -12,7 +13,7 @@ func fresh(t *testing.T) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	for _, k := range []string{"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "APP_ID", "APP_HASH", "WHATSAPP_ENABLED", "LOCAL_ENABLED"} {
+	for _, k := range []string{"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "APP_ID", "APP_HASH", "WHATSAPP_ENABLED", "LOCAL_ENABLED", "DISCORD_BOT_TOKEN"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -86,5 +87,40 @@ func TestExampleFileDoesNotHideSavedKeys(t *testing.T) {
 	got, err := Load()
 	if err != nil || got.AppID != 777 {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestDiscordTokenIsKeptAndForgotten(t *testing.T) {
+	home := fresh(t)
+	c, _ := Load()
+	if err := c.SaveTelegram(42, "abcdef"); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("a", 26) + "." + "bcdefg" + "." + strings.Repeat("h", 38)
+	if got, err := CheckDiscord("  Bot " + token + "\n"); err != nil || got != token {
+		t.Fatalf("%v", err)
+	}
+	if _, err := CheckDiscord("my.secret.word"); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Errorf("a wrong one: %v", err)
+	}
+	if err := c.SaveDiscord(token); err != nil {
+		t.Fatal(err)
+	}
+	os.Unsetenv("TELEGRAM_API_ID")
+	if c, _ = Load(); c.DiscordToken != token || c.AppID != 42 {
+		t.Fatal("it was not kept")
+	}
+	if _, there := os.LookupEnv("DISCORD_BOT_TOKEN"); there {
+		t.Error("other programs would see the token")
+	}
+	if err := c.SaveDiscord(""); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".zetachat", ".env")); strings.Contains(string(b), "DISCORD") || !strings.Contains(string(b), "TELEGRAM_API_ID=42") {
+		t.Errorf("file = %q", b)
+	}
+	_ = os.WriteFile(filepath.Join(home, ".env"), []byte("DISCORD_BOT_TOKEN="+token), 0o600)
+	if err := c.SaveDiscord(""); err == nil {
+		t.Error("it would be back at the next start")
 	}
 }

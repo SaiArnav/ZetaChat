@@ -205,6 +205,11 @@ func (m *Model) drawEmptyList(c *Canvas, r Rect) {
 		head, sub = "No groups here", "press u for all chats"
 	case m.plat != core.PlatformAll:
 		_, sub = m.platformState(m.plat)
+		if g, ok := m.plats[m.plat].(core.Guided); ok && m.conn[m.plat].on {
+			if _, link := g.Guide(); link != "" {
+				head, sub = "The bot is in no server yet", "Open this link in a browser and pick a server: "+link
+			}
+		}
 	default:
 		sub = "Go home and pick a service to link"
 	}

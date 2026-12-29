@@ -113,7 +113,7 @@ func newTheme(name, mode, accent string) *Theme {
 	planes := []Color{t.Bg, t.Surface, t.Raised, t.Sel, t.Bar, t.Mine, t.Theirs}
 	read := func(c Color) Color { return readable(c, t.Text, planes) }
 	t.Muted, t.Good, t.Warn, t.Link, t.Bad = read(rgb(p.muted)), read(rgb(p.good)), read(rgb(p.warn)), read(rgb(p.link)), read(bad)
-	t.logo = map[core.Platform]Color{core.PlatformTelegram: rgb(p.tg), core.PlatformWhatsApp: rgb(p.wa), core.PlatformLocal: rgb(p.local), core.PlatformAll: rgb(p.inbox)}
+	t.logo = map[core.Platform]Color{core.PlatformTelegram: rgb(p.tg), core.PlatformWhatsApp: rgb(p.wa), core.PlatformLocal: rgb(p.local), core.PlatformDiscord: rgb(0x5865f2), core.PlatformAll: rgb(p.inbox)}
 	t.word = map[core.Platform]Color{}
 	for k, c := range t.logo {
 		t.word[k] = read(c)
@@ -163,7 +163,7 @@ func (t *Theme) platformWord(p core.Platform) Color { return t.word[baseOrAll(p)
 
 func baseOrAll(p core.Platform) core.Platform {
 	switch b := p.Base(); b {
-	case core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal:
+	case core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal, core.PlatformDiscord:
 		return b
 	}
 	return core.PlatformAll

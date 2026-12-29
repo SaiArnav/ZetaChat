@@ -67,10 +67,10 @@ type chromeView struct {
 	hasChat  bool
 }
 
-var platformsInOrder = []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal}
+var platformsInOrder = []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal, core.PlatformDiscord}
 
 func platformTitle(p core.Platform) string {
-	n := map[core.Platform]string{core.PlatformAll: "Inbox", core.PlatformTelegram: "Telegram", core.PlatformWhatsApp: "WhatsApp", core.PlatformLocal: "Local"}[baseOrAll(p)]
+	n := map[core.Platform]string{core.PlatformAll: "Inbox", core.PlatformTelegram: "Telegram", core.PlatformWhatsApp: "WhatsApp", core.PlatformLocal: "Local", core.PlatformDiscord: "Discord"}[baseOrAll(p)]
 	if a := p.Account(); a > 1 {
 		n += fmt.Sprintf(" %d", a)
 	}
@@ -78,7 +78,7 @@ func platformTitle(p core.Platform) string {
 }
 
 func platformShort(p core.Platform) string {
-	return map[core.Platform]string{core.PlatformAll: "all", core.PlatformTelegram: "tg", core.PlatformWhatsApp: "wa", core.PlatformLocal: "lan"}[baseOrAll(p)]
+	return map[core.Platform]string{core.PlatformAll: "all", core.PlatformTelegram: "tg", core.PlatformWhatsApp: "wa", core.PlatformLocal: "lan", core.PlatformDiscord: "dc"}[baseOrAll(p)]
 }
 
 func (c *Canvas) box(r Rect, st Style, title string, titleStyle Style) {

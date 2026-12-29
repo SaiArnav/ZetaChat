@@ -12,6 +12,7 @@ var logoLarge = map[core.Platform]sprite{
 	core.PlatformWhatsApp: {"...BBBBBB...", ".BBBBBBBBBB.", ".BBWWBBBBBB.", "BBWWWBBBBBBB", "BBWWBBBBBBBB", "BBWWWBBBBBBB", "BBBWWWBBWBBB", "BBBBWWWWWWBB", ".BBBBWWWWWB.", ".BBBBBWWWBB.", "BBBBBBBBBB..", "BBB.BBBB...."},
 	core.PlatformAll:      {"............", "BBBBBBBBBBBB", "WBBBBBBBBBBW", "BWBBBBBBBBWB", "BBWBBBBBBWBB", "BBBWBBBBWBBB", "BBBBWBBWBBBB", "BBBBBWWBBBBB", "BBBBBBBBBBBB", "BBBBBBBBBBBB", "BBBBBBBBBBBB", "............"},
 	core.PlatformLocal:    {"...BBBBBB...", ".BBBBBBBBBB.", ".BBWWWWWWBB.", "BBWBBBBBBWBB", "BWBBBBBBBBWB", "BBBBWWWWBBBB", "BBBWBBBBWBBB", "BBBBBBBBBBBB", "BBBBBWWBBBBB", ".BBBBWWBBBB.", ".BBBBBBBBBB.", "...BBBBBB..."},
+	core.PlatformDiscord:  {"...BBBBBB...", ".BBBBBBBBBB.", ".BBBBBBBBBB.", "BBBWWBBWWBBB", "BBWWWWWWWWBB", "BWWWWWWWWWWB", "BWWBBWWBBWWB", "BWWBBWWBBWWB", "BWWWWWWWWWWB", ".BWWBBBBWWB.", ".BBBBBBBBBB.", "...BBBBBB..."},
 }
 
 var logoSmall = map[core.Platform]sprite{
@@ -19,6 +20,7 @@ var logoSmall = map[core.Platform]sprite{
 	core.PlatformWhatsApp: {".BBBBBB.", "BBWBBBBB", "BWWBBBBB", "BWWBBBBB", "BBWWBWBB", "BBBWWWWB", "BBBBWWB.", "BB.BB..."},
 	core.PlatformAll:      {"BBBBBBBBBB", "WBBBBBBBBW", "BWBBBBBBWB", "BBWBBBBWBB", "BBBWBBWBBB", "BBBBWWBBBB", "BBBBBBBBBB", "BBBBBBBBBB"},
 	core.PlatformLocal:    {"..BBBBBBBB..", ".BWWWWWWWWB.", "BWWBBBBBBWWB", "BBBBWWWWBBBB", "BBBWWBBWWBBB", "BBBBBBBBBBBB", ".BBBBWWBBBB.", "..BBBWWBBB.."},
+	core.PlatformDiscord:  {".BBBBBB.", "BBBBBBBB", "BBWBBWBB", "BWWWWWWB", "BWBWWBWB", "BWWWWWWB", "BBWBBWBB", ".BBBBBB."},
 }
 
 // The ZetaChat mark: a Z that ends in a speech bubble's tail.

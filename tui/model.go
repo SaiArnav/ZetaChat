@@ -55,6 +55,7 @@ type Options struct {
 
 	// NewTelegram makes the service once its keys are known.
 	NewTelegram func(id int, hash string) core.LiveMessenger
+	NewDiscord  func(token string) core.LiveMessenger
 }
 
 type connState struct {
@@ -246,7 +247,7 @@ func (m *Model) selfName() string {
 		return m.set.LocalName
 	}
 	for _, p := range platformsInOrder {
-		if n := m.names[p]; n != "" {
+		if n := m.names[p]; n != "" && p != core.PlatformDiscord { // that is the bot's
 			return strings.Fields(n)[0]
 		}
 	}
@@ -270,6 +271,8 @@ func (m *Model) platformState(p core.Platform) (ok bool, s string) {
 		switch p.Base() {
 		case core.PlatformTelegram:
 			return false, "Not set up. Open to start"
+		case core.PlatformDiscord:
+			return false, "Not set up. Needs a bot"
 		case core.PlatformWhatsApp:
 			return false, "Turned off"
 		}
@@ -290,6 +293,9 @@ func (m *Model) platformState(p core.Platform) (ok bool, s string) {
 	case isNotLinked(st.err):
 		if p.Base() == core.PlatformWhatsApp {
 			return false, "Not linked. Open to scan"
+		}
+		if p.Base() == core.PlatformDiscord {
+			return false, "Not set up. Needs a bot"
 		}
 		return false, "Not linked. Open to sign in"
 	case !st.known:

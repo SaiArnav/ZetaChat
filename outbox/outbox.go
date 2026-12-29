@@ -79,7 +79,7 @@ func IsPermanent(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, core.ErrSendDenied) || errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, core.ErrSendDenied) || errors.Is(err, core.ErrUnsupported) || errors.Is(err, os.ErrNotExist) {
 		return true
 	}
 	s := strings.ToLower(err.Error())

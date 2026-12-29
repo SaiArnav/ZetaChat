@@ -3,10 +3,12 @@ module github.com/SaiArnav/ZetaChat
 go 1.26.0
 
 require (
+	github.com/bwmarrin/discordgo v0.29.0
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/harmonica v0.2.0
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/charmbracelet/x/term v0.2.2
+	github.com/gorilla/websocket v1.4.2
 	github.com/gotd/log v0.1.0
 	github.com/gotd/td v0.161.0
 	github.com/mattn/go-runewidth v0.0.19

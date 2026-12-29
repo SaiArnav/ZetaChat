@@ -165,9 +165,9 @@ func (frameSkin) home(c *Canvas, r Rect, v homeView) {
 		y++
 	}
 	wide := r.W >= 100 && r.H >= 28
-	n, ch := 2, 7
+	n, ch := 2, 6
 	if wide {
-		n, ch = 4, 13
+		n, ch = len(v.cards), 13
 	}
 	cw := (r.W - 4 - (n - 1)) / n
 	x0 := r.X + (r.W-(cw*n+n-1))/2
@@ -206,12 +206,20 @@ func (frameSkin) home(c *Canvas, r Rect, v homeView) {
 		}
 		c.zone(b, "card", i)
 	}
+	free := Rect{x0 + len(v.cards)%n*(cw+1), y + len(v.cards)/n*ch, cw, 0}
+	free.H = r.Y + r.H - free.Y
 	y += (len(v.cards) + n - 1) / n * ch
 	left := r.Y + r.H - y
-	if left < 5 {
-		return
-	}
 	box := Rect{x0, y, r.W - 2*(x0-r.X), left}
+	if left < 5 { // no room below: the empty place beside the last card
+		if len(v.cards)%n == 0 {
+			return
+		}
+		if free.H >= 7 && free.W >= 18 && v.pet(c, free, -1) {
+			return
+		}
+		box, left = free, free.H
+	}
 	recent := box
 	if left >= 9 && box.W >= 76 && v.petOn {
 		var pb Rect

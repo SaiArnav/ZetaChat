@@ -261,7 +261,7 @@ func TestHomeCardsOpenEveryWay(t *testing.T) {
 	}
 }
 
-func TestNothingSetUpStillShowsFourCards(t *testing.T) {
+func TestNothingSetUpStillShowsAllCards(t *testing.T) {
 	for _, size := range sizes[:3] {
 		eachLook(func(name, mode string) {
 			a := newApp(t, size[0], size[1])
@@ -278,7 +278,7 @@ func TestNothingSetUpStillShowsFourCards(t *testing.T) {
 					n++
 				}
 			}
-			if n != 4 {
+			if n != 5 {
 				t.Fatalf("%d cards", n)
 			}
 		})

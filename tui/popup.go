@@ -160,6 +160,11 @@ func (m *Model) drawPopup(c *Canvas) {
 	if p.place != "" {
 		head = 4
 	}
+	var note []string
+	if p.sub != "" && !p.grid {
+		note = append(wrap(p.sub, w-4), "")
+		head += len(note)
+	}
 	room := c.H - 4 - head - 2
 	if p.low {
 		room = min(room, 6)
@@ -213,6 +218,10 @@ func (m *Model) drawPopup(c *Canvas) {
 	if p.grid {
 		p.drawGrid(c, Rect{in.X, y, in.W, box.Y + box.H - 1 - y}, cs, t)
 		return
+	}
+	for _, l := range note {
+		c.textIn(in.X, y, in.W, l, st(t.Text))
+		y++
 	}
 	if len(cs) == 0 {
 		c.textIn(in.X, y, in.W, p.empty, st(t.Muted))

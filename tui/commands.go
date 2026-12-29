@@ -69,6 +69,9 @@ func (m *Model) commands() []choice {
 		if _, ok := m.plats[p].(core.Linker); ok && m.conn[p].on {
 			add("Unlink "+platformTitle(p), "", func() tea.Cmd { return m.askUnlink(p) })
 		}
+		if g, ok := m.plats[p].(core.Guided); ok {
+			add("What the "+platformTitle(p)+" bot can see, and its invitation", "", func() tea.Cmd { return m.askGuide(g) })
+		}
 	}
 	add("Settings", m.key("settings"), m.openSettings)
 	for _, l := range looks() {
@@ -129,6 +132,18 @@ func (m *Model) reconnect(p core.Platform) tea.Cmd {
 	m.conn[p] = connState{}
 	m.say(false, "Connecting to %s again…", platformTitle(p))
 	m.job(func() { r.Reconnect(m.ctx) })
+	return nil
+}
+
+// askGuide shows what a service with limits can see.
+func (m *Model) askGuide(g core.Guided) tea.Cmd {
+	note, link := g.Guide()
+	var cs []choice
+	if link != "" {
+		cs = append(cs, choice{label: "Copy the link that adds the bot to a server", run: func() tea.Cmd { return m.copyText(link) }})
+	}
+	m.ask("What the bot can see", append(cs, choice{label: "Close", run: func() tea.Cmd { return nil }})...)
+	m.pop.sub = note
 	return nil
 }
 

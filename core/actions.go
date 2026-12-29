@@ -138,6 +138,13 @@ type ReactionLimiter interface {
 	Reactions(ctx context.Context, chatID string) (allowed []string, note string, err error)
 }
 
+// Guided is a service whose account sees only part of what a person sees.
+type Guided interface {
+	// Guide says what it sees and what is switched off, and gives the link
+	// that lets it in elsewhere, if there is one.
+	Guide() (note, link string)
+}
+
 // HistorySource reads messages that are older than the ones that came by
 // themselves. start says that nothing is older than what it returned.
 type HistorySource interface {

@@ -97,11 +97,29 @@ func (m *Model) showLink(p core.Platform) tea.Cmd {
 	m.home, m.plat = false, p
 	m.link, m.toastUntil = &linkView{plat: p}, time.Time{} // its keys go where the message was
 	if m.plats[p] == nil {
-		m.link.setup = p.Base() == core.PlatformTelegram && m.opt.NewTelegram != nil
+		m.link.setup = m.canSetUp(p)
 		m.link.off = !m.link.setup
 		return nil
 	}
+	if p.Base() == core.PlatformDiscord { // only another token helps
+		m.link.setup = true
+		if err := m.conn[p].err; isNotLinked(err) && err != core.ErrNeedsLink {
+			m.link.err = err.Error()
+		}
+		return nil
+	}
 	return m.startLink()
+}
+
+// canSetUp: does p need something typed in before it can exist?
+func (m *Model) canSetUp(p core.Platform) bool {
+	switch p.Base() {
+	case core.PlatformTelegram:
+		return m.opt.NewTelegram != nil
+	case core.PlatformDiscord:
+		return m.opt.NewDiscord != nil
+	}
+	return false
 }
 
 func (m *Model) startLink() tea.Cmd {
@@ -166,11 +184,16 @@ func (m *Model) linkConn(st connState) {
 	switch {
 	case st.on:
 		m.link, m.focus, m.follow = nil, focusList, true
-		if v.plat.Base() == core.PlatformWhatsApp {
+		switch v.plat.Base() {
+		case core.PlatformWhatsApp:
 			m.say(false, "WhatsApp is linked. Your chats are on their way from your phone")
-		} else {
+		case core.PlatformDiscord:
+			m.say(false, "The Discord bot is connected. It sees only its servers and what people write to it")
+		default:
 			m.say(false, "%s is linked", platformTitle(v.plat))
 		}
+	case v.plat.Base() == core.PlatformDiscord && isNotLinked(st.err):
+		*v = linkView{plat: v.plat, setup: true, err: st.err.Error()}
 	case st.err != nil && !isNotLinked(st.err):
 		v.err, v.grid, v.scanned, v.prompt, v.busy = st.err.Error(), nil, false, nil, false
 	}
@@ -181,12 +204,16 @@ func (v *linkView) hints() []hint {
 	switch {
 	case v.off:
 		return []hint{esc}
+	case v.setup && v.plat.Base() == core.PlatformDiscord:
+		return []hint{{"enter", "connect"}, esc}
 	case v.setup:
 		return []hint{{"enter", "next"}, {"tab", "other field"}, esc}
 	case v.prompt != nil && v.prompt.Kind != core.PromptPhone:
 		return []hint{{"enter", "send"}, {"esc", "start over"}}
 	case v.prompt != nil:
 		return []hint{{"enter", "send"}, esc}
+	case v.plat.Base() == core.PlatformDiscord:
+		return []hint{{"r", "try again"}, {"k", "another token"}, esc}
 	case v.plat.Base() == core.PlatformTelegram:
 		return []hint{{"r", "try again"}, {"k", "change the API ID"}, esc}
 	}
@@ -209,10 +236,10 @@ func (m *Model) linkKey(k tea.KeyMsg, s string) tea.Cmd {
 			return m.startLink()
 		}
 	case "k":
-		if m.opt.NewTelegram != nil && v.plat.Base() == core.PlatformTelegram {
+		if m.canSetUp(v.plat) {
 			m.leaveLink()
 			m.link = &linkView{plat: v.plat, setup: true}
-			if c := m.opt.Config; c != nil && c.AppID != 0 {
+			if c := m.opt.Config; c != nil && c.AppID != 0 && v.plat.Base() == core.PlatformTelegram {
 				m.link.keys[0].set(strconv.Itoa(c.AppID))
 			}
 		}
@@ -246,23 +273,24 @@ func typeInto(e *editor, k tea.KeyMsg, s string) {
 
 func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
 	v := m.link
+	disc := v.plat.Base() == core.PlatformDiscord
 	switch s {
 	case "esc":
 		m.goHome()
-	case "up", "down", "tab", "shift+tab":
-		v.field = 1 - v.field
 	case "enter":
-		if v.field == 0 && v.keys[1].text == "" {
-			v.field = 1
-			return nil
+		if disc {
+			token, err := config.CheckDiscord(v.keys[0].text)
+			if err != nil {
+				v.err = err.Error()
+				return nil
+			}
+			return m.useDiscord(token)
 		}
-		id, hash := strings.TrimSpace(v.keys[0].text), strings.ToLower(strings.TrimSpace(v.keys[1].text))
-		if err := config.CheckTelegram(id, hash); err != nil {
-			v.err = err.Error()
-			return nil
+		return m.telegramKeys()
+	case "up", "down", "tab", "shift+tab":
+		if !disc {
+			v.field = 1 - v.field
 		}
-		n, _ := strconv.Atoi(id)
-		return m.useTelegram(n, hash)
 	default:
 		v.err = ""
 		typeInto(&v.keys[v.field], k, s)
@@ -270,17 +298,45 @@ func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
 	return nil
 }
 
+func (m *Model) telegramKeys() tea.Cmd {
+	v := m.link
+	if v.field == 0 && v.keys[1].text == "" {
+		v.field = 1
+		return nil
+	}
+	id, hash := strings.TrimSpace(v.keys[0].text), strings.ToLower(strings.TrimSpace(v.keys[1].text))
+	if err := config.CheckTelegram(id, hash); err != nil {
+		v.err = err.Error()
+		return nil
+	}
+	n, _ := strconv.Atoi(id)
+	return m.useTelegram(n, hash)
+}
+
 // useTelegram puts a Telegram service with these keys in place and starts to
 // sign in.
 func (m *Model) useTelegram(id int, hash string) tea.Cmd {
-	p := core.PlatformTelegram
 	if c := m.opt.Config; c != nil {
 		if err := c.SaveTelegram(id, hash); err != nil {
 			m.link.err = "The keys could not be saved: " + err.Error()
 			return nil
 		}
 	}
-	a := m.opt.NewTelegram(id, hash)
+	return m.use(core.PlatformTelegram, m.opt.NewTelegram(id, hash))
+}
+
+func (m *Model) useDiscord(token string) tea.Cmd {
+	if c := m.opt.Config; c != nil {
+		if err := c.SaveDiscord(token); err != nil {
+			m.link.err = "The token could not be saved: " + err.Error()
+			return nil
+		}
+	}
+	return m.use(core.PlatformDiscord, m.opt.NewDiscord(token))
+}
+
+// use puts a new service in the place of p and connects it.
+func (m *Model) use(p core.Platform, a core.LiveMessenger) tea.Cmd {
 	if old := m.plats[p]; old != nil {
 		m.job(func() { _ = old.Close() }) // it must let go of the session file first
 	}
@@ -356,7 +412,7 @@ func (m *Model) drawLink(c *Canvas) {
 	expired := v.grid != nil && m.now().Sub(v.codeAt) >= codeLife
 	var status string
 	var style Style
-	tele := v.plat.Base() == core.PlatformTelegram
+	tele, disc := v.plat.Base() == core.PlatformTelegram, v.plat.Base() == core.PlatformDiscord
 	switch {
 	case v.off:
 	case v.err != "":
@@ -376,6 +432,8 @@ func (m *Model) drawLink(c *Canvas) {
 		status, style = st("Checking…", t.Muted)
 	case tele:
 		status, style = st("Connecting to Telegram…", t.Muted)
+	case disc:
+		status, style = st("Connecting to Discord…", t.Muted)
 	default:
 		status, style = st("Asking "+name+" for a code…", t.Muted)
 	}
@@ -418,11 +476,20 @@ func (m *Model) drawLink(c *Canvas) {
 		"3  Tap Link a device and point the phone at the code",
 	}
 	switch {
-	case v.off && tele:
-		title, steps = "Telegram is not set up", []string{"Start ZetaChat again without --demo to link Telegram."}
+	case v.off && (tele || disc):
+		title, steps = name+" is not set up", []string{"Start ZetaChat again without --demo to link " + name + "."}
 	case v.off:
 		k := strings.ToUpper(name) + "_ENABLED"
 		title, steps = name+" is turned off", []string{"The setting " + k + "=0 turns it off. It is in the file .env, next to ZetaChat or in the folder .zetachat. Remove it and start ZetaChat again."}
+	case v.setup && disc:
+		title, steps = "Set up a Discord bot", []string{
+			"Discord allows only bots here, not your own account: a bot sees the servers it is added to and what people write to it, never your friends or your own direct messages.",
+			"1  Open https://discord.com/developers/applications, press New Application",
+			"2  On its page Bot, switch on Message Content, Server Members and Presence",
+			"3  Press Reset Token there and paste the token here. It stays on this computer",
+		}
+	case disc:
+		title, steps = "Discord bot", []string{"Checking the token with Discord."}
 	case v.setup:
 		title, steps = "Set up Telegram", []string{
 			"1  Open https://my.telegram.org/apps and sign in",
@@ -497,7 +564,9 @@ func (m *Model) drawLink(c *Canvas) {
 				para(hint, fg(t.Muted))
 			}
 		}
-		if v.setup {
+		if v.setup && disc {
+			field("Bot token", "", v.keys[0], 0, true, true)
+		} else if v.setup {
 			field("API ID", "", v.keys[0], 0, v.field == 0, false)
 			field("API hash", "", v.keys[1], 1, v.field == 1, false)
 		}
