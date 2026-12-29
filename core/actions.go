@@ -103,3 +103,18 @@ type GroupManager interface {
 	// JoinGroup accepts an invite link or @name.
 	JoinGroup(link string) error
 }
+
+// PreviewKind says what a Previewer wrote.
+type PreviewKind int
+
+const (
+	PreviewPoor PreviewKind = iota // blurry: fine for now, not worth keeping
+	PreviewGood                    // good enough for a small picture
+	PreviewFile                    // the whole file
+)
+
+// Previewer gets a picture for a photo, video or sticker, small if possible.
+// It is used without being asked, so it must not bother anyone or cost much.
+type Previewer interface {
+	Preview(ctx context.Context, m Message, a Attachment, path string) (PreviewKind, error)
+}

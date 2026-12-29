@@ -59,20 +59,22 @@ type connState struct {
 }
 
 type conversation struct {
-	moves    map[string]*transfer
-	sending  *sends
-	chat     core.Chat
-	msgs     []core.Message
-	limit    int
-	scroll   int // rows from the bottom
-	rows     int // rows at the last drawing
-	keep     bool
-	atTop    bool
-	picked   int // selected message, -1 = none
-	reveal   bool
-	newFrom  string
-	newCount int
-	newShort int // unread messages that are not here yet
+	moves      map[string]*transfer
+	sending    *sends
+	preview    func(q core.Message, maxCols, maxRows int) *preview
+	picW, picH int // the most room for a picture
+	chat       core.Chat
+	msgs       []core.Message
+	limit      int
+	scroll     int // rows from the bottom
+	rows       int // rows at the last drawing
+	keep       bool
+	atTop      bool
+	picked     int // selected message, -1 = none
+	reveal     bool
+	newFrom    string
+	newCount   int
+	newShort   int // unread messages that are not here yet
 }
 
 type Model struct {
@@ -101,11 +103,12 @@ type Model struct {
 	listQuery string
 	finding   bool // typing into listQuery
 
-	link *linkView // set while linking an account
-	jobs chan func()
-	pop  *popup  // over everything
-	view *viewer // a picture over everything
-	pics *loader
+	link   *linkView // set while linking an account
+	jobs   chan func()
+	pop    *popup  // over everything
+	view   *viewer // a picture over everything
+	pics   *loader
+	photos *loader // pictures inside chats: may wait for the network
 
 	transfers  map[string]*transfer // downloads by mediaKey
 	watching   bool
@@ -400,7 +403,7 @@ func (m *Model) openChat(k chatKey) tea.Cmd {
 	m.editing = nil
 	m.dropRecording()
 	m.home, m.sel, m.follow, m.focus = false, k, true, focusComposer
-	cv := &conversation{moves: m.transfers, sending: m.sending, chat: *c, limit: 100, picked: -1}
+	cv := &conversation{preview: m.preview, moves: m.transfers, sending: m.sending, chat: *c, limit: 100, picked: -1}
 	m.open = cv
 	m.reload()
 	cv.newCount = c.UnreadCount

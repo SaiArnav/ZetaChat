@@ -17,6 +17,7 @@ type msgView struct {
 	group bool
 	now   time.Time
 	move  *transfer // its file is on the way
+	pic   *preview
 }
 
 func (v msgView) name() string {
@@ -66,14 +67,16 @@ const (
 	lineNote
 	lineQuoteName
 	lineQuote
+	linePic // one row of the picture, the first draws it
 	lineMedia
 	lineMediaInfo
 	lineReact
 )
 
 type bodyLine struct {
-	kind lineKind
-	s    string
+	first bool
+	kind  lineKind
+	s     string
 }
 
 func mediaTitle(a core.Attachment) string {
@@ -109,7 +112,7 @@ func mediaInfo(a core.Attachment) string {
 // body is everything inside a message, as lines of at most w columns.
 func (v msgView) body(w int) []bodyLine {
 	var out []bodyLine
-	add := func(k lineKind, s string) { out = append(out, bodyLine{k, s}) }
+	add := func(k lineKind, s string) { out = append(out, bodyLine{kind: k, s: s}) }
 	if v.m.Deleted {
 		add(lineNote, "Message deleted")
 		return out
@@ -127,6 +130,11 @@ func (v msgView) body(w int) []bodyLine {
 		}
 		add(lineQuoteName, cut(n, w-2))
 		add(lineQuote, cut(s, w-2))
+	}
+	if v.pic != nil {
+		for i := range v.pic.rows {
+			out = append(out, bodyLine{kind: linePic, s: strings.Repeat(" ", v.pic.cols), first: i == 0})
+		}
 	}
 	for _, a := range v.m.Attachments {
 		s := mediaTitle(a)
@@ -170,7 +178,7 @@ func bodyWidth(ls []bodyLine) int {
 	n := 0
 	for _, l := range ls {
 		lw := width(l.s)
-		if l.kind != lineText && l.kind != lineNote {
+		if l.kind != lineText && l.kind != lineNote && l.kind != linePic {
 			lw += 2
 		}
 		n = max(n, lw)
@@ -181,6 +189,10 @@ func bodyWidth(ls []bodyLine) int {
 func (v msgView) drawLine(c *Canvas, x, y int, l bodyLine) {
 	t := v.t
 	switch l.kind {
+	case linePic:
+		if l.first {
+			v.pic.draw(c, x, y)
+		}
 	case lineNote:
 		c.text(x, y, l.s, fg(t.Muted).italic())
 	case lineQuoteName:
@@ -254,6 +266,9 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		out = append(out, item{id: m.ID, idx: i, msg: &msgView{
 			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now, move: cv.move(m),
 		}})
+		if cv.preview != nil {
+			out[len(out)-1].msg.pic = cv.preview(*m, cv.picW, cv.picH)
+		}
 		prev = m
 	}
 	return out
@@ -279,8 +294,9 @@ func (cv *conversation) height(s skin, w int, it item) int {
 // drawTranscript fills r from the bottom up. scroll is the number of rows
 // between the newest message and the bottom edge.
 func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
-	its := cv.items(t, now)
 	w := r.W - 1 // one column for the scroll mark
+	cv.picW, cv.picH = min(previewCols, w-13), min(previewRows, r.H/2)
+	its := cv.items(t, now)
 	hs := make([]int, len(its))
 	total := 0
 	for i, it := range its {

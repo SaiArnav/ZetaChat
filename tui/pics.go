@@ -2,6 +2,7 @@ package tui
 
 import (
 	"image"
+	"maps"
 	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -62,6 +63,21 @@ func (l *loader) need(j picJob) (im *image.RGBA, known bool) {
 		go l.work()
 	}
 	return im, known
+}
+
+// failed is true for a picture that cannot be shown.
+func (l *loader) failed(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	im, known := l.have[key]
+	return known && im == nil
+}
+
+// retry forgets what failed.
+func (l *loader) retry() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	maps.DeleteFunc(l.have, func(_ string, im *image.RGBA) bool { return im == nil })
 }
 
 // work makes the newest wishes first and ends when there are none.
@@ -126,7 +142,8 @@ func (m *Model) useScreen(s *graphics.Screen) {
 		s = graphics.New(nil, graphics.None, 10, 20)
 	}
 	m.opt.Screen = s
-	m.pics = newLoader(s, m.ctx.Done())
+	m.pics, m.photos = newLoader(s, m.ctx.Done()), newLoader(s, m.ctx.Done())
+	m.photos.done = m.pics.done
 }
 
 // placed is a picture on the canvas. Its cells know its number, so whatever

@@ -241,6 +241,9 @@ func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
 func (m *Model) onConn(c connMsg) tea.Cmd {
 	was := m.conn[c.plat]
 	m.conn[c.plat] = c.st
+	if c.st.on {
+		m.photos.retry()
+	}
 	if c.name != "" {
 		m.names[c.plat] = c.name
 	}

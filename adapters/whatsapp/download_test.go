@@ -104,3 +104,30 @@ func TestPhoneThatDoesNotAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreviewsDoNotBotherThePhone(t *testing.T) {
+	a, f, _, w, to := expired(t)
+	w.ImageMessage.JPEGThumbnail = []byte("small")
+	kind, err := a.preview(context.Background(), f, w, to)
+	if b, _ := os.ReadFile(to); err != nil || kind != core.PreviewPoor || string(b) != "small" || f.asked != nil {
+		t.Fatalf("%v %v %q", kind, err, b)
+	}
+	w.ImageMessage.DirectPath = proto.String("/new")
+	kind, err = a.preview(context.Background(), f, w, to)
+	if b, _ := os.ReadFile(to); err != nil || kind != core.PreviewFile || string(b) != "photo" {
+		t.Fatalf("%v %v %q", kind, err, b)
+	}
+	// A big photo or a video costs data: only the small picture inside the message.
+	n := len(f.paths)
+	w.ImageMessage.FileLength = proto.Uint64(9 << 20)
+	if kind, err = a.preview(context.Background(), f, w, to); err != nil || kind != core.PreviewPoor {
+		t.Fatal(kind, err)
+	}
+	v := &waE2E.Message{VideoMessage: &waE2E.VideoMessage{JPEGThumbnail: []byte("poster"), DirectPath: proto.String("/new")}}
+	if kind, err = a.preview(context.Background(), f, v, to); err != nil || kind != core.PreviewGood {
+		t.Fatal(kind, err)
+	}
+	if len(f.paths) != n {
+		t.Fatal("downloaded without being asked")
+	}
+}

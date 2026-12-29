@@ -50,6 +50,7 @@ type Settings struct {
 	Privacy       Privacy           `json:"privacy"`
 	Pet           Pet               `json:"pet"`
 	Downloads     string            `json:"downloads"`
+	Photos        bool              `json:"photos"` // show pictures inside chats
 	Updates       bool              `json:"check_updates"`
 	LocalName     string            `json:"local_name"`
 	Keys          map[string]string `json:"keys,omitempty"`     // action -> key
@@ -70,7 +71,7 @@ var (
 
 func Default() *Settings {
 	s := &Settings{
-		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true,
+		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true, Photos: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
 		Pet:     Pet{On: true, Kind: "pebble", Size: "auto", Bubbles: true},

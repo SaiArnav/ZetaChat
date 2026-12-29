@@ -164,6 +164,7 @@ func (m *Model) openSettings() tea.Cmd {
 			line("Penguin size", s.Pet.Size, func() { s.Pet.Size = cycle(settings.Sizes, s.Pet.Size, 1) }),
 			toggle("Penguin speaks", &s.Pet.Bubbles),
 			toggle("Reduced motion", &s.ReducedMotion),
+			toggle("Photos inside chats", &s.Photos),
 			toggle("Notifications", &s.Notify.On),
 			toggle("Message text in notifications", &s.Notify.Preview),
 			toggle("Notification sound", &s.Notify.Sound),

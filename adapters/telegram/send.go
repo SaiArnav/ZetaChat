@@ -279,14 +279,92 @@ func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID strin
 // Download saves an attachment to path. References to files expire, so the
 // message is read again first, and once more if that was too late.
 func (a *Adapter) Download(ctx context.Context, m core.Message, _ core.Attachment, path string) error {
+	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) tg.InputFileLocationClass {
+		switch md := md.(type) {
+		case *tg.MessageMediaPhoto:
+			if p, ok := md.Photo.(*tg.Photo); ok {
+				typ, _, _, _ := largest(p.Sizes)
+				return photoAt(p, typ)
+			}
+		case *tg.MessageMediaDocument:
+			if d, ok := md.Document.(*tg.Document); ok {
+				return documentAt(d, "")
+			}
+		}
+		return nil
+	})
+	return err
+}
+
+// autoMax is the largest file fetched just to be seen in a chat.
+const autoMax = 5 << 20
+
+// Preview gets the smaller size that Telegram keeps of photos and videos.
+func (a *Adapter) Preview(ctx context.Context, m core.Message, _ core.Attachment, path string) (core.PreviewKind, error) {
+	kind := core.PreviewGood
+	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) tg.InputFileLocationClass {
+		switch md := md.(type) {
+		case *tg.MessageMediaPhoto:
+			if p, ok := md.Photo.(*tg.Photo); ok {
+				return photoAt(p, smallSize(p.Sizes))
+			}
+		case *tg.MessageMediaDocument:
+			d, ok := md.Document.(*tg.Document)
+			if !ok {
+				return nil
+			}
+			if d.MimeType == "image/webp" && d.Size <= autoMax { // stickers
+				kind = core.PreviewFile
+				return documentAt(d, "")
+			}
+			if typ := smallSize(d.Thumbs); typ != "" {
+				return documentAt(d, typ)
+			}
+			if strings.HasPrefix(d.MimeType, "image/") && d.Size <= autoMax {
+				kind = core.PreviewFile
+				return documentAt(d, "")
+			}
+		}
+		return nil
+	})
+	return kind, err
+}
+
+// smallSize is the smallest size that still looks sharp in a chat.
+func smallSize(sizes []tg.PhotoSizeClass) string {
+	typ, best := "", 0
+	for _, s := range sizes {
+		t, w, h, _ := largest([]tg.PhotoSizeClass{s})
+		n := max(w, h)
+		if t != "" && (best == 0 || best < 600 && n > best || n >= 600 && n < best) {
+			typ, best = t, n
+		}
+	}
+	return typ
+}
+
+func photoAt(p *tg.Photo, size string) tg.InputFileLocationClass {
+	return &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: size}
+}
+
+func documentAt(d *tg.Document, size string) tg.InputFileLocationClass {
+	return &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference, ThumbSize: size}
+}
+
+// get downloads the file that pick chooses from the message.
+func (a *Adapter) get(ctx context.Context, m core.Message, path string, pick func(tg.MessageMediaClass) tg.InputFileLocationClass) error {
 	raw, err := a.api()
 	if err != nil {
 		return err
 	}
 	for try := 0; ; try++ {
-		loc, err := a.location(ctx, raw, m)
+		msg, err := a.fetch(ctx, raw, m.ChatID, m.ID)
 		if err != nil {
 			return plain(err)
+		}
+		loc := pick(msg.Media)
+		if loc == nil {
+			return plainErr{"Telegram no longer has this file", nil}
 		}
 		_, err = downloader.NewDownloader().Download(raw, loc).WithThreads(4).ToPath(ctx, path)
 		if e, ok := tgerr.As(err); ok && strings.HasPrefix(e.Type, "FILE_REFERENCE") {
@@ -297,25 +375,6 @@ func (a *Adapter) Download(ctx context.Context, m core.Message, _ core.Attachmen
 		}
 		return plain(err)
 	}
-}
-
-func (a *Adapter) location(ctx context.Context, raw *tg.Client, m core.Message) (tg.InputFileLocationClass, error) {
-	msg, err := a.fetch(ctx, raw, m.ChatID, m.ID)
-	if err != nil {
-		return nil, err
-	}
-	switch md := msg.Media.(type) {
-	case *tg.MessageMediaPhoto:
-		if p, ok := md.Photo.(*tg.Photo); ok {
-			typ, _, _, _ := largest(p.Sizes)
-			return &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: typ}, nil
-		}
-	case *tg.MessageMediaDocument:
-		if d, ok := md.Document.(*tg.Document); ok {
-			return &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}, nil
-		}
-	}
-	return nil, plainErr{"Telegram no longer has this file", nil}
 }
 
 // progress passes the uploader's steps on.

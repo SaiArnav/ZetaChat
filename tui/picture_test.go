@@ -63,6 +63,7 @@ func viewing(t *testing.T, proto graphics.Protocol) (*app, *bytes.Buffer) {
 	a := newApp(t, 120, 35, allPlatforms...)
 	var out bytes.Buffer
 	a.m.useScreen(graphics.New(&out, proto, 10, 20))
+	a.m.set.Photos = false // only the viewer has a picture
 	a.open(wa, "mum")
 	a.addPhoto("big", photo(t, 1600, 1200))
 	a.keys("o")

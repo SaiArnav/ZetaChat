@@ -70,3 +70,20 @@ func TestExpiredReferenceIsRefreshedOnce(t *testing.T) {
 		t.Fatalf("%d tries: %v", len(asked), err)
 	}
 }
+
+func TestPreviewIsSmall(t *testing.T) {
+	sizes := []tg.PhotoSizeClass{&tg.PhotoStrippedSize{Type: "i"}, &tg.PhotoSize{Type: "m", W: 320, H: 240}, &tg.PhotoSize{Type: "x", W: 800, H: 600}, &tg.PhotoSize{Type: "y", W: 1280, H: 960}}
+	if got := smallSize(sizes); got != "x" {
+		t.Fatalf("size %q", got)
+	}
+	if got := smallSize(sizes[:2]); got != "m" {
+		t.Fatalf("size %q", got)
+	}
+	var asked []tg.InputFileLocationClass
+	a := online(t, photoServer(0, &asked))
+	to := filepath.Join(t.TempDir(), "p.part")
+	kind, err := a.Preview(context.Background(), core.Message{ID: "7", ChatID: "u5"}, core.Attachment{Kind: core.KindPhoto}, to)
+	if err != nil || kind != core.PreviewGood {
+		t.Fatal(kind, err)
+	}
+}

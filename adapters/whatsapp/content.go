@@ -426,19 +426,69 @@ func (a *Adapter) outgoingContext(o core.Outgoing, out *core.Message) (*waE2E.Co
 
 // Download fetches and decrypts an attachment.
 func (a *Adapter) Download(ctx context.Context, q core.Message, att core.Attachment, path string) error {
-	raw, err := base64.StdEncoding.DecodeString(att.Ref)
-	if err != nil || len(raw) == 0 {
-		return errors.New("this file was received before ZetaChat could download files. Open it on your phone")
-	}
-	var m waE2E.Message
-	if err := proto.Unmarshal(raw, &m); err != nil {
-		return fmt.Errorf("attachment reference: %w", err)
+	m, err := refMessage(att)
+	if err != nil {
+		return err
 	}
 	client, err := a.online()
 	if err != nil {
 		return err
 	}
-	return a.download(ctx, client, q, &m, path)
+	return a.download(ctx, client, q, m, path)
+}
+
+func refMessage(att core.Attachment) (*waE2E.Message, error) {
+	raw, err := base64.StdEncoding.DecodeString(att.Ref)
+	if err != nil || len(raw) == 0 {
+		return nil, errors.New("this file was received before ZetaChat could download files. Open it on your phone")
+	}
+	var m waE2E.Message
+	if err := proto.Unmarshal(raw, &m); err != nil {
+		return nil, fmt.Errorf("attachment reference: %w", err)
+	}
+	return &m, nil
+}
+
+// autoMax is the largest file fetched just to be seen in a chat.
+const autoMax = 5 << 20
+
+// Preview gets photos and stickers whole, as the phone does. Videos come with
+// a small picture inside their message, and so do photos that are gone.
+func (a *Adapter) Preview(ctx context.Context, _ core.Message, att core.Attachment, path string) (core.PreviewKind, error) {
+	m, err := refMessage(att)
+	if err != nil {
+		return 0, err
+	}
+	client, err := a.online()
+	if err != nil {
+		return a.preview(ctx, nil, m, path)
+	}
+	return a.preview(ctx, client, m, path)
+}
+
+func (a *Adapter) preview(ctx context.Context, client mediaClient, m *waE2E.Message, path string) (core.PreviewKind, error) {
+	inside, kind := m.GetImageMessage().GetJPEGThumbnail(), core.PreviewPoor
+	switch {
+	case m.VideoMessage != nil:
+		inside, kind = m.VideoMessage.GetJPEGThumbnail(), core.PreviewGood
+	case client == nil || m.GetImageMessage().GetFileLength() > autoMax || m.GetStickerMessage().GetFileLength() > autoMax:
+	default:
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_RDWR, 0o600)
+		if err != nil {
+			return 0, err
+		}
+		err = errors.Join(client.DownloadToFile(ctx, downloadable(m), f), f.Close())
+		if err == nil {
+			return core.PreviewFile, nil
+		}
+		if len(inside) == 0 {
+			return 0, offline(err)
+		}
+	}
+	if len(inside) == 0 {
+		return 0, core.ErrOffline
+	}
+	return kind, os.WriteFile(path, inside, 0o600)
 }
 
 // mediaClient is the part of whatsmeow that downloads need.

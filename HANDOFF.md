@@ -14,8 +14,8 @@ starts with its number.
 |---|---|
 | 1.1 Sharp pictures: sixel, Kitty, iTerm2, finer blocks; viewer with zoom, pan, next, previous | done, fakes + sixel seen in a real xterm; Windows Terminal not seen (`20aee46`) |
 | 1.2 Downloads (`tui/transfer.go`): progress, `x` stops, `o` tries again, `S` saves in a chosen folder, plain errors, log lines without addresses | done, fakes (`82b93d5`) |
-| 1.3 Telegram reads an expired reference again once; WhatsApp asks the phone to upload again (`download`, `askPhone`); Local sends files up to 1 GB in checked parts and goes on where it stopped (`adapters/local/file.go`); progress while sending (Telegram, Local) | done, fakes; both computers need this version for big Local files |
-| 1.4 Small previews in the chat, video poster frames | not started |
+| 1.3 Telegram reads an expired reference again once; WhatsApp asks the phone to upload again (`download`, `askPhone`); Local sends files up to 1 GB in checked parts and goes on where it stopped (`adapters/local/file.go`); progress while sending (Telegram, Local) | done, fakes; both computers need this version for big Local files (`10f8fd4`) |
+| 1.4 Pictures inside chats (`tui/preview.go`): the full file if it is here, else a small one from the service (`core.Previewer`, up to 5 MB, never bothers the phone); video posters; setting "Photos inside chats" | done, fakes + seen in xterm |
 | 1.5 Photos are sent as photos, with captions: audit | not started |
 | 2.1 Profile photos: cache, services, everywhere in the interface | not started |
 | 2.2 Emoji: library dataset, picker, reactions per service, `:shortcode:` | not started |

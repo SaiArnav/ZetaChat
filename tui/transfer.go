@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log"
@@ -103,7 +102,9 @@ func (m *Model) running() int {
 // fileName is what an attachment is called on this computer.
 func fileName(q core.Message) string {
 	a := q.Attachments[0]
-	if a.FileName == "" || a.FileName == "photo.jpg" {
+	// Services make up names for what has none.
+	base := strings.TrimSuffix(a.FileName, filepath.Ext(a.FileName))
+	if slices.Contains([]string{"", "photo", "video", "voice", "audio", "sticker", "video-note", "file", "document"}, base) {
 		ext := filepath.Ext(mediaName(a))
 		return strings.ToLower(mediaTitle(a)) + " " + q.Timestamp.Local().Format("2006-01-02 15.04") + ext
 	}
@@ -139,8 +140,7 @@ func (m *Model) fetchMedia(q core.Message, dir string) tea.Cmd {
 	t := &transfer{stop: stop, total: a.SizeBytes}
 	if path == "" {
 		have = false
-		sum := sha256.Sum256([]byte(key))
-		path = filepath.Join(media, fmt.Sprintf("%x-%s", sum[:6], mediaName(a)))
+		path = m.mediaPath(q)
 		if _, err := os.Stat(path); err == nil {
 			have = true
 		}

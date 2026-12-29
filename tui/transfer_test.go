@@ -154,7 +154,7 @@ func TestNamelessFilesGetTheDate(t *testing.T) {
 	for in, want := range map[core.Attachment]string{
 		{Kind: core.KindPhoto}:                          "photo 2026-10-14 19.45.jpg",
 		{Kind: core.KindPhoto, FileName: "photo.jpg"}:   "photo 2026-10-14 19.45.jpg",
-		{Kind: core.KindVoice}:                          "voice message 2026-10-14 19.45.ogg",
+		{Kind: core.KindVoice, FileName: "voice.ogg"}:   "voice message 2026-10-14 19.45.ogg",
 		{Kind: core.KindFile, FileName: "Contract.pdf"}: "Contract.pdf",
 	} {
 		if got := fileName(core.Message{Timestamp: ts, Attachments: []core.Attachment{in}}); got != want {
