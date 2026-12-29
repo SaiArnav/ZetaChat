@@ -1,0 +1,238 @@
+package tui
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
+)
+
+// transfer is a download that is under way, or that failed. Services write to
+// a .part file, so its size is the progress whatever the service is.
+type transfer struct {
+	part       string
+	got, total int64
+	stop       context.CancelFunc
+	failed     string
+}
+
+type (
+	transferMsg struct{} // time to look at the sizes
+	fetchMsg    struct {
+		key string
+		res tea.Msg // mediaMsg, or an error
+		err error
+	}
+)
+
+func mediaKey(q core.Message) string {
+	return string(q.Platform) + "\x00" + q.ChatID + "\x00" + q.ID
+}
+
+func (t *transfer) text() string {
+	if t.failed != "" {
+		return t.failed
+	}
+	if t.total <= 0 {
+		return "Getting it, " + sizeText(t.got)
+	}
+	return fmt.Sprintf("Getting it, %d%% of %s", min(100, t.got*100/t.total), sizeText(t.total))
+}
+
+func (m *Model) running() int {
+	n := 0
+	for _, t := range m.transfers {
+		if t.failed == "" {
+			n++
+		}
+	}
+	return n
+}
+
+// fileName is what an attachment is called on this computer.
+func fileName(q core.Message) string {
+	a := q.Attachments[0]
+	if a.FileName == "" || a.FileName == "photo.jpg" {
+		ext := filepath.Ext(mediaName(a))
+		return strings.ToLower(mediaTitle(a)) + " " + q.Timestamp.Local().Format("2006-01-02 15.04") + ext
+	}
+	return mediaName(a)
+}
+
+// stored is the file behind an attachment, if this computer has it.
+func (m *Model) stored(a core.Attachment) string {
+	if a.URL == "" {
+		return ""
+	}
+	// The second is for rows written while the outbox moved the file.
+	for _, p := range []string{a.URL, filepath.Join(m.store.MediaDir(), filepath.Base(a.URL))} {
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			return p
+		}
+	}
+	return ""
+}
+
+// fetchMedia gets an attachment once, then shows or opens it, or saves it in
+// dir if there is one.
+func (m *Model) fetchMedia(q core.Message, dir string) tea.Cmd {
+	a, name, key := q.Attachments[0], fileName(q), mediaKey(q)
+	if t := m.transfers[key]; t != nil && t.failed == "" {
+		m.say(false, "%s is on its way", name)
+		return nil
+	}
+	dl, _ := m.plats[q.Platform].(core.Downloader)
+	media, downloads := m.store.MediaDir(), m.set.Downloads
+	path, have := m.stored(a), true
+	ctx, stop := context.WithTimeout(m.ctx, 30*time.Minute)
+	t := &transfer{stop: stop, total: a.SizeBytes}
+	if path == "" {
+		have = false
+		sum := sha256.Sum256([]byte(key))
+		path = filepath.Join(media, fmt.Sprintf("%x-%s", sum[:6], mediaName(a)))
+		if _, err := os.Stat(path); err == nil {
+			have = true
+		}
+		t.part = path + ".part"
+	}
+	m.transfers[key] = t
+	work := func() tea.Msg {
+		defer stop()
+		if !have {
+			if dl == nil {
+				return fetchMsg{key: key, err: errors.New("the file is no longer on this computer")}
+			}
+			err := os.MkdirAll(media, 0o700)
+			if err == nil {
+				err = dl.Download(ctx, q, a, t.part)
+			}
+			if err == nil {
+				err = os.Rename(t.part, path)
+			}
+			if err != nil {
+				_ = os.Remove(t.part)
+				if ctx.Err() == nil {
+					log.Printf("download: %s %s: %s", q.Platform.Base(), a.Kind, logText(err))
+				} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					err = errors.New("it took too long")
+				} else {
+					err = context.Canceled
+				}
+				return fetchMsg{key: key, err: err}
+			}
+		}
+		if path != a.URL {
+			_ = m.store.SetAttachmentPath(q, 0, path)
+		}
+		return fetchMsg{key: key, res: deliverFile(q, path, name, dir, downloads)}
+	}
+	if have {
+		return work
+	}
+	return tea.Batch(work, m.watchTransfers())
+}
+
+// deliverFile does with a file on this computer what was asked for.
+func deliverFile(q core.Message, path, name, dir, downloads string) tea.Msg {
+	save := func(dir string) tea.Msg {
+		to, err := copyInto(dir, name, path)
+		if err != nil {
+			return errMsg{name + " could not be saved", err}
+		}
+		return mediaMsg{path: to, name: name, saved: true}
+	}
+	if dir != "" {
+		return save(dir)
+	}
+	if isPicture(q.Attachments[0]) {
+		if im, err := media.Decode(path); err == nil {
+			return mediaMsg{path: path, name: name, img: im, msg: q}
+		}
+	}
+	if !slices.Contains(canOpen, strings.ToLower(filepath.Ext(name))) {
+		return save(downloads)
+	}
+	return mediaMsg{path: path, name: name, open: true}
+}
+
+func (m *Model) watchTransfers() tea.Cmd {
+	if m.watching {
+		return nil
+	}
+	m.watching = true
+	return tea.Tick(200*time.Millisecond, func(time.Time) tea.Msg { return transferMsg{} })
+}
+
+func (m *Model) onTransfers() tea.Cmd {
+	m.watching = false
+	for _, t := range m.transfers {
+		if st, err := os.Stat(t.part); err == nil {
+			t.got = st.Size()
+		}
+	}
+	if m.running() == 0 {
+		return nil
+	}
+	return m.watchTransfers()
+}
+
+func (m *Model) onFetched(r fetchMsg) tea.Cmd {
+	t := m.transfers[r.key]
+	delete(m.transfers, r.key)
+	switch {
+	case errors.Is(r.err, context.Canceled):
+		m.say(false, "Stopped")
+		return nil
+	case r.err != nil:
+		if t != nil {
+			t.failed = "Not here: " + r.err.Error() + ". " + m.key("open") + " tries again"
+			m.transfers[r.key] = t
+		}
+		m.say(true, "The download failed: %v", r.err)
+		return nil
+	}
+	return m.update(r.res)
+}
+
+func (m *Model) stopTransfer(q core.Message) tea.Cmd {
+	if t := m.transfers[mediaKey(q)]; t != nil {
+		t.stop()
+	}
+	return nil
+}
+
+var addressRe = regexp.MustCompile(`https?://[^\s"]+`)
+
+// logText is an error with everything behind it, but without what does not
+// belong in a log: addresses that open a file, and the user's folder.
+func logText(err error) string {
+	s := err.Error()
+	for e := errors.Unwrap(err); e != nil; e = errors.Unwrap(e) {
+		if t := e.Error(); !strings.Contains(s, t) {
+			s += ": " + t
+		}
+	}
+	s = addressRe.ReplaceAllStringFunc(s, func(a string) string {
+		if u, err := url.Parse(a); err == nil {
+			return u.Host
+		}
+		return "address"
+	})
+	if home, err := os.UserHomeDir(); err == nil && len(home) > 1 {
+		s = strings.ReplaceAll(s, home, "~")
+	}
+	return s
+}

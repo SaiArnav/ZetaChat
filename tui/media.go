@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
@@ -71,60 +69,6 @@ func mediaName(a core.Attachment) string {
 		s += def
 	}
 	return s
-}
-
-// fetchMedia downloads an attachment once, then shows, opens or saves it.
-func (m *Model) fetchMedia(q core.Message, save bool) tea.Cmd {
-	a := q.Attachments[0]
-	name := mediaName(a)
-	dl, _ := m.plats[q.Platform].(core.Downloader)
-	downloads, dir := m.set.Downloads, m.store.MediaDir()
-	m.say(false, "Getting %s…", name)
-	return func() tea.Msg {
-		path := a.URL
-		if st, err := os.Stat(path); path == "" || err != nil || !st.Mode().IsRegular() {
-			if dl == nil {
-				return errMsg{name, errors.New("this service cannot download files")}
-			}
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return errMsg{name, err}
-			}
-			sum := sha256.Sum256([]byte(string(q.Platform) + "\x00" + q.ChatID + "\x00" + q.ID))
-			path = filepath.Join(dir, fmt.Sprintf("%x-%s", sum[:6], name))
-			if _, err := os.Stat(path); err != nil {
-				ctx, cancel := context.WithTimeout(m.ctx, 5*time.Minute)
-				defer cancel()
-				if err := dl.Download(ctx, q, a, path+".part"); err != nil {
-					_ = os.Remove(path + ".part")
-					return errMsg{name + " could not be downloaded", err}
-				}
-				if err := os.Rename(path+".part", path); err != nil {
-					return errMsg{name, err}
-				}
-			}
-			_ = m.store.SetAttachmentPath(q, 0, path)
-		}
-		if save {
-			to, err := copyInto(downloads, name, path)
-			if err != nil {
-				return errMsg{name + " could not be saved", err}
-			}
-			return mediaMsg{path: to, name: name, saved: true}
-		}
-		if isPicture(a) {
-			if im, err := media.Decode(path); err == nil {
-				return mediaMsg{path: path, name: name, img: im, msg: q}
-			}
-		}
-		if !slices.Contains(canOpen, strings.ToLower(filepath.Ext(name))) {
-			to, err := copyInto(downloads, name, path)
-			if err != nil {
-				return errMsg{name + " could not be saved", err}
-			}
-			return mediaMsg{path: to, name: name, saved: true}
-		}
-		return mediaMsg{path: path, name: name, open: true}
-	}
 }
 
 // copyInto never overwrites a file and never leaves dir.
@@ -206,17 +150,38 @@ func systemOpen(path string) error {
 	return nil
 }
 
-// openFiles is a file browser: typing narrows, enter opens a folder or
-// attaches a file.
+// openFiles attaches a file.
 func (m *Model) openFiles() tea.Cmd {
 	if m.open == nil {
 		return nil
 	}
-	dir := m.lastDir
+	m.browse("Attach a file", m.lastDir, false, func(f string) tea.Cmd { m.attach(f); return nil })
+	return nil
+}
+
+// askFolder saves a file in a folder of the user's choice.
+func (m *Model) askFolder(save func(dir string) tea.Cmd) tea.Cmd {
+	dir := m.saveDir
+	if dir == "" {
+		dir = m.set.Downloads
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		dir = ""
+	}
+	m.browse("Save in a folder", dir, true, func(d string) tea.Cmd {
+		m.saveDir = d
+		return save(d)
+	})
+	return nil
+}
+
+// browse walks through folders: typing narrows, enter opens a folder or takes
+// a file. With folders it takes a folder instead.
+func (m *Model) browse(title, dir string, folders bool, take func(path string) tea.Cmd) {
 	if dir == "" {
 		dir, _ = os.UserHomeDir()
 	}
-	p := &popup{title: "Attach a file", place: "Path or name", empty: "Nothing here has this name"}
+	p := &popup{title: title, place: "Path or name", empty: "Nothing here has this name"}
 	set := func(d string) {
 		if !strings.HasSuffix(d, string(filepath.Separator)) {
 			d += string(filepath.Separator)
@@ -228,8 +193,8 @@ func (m *Model) openFiles() tea.Cmd {
 	var readDir string
 	var entries []os.DirEntry
 	p.list = func(q string) []choice {
-		if f := media.CleanPath(q); f != "" {
-			return []choice{{label: filepath.Base(f), note: "attach", run: func() tea.Cmd { m.attach(f); return nil }}}
+		if f := media.CleanPath(q); f != "" && !folders {
+			return []choice{{label: filepath.Base(f), note: "attach", run: func() tea.Cmd { return take(f) }}}
 		}
 		if rest, ok := strings.CutPrefix(q, "~"); ok {
 			home, _ := os.UserHomeDir()
@@ -241,6 +206,10 @@ func (m *Model) openFiles() tea.Cmd {
 			entries, _ = os.ReadDir(d)
 		}
 		var out []choice
+		if st, err := os.Stat(d); folders && part == "" && err == nil && st.IsDir() {
+			here := filepath.Clean(d)
+			out = append(out, choice{label: "Save here", run: func() tea.Cmd { return take(here) }})
+		}
 		if up := filepath.Dir(filepath.Clean(d)); part == "" && up != filepath.Clean(d) {
 			out = append(out, choice{label: "..", note: "up", stay: true, run: func() tea.Cmd { set(up); return nil }})
 		}
@@ -256,14 +225,13 @@ func (m *Model) openFiles() tea.Cmd {
 			case err != nil:
 			case st.IsDir():
 				out = append(out, choice{label: n + string(filepath.Separator), note: "folder", stay: true, run: func() tea.Cmd { set(full); return nil }})
-			case st.Mode().IsRegular():
-				files = append(files, choice{label: n, note: sizeText(st.Size()), run: func() tea.Cmd { m.attach(full); return nil }})
+			case st.Mode().IsRegular() && !folders:
+				files = append(files, choice{label: n, note: sizeText(st.Size()), run: func() tea.Cmd { return take(full) }})
 			}
 		}
 		return append(out, files...)
 	}
 	m.show(p)
-	return nil
 }
 
 func (m *Model) attach(path string) {

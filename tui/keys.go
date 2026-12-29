@@ -27,6 +27,8 @@ var actions = []action{
 	{"react", "+", "react", "On a message"},
 	{"open", "o", "open a photo, voice message or file", "On a message"},
 	{"save", "s", "save a file to Downloads", "On a message"},
+	{"saveas", "S", "save a file in another folder", "On a message"},
+	{"stop", "x", "stop a download", "On a message"},
 	{"copy", "c", "copy the text", "On a message"},
 	{"forward", "f", "forward", "On a message"},
 	{"edit", "e", "edit", "On a message"},

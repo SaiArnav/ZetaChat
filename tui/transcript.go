@@ -16,6 +16,7 @@ type msgView struct {
 	sel   bool
 	group bool
 	now   time.Time
+	move  *transfer // its file is on the way
 }
 
 func (v msgView) name() string {
@@ -133,7 +134,11 @@ func (v msgView) body(w int) []bodyLine {
 			s += "  " + a.FileName
 		}
 		add(lineMedia, cut(s, w-2))
-		if s := mediaInfo(a); s != "" {
+		if v.move != nil {
+			for _, s := range wrap(v.move.text(), w-2) {
+				add(lineMediaInfo, s)
+			}
+		} else if s := mediaInfo(a); s != "" {
 			add(lineMediaInfo, cut(s, w-2))
 		}
 	}
@@ -247,7 +252,7 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		same := prev != nil && prev.Out == m.Out && prev.Sender.ID == m.Sender.ID && prev.Sender.DisplayName == m.Sender.DisplayName &&
 			m.Timestamp.Sub(prev.Timestamp) < groupWithin
 		out = append(out, item{id: m.ID, idx: i, msg: &msgView{
-			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now,
+			t: t, m: *m, first: !same, gap: !same && prev != nil, sel: cv.picked == i, group: cv.chat.IsGroup, now: now, move: cv.moves[mediaKey(*m)],
 		}})
 		prev = m
 	}

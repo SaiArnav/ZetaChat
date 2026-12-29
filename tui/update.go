@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"log"
 	"slices"
 	"time"
 
@@ -92,6 +93,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.onFound(msg)
 	case unlinkedMsg:
 		m.onUnlinked(msg)
+	case transferMsg:
+		return m.onTransfers()
+	case fetchMsg:
+		return m.onFetched(msg)
 	case mediaMsg:
 		return m.onMedia(msg)
 	case recEndMsg:
@@ -117,6 +122,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case sentMsg:
 		m.onSent(msg)
 	case errMsg:
+		log.Printf("shown to the user: %s", logText(msg.err))
 		m.say(true, "%s: %v", msg.what, msg.err)
 	}
 	return nil

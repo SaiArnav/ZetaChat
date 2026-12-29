@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 // app drives the real model with the sample services. Its clock only moves
 // when a test says so.
 type app struct {
+	late  []chan tea.Msg // commands that had no result in time
 	t     *testing.T
 	m     *Model
 	clock time.Time
@@ -45,7 +47,20 @@ func newApp(t *testing.T, w, h int, plats ...core.Platform) *app {
 		a.demo[p].Connect(a.m.ctx)
 	}
 	a.settle()
+	for i := 0; i < 500 && !a.loaded(plats); i++ {
+		time.Sleep(10 * time.Millisecond)
+		a.settle()
+	}
 	return a
+}
+
+func (a *app) loaded(plats []core.Platform) bool {
+	for _, p := range plats {
+		if !slices.ContainsFunc(a.m.chats, func(c core.Chat) bool { return c.Platform == p }) {
+			return false
+		}
+	}
+	return true
 }
 
 var allPlatforms = []core.Platform{core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal}
@@ -63,10 +78,30 @@ func (a *app) run(cmd tea.Cmd) {
 	var msg tea.Msg
 	select {
 	case msg = <-done:
-	case <-time.After(150 * time.Millisecond): // a timer or a listener
+	case <-time.After(150 * time.Millisecond): // a timer or a listener, or a slow computer
+		a.late = append(a.late, done)
 		return
 	}
 	a.dispatch(msg)
+}
+
+// lateResults hands over what took longer than run waited. Timers stay out.
+func (a *app) lateResults() (some bool) {
+	late := a.late
+	a.late = nil
+	for _, c := range late {
+		select {
+		case msg := <-c:
+			switch msg.(type) {
+			case chatsMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg:
+				some = true
+				a.dispatch(msg)
+			}
+		default:
+			a.late = append(a.late, c)
+		}
+	}
+	return some
 }
 
 func (a *app) dispatch(msg tea.Msg) {
@@ -93,7 +128,7 @@ func (a *app) dispatch(msg tea.Msg) {
 
 func (a *app) settle() {
 	for busy := true; busy; {
-		busy = false
+		busy = a.lateResults()
 		for p, d := range a.demo {
 			select {
 			case ev := <-d.Events():
@@ -132,7 +167,7 @@ func (a *app) keys(ks ...string) {
 func keyMsg(k string) tea.KeyMsg {
 	named := map[string]tea.KeyType{"enter": tea.KeyEnter, "esc": tea.KeyEsc, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
 		"right": tea.KeyRight, "tab": tea.KeyTab, "backspace": tea.KeyBackspace, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-		"ctrl+j": tea.KeyCtrlJ, "ctrl+g": tea.KeyCtrlG, "ctrl+k": tea.KeyCtrlK, "home": tea.KeyHome, "end": tea.KeyEnd}
+		"ctrl+j": tea.KeyCtrlJ, "ctrl+u": tea.KeyCtrlU, "ctrl+g": tea.KeyCtrlG, "ctrl+k": tea.KeyCtrlK, "home": tea.KeyHome, "end": tea.KeyEnd}
 	if t, ok := named[k]; ok {
 		return tea.KeyMsg{Type: t}
 	}

@@ -85,16 +85,21 @@ func (m *Model) viewKey(s string) tea.Cmd {
 	case "o":
 		return m.openOutside(v.path)
 	case "s":
-		dir := m.set.Downloads
-		return func() tea.Msg {
-			to, err := copyInto(dir, v.title, v.path)
-			if err != nil {
-				return errMsg{"Not saved", err}
-			}
-			return mediaMsg{path: to, saved: true}
-		}
+		return v.save(m.set.Downloads)
+	case "S":
+		return m.askFolder(v.save)
 	}
 	return nil
+}
+
+func (v *viewer) save(dir string) tea.Cmd {
+	return func() tea.Msg {
+		to, err := copyInto(dir, v.title, v.path)
+		if err != nil {
+			return errMsg{"Not saved", err}
+		}
+		return mediaMsg{path: to, saved: true}
+	}
 }
 
 // viewNext goes to the next or previous picture in this chat.
@@ -112,7 +117,7 @@ func (m *Model) viewNext(d int) tea.Cmd {
 		q := m.open.msgs[i]
 		if !q.Deleted && len(q.Attachments) > 0 && isPicture(q.Attachments[0]) {
 			m.open.picked = i
-			return m.fetchMedia(q, false)
+			return m.fetchMedia(q, "")
 		}
 	}
 	m.say(false, "%s", map[int]string{1: "This is the last photo here", -1: "This is the first photo here"}[d])

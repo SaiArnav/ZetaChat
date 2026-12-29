@@ -195,3 +195,20 @@ func TestSentAttachmentStaysOpenable(t *testing.T) {
 		t.Fatal("clearing the cache must remove media")
 	}
 }
+
+// An adapter that still remembers where the outbox had the file must not
+// undo the move to the media folder.
+func TestStaleCopyDoesNotLoseTheFile(t *testing.T) {
+	s := openTest(t)
+	m := core.Message{ID: "m", Platform: core.PlatformLocal, ChatID: "c", Out: true, Status: core.StatusSent, Timestamp: time.Unix(5, 0),
+		Attachments: []core.Attachment{{Kind: core.KindPhoto, URL: "/outbox/1-a.png"}}}
+	_ = s.SaveMessages([]core.Message{m})
+	if err := s.SetAttachmentPath(m, 0, "/media/1-a.png"); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.SaveMessages([]core.Message{m})
+	got, _ := s.CachedMessagesFor(core.PlatformLocal, "c")
+	if len(got) != 1 || got[0].Attachments[0].URL != "/media/1-a.png" {
+		t.Fatalf("%+v", got)
+	}
+}

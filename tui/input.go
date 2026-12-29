@@ -27,7 +27,7 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 		m.quit()
 		return nil
 	}
-	if m.view != nil {
+	if m.view != nil && m.pop == nil {
 		return m.viewKey(s)
 	}
 	if m.rec != nil {

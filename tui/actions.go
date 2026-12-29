@@ -55,8 +55,14 @@ func (m *Model) msgActions(q core.Message) []msgAction {
 		add("react", "React", func() tea.Cmd { return m.askReaction(q) })
 	}
 	if len(q.Attachments) > 0 {
-		add("open", "Open "+strings.ToLower(mediaTitle(q.Attachments[0])), func() tea.Cmd { return m.fetchMedia(q, false) })
-		add("save", "Save to Downloads", func() tea.Cmd { return m.fetchMedia(q, true) })
+		if t := m.transfers[mediaKey(q)]; t != nil && t.failed == "" {
+			add("stop", "Stop the download", func() tea.Cmd { return m.stopTransfer(q) })
+		}
+		add("open", "Open "+strings.ToLower(mediaTitle(q.Attachments[0])), func() tea.Cmd { return m.fetchMedia(q, "") })
+		add("save", "Save to Downloads", func() tea.Cmd { return m.fetchMedia(q, m.set.Downloads) })
+		add("saveas", "Save in another folder", func() tea.Cmd {
+			return m.askFolder(func(dir string) tea.Cmd { return m.fetchMedia(q, dir) })
+		})
 	}
 	if q.Text != "" {
 		add("copy", "Copy the text", func() tea.Cmd { return m.copyText(q.Text) })

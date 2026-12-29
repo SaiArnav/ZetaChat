@@ -13,7 +13,7 @@ starts with its number.
 | Step | State |
 |---|---|
 | 1.1 Sharp pictures: sixel, Kitty, iTerm2, finer blocks; viewer with zoom, pan, next, previous | done, fakes + sixel seen in a real xterm; Windows Terminal not seen |
-| 1.2 Downloads: progress, cancel, retry, save to a chosen folder, plain errors + log lines | not started |
+| 1.2 Downloads (`tui/transfer.go`): progress, `x` stops, `o` tries again, `S` saves in a chosen folder, plain errors, log lines without addresses | done, fakes |
 | 1.3 Telegram expired references, WhatsApp re-upload, Local resume | not started |
 | 1.4 Small previews in the chat, video poster frames | not started |
 | 1.5 Photos are sent as photos, with captions: audit | not started |
@@ -24,7 +24,10 @@ starts with its number.
 | 5 Discord: research note, bot setup, adapter | not started (docs site blocked in the cloud so far) |
 
 Seen **live** by the owner on Windows, 2026-12-29: WhatsApp linking, chat list, history, unread, reactions.
-Reported **broken** then: Telegram and Local photos do not open. Cause not known; waiting for the exact message.
+Reported **broken** then: Telegram and Local photos do not open. One Local cause found and fixed in 1.2: after a
+photo was sent, the adapter's old path came back and the photo no longer opened. Telegram's cause is not
+known; the message on screen now stays with the photo and the log (`~/.zetachat/zetachat.log`, lines with
+`download:`) has the reason.
 
 ### How pictures work
 

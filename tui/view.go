@@ -63,7 +63,8 @@ func (m *Model) draw() *Canvas {
 	if m.view != nil {
 		m.drawViewer(c)
 		m.drawFooter(c)
-	} else if m.pop != nil {
+	}
+	if m.pop != nil {
 		m.drawPopup(c)
 	}
 	return c
@@ -330,7 +331,7 @@ func (m *Model) drawFooter(c *Canvas) {
 	var hs []hint
 	switch {
 	case m.view != nil:
-		hs = []hint{{"esc", "close"}, {"+ -", "zoom"}, {"arrows", "move"}, {"0", "fit"}, {"n p", "next, previous"}, {"s", "save"}, {"o", "open in another program"}}
+		hs = []hint{{"esc", "close"}, {"+ -", "zoom"}, {"arrows", "move"}, {"0", "fit"}, {"n p", "next, previous"}, {"s S", "save"}, {"o", "open in another program"}}
 	case m.link != nil:
 		hs = m.link.hints()
 	case m.home:
