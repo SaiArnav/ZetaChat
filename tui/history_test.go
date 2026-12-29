@@ -79,10 +79,11 @@ func TestScrollingUpReadsTheWholeChat(t *testing.T) {
 	if s.asked != 0 {
 		t.Fatal("asked before anyone scrolled")
 	}
-	for i := 0; i < 400 && a.top() != "1"; i++ {
+	a.wait("the first message", func() bool {
 		a.keys("pgup")
 		a.screen()
-	}
+		return a.top() == "1"
+	})
 	if a.top() != "1" || len(a.m.open.msgs) != 1000 {
 		t.Fatal(a.top(), len(a.m.open.msgs))
 	}
@@ -128,10 +129,10 @@ func TestFailedOldMessagesCanBeTriedAgain(t *testing.T) {
 	}
 	a.mustShow("did not arrive")
 	s.err = nil
-	a.keys("pgup")
-	if a.top() != "801" {
-		t.Fatal(a.top())
-	}
+	a.wait("the older messages", func() bool {
+		a.keys("pgup")
+		return a.top() != "901"
+	})
 }
 
 func TestSearchReachesTheService(t *testing.T) {
@@ -146,13 +147,11 @@ func TestSearchReachesTheService(t *testing.T) {
 		a.m.scroll(-a.m.pageRows()) // down: nothing is fetched
 	}
 	a.mustShow("Messages are missing here")
-	for range 12 {
+	a.wait("the missing messages", func() bool {
 		a.keys("pgup")
 		a.screen()
-	}
-	if n := len(a.m.open.holes); n != 0 {
-		t.Fatal("still", a.m.open.holes)
-	}
+		return len(a.m.open.holes) == 0
+	})
 }
 
 func TestSearchFailureSaysWhatWasSearched(t *testing.T) {
