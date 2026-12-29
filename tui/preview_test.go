@@ -22,7 +22,7 @@ type smallPics struct {
 }
 
 func (s *smallPics) Preview(_ context.Context, m core.Message, _ core.Attachment, path string) (core.PreviewKind, error) {
-	if m.ID != "pic" {
+	if m.ID != "pic" { // not from this chat
 		return 0, errors.New("another one")
 	}
 	s.calls.Add(1)
@@ -40,8 +40,8 @@ func chatWithPicture(t *testing.T, a core.Attachment) (*app, *smallPics) {
 	p := newApp(t, 120, 35, allPlatforms...)
 	s := &smallPics{Adapter: p.demo[wa], file: photo(t, 400, 300), kind: core.PreviewGood}
 	p.m.plats[wa] = s
-	p.open(wa, "mum")
-	_ = p.m.store.SaveMessages([]core.Message{{ID: "pic", Platform: wa, ChatID: "mum", Timestamp: p.clock, Attachments: []core.Attachment{a}}})
+	p.open(wa, "priya") // no other pictures here
+	_ = p.m.store.SaveMessages([]core.Message{{ID: "pic", Platform: wa, ChatID: "priya", Timestamp: p.clock, Attachments: []core.Attachment{a}}})
 	return p, s
 }
 
