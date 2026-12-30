@@ -101,7 +101,7 @@ func (m *Model) homeView() homeView {
 	return v
 }
 
-var petNames = map[string]string{"pebble": "Pebble", "ziggy": "Ziggy", "bloc": "Bloc"}
+var petNames = map[string]string{"crab": "Clawd the crab"}
 
 func byTime(cs []core.Chat) {
 	for i := range cs {

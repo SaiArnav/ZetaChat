@@ -326,6 +326,7 @@ func (m *Model) attach(path string) {
 		return
 	}
 	m.attached, m.lastDir, m.focus = path, filepath.Dir(path), focusComposer
+	m.pet.event(petFile, "got it!", m.now())
 	a := core.Attachment{Kind: in.Kind}
 	m.say(false, "%s attached, %s. Enter sends it", mediaTitle(a), sizeText(in.Size))
 }

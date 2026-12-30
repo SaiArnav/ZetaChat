@@ -32,7 +32,13 @@ go build -o zetachat ./cmd/zetachat
 ./zetachat
 ```
 
-Windows: double-click `ZetaChat.bat`. It builds `ZetaChat.exe` the first time and starts it. In a terminal:
+Windows: double-click `ZetaChat.bat`. It builds `ZetaChat.exe` the first time and starts it.
+If Windows Terminal is installed, the launcher reopens itself inside it —
+that is where the pet renders as a real image (Sixel, Windows Terminal
+1.22 or newer; check with `wt --version`). PowerShell or cmd *inside*
+Windows Terminal gets the pop pet too; the old console window falls back
+to smooth cell rendering. Set `ZETACHAT_NO_WT=1` to stay in the current
+console. In a terminal:
 
 ```bash
 go build -o ZetaChat.exe ./cmd/zetachat
@@ -89,14 +95,28 @@ Allow ZetaChat on **private** networks when Windows Firewall asks, and local net
 | `u`, `/` in the chat list | unread or groups only, find a chat |
 | `,` | settings |
 | ctrl+g, ctrl+c | home, quit |
+| ctrl+b, or the « / » button at the top of the sidebar | compact / expand the sidebar (icons only when compact) |
 
-In the message box: `/theme`, `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`, `/help`.
+In the message box: `/theme`, `/theme ledger light`, `/pet crab`, `/settings`, `/search word`, `/help`.
 
 Messages written while offline wait, also through a restart, and go out once when the connection is back.
 
 ## Looks
 
-Three themes, Aurora, Ledger and Frame, each dark and light, and three penguins, Pebble, Ziggy and Bloc.
+Three themes, Aurora, Ledger and Frame, each dark and light. The chat box is a roomy bordered box (accent border while writing), panes are separated by clean lines, and the sidebar compacts to icons with the « button at its top or ctrl+b — the choice is remembered.
+
+### The pet
+
+A small companion lives on the message box edge and on the home screen.
+Clawd the crab, ported from
+[Muelle](https://github.com/crafter-station/Muelle) (MIT, see
+`THIRD_PARTY_LICENSES.md`). Turn it off in Settings or with `/pet off`. It hops on a new message carrying the mail, waves when you hover
+it, droops offline, sleeps when you are away, and now and then puts on
+sunglasses and nods,
+spins, or stretches. Settings has its size, how often it acts, and its
+rendering: `auto` draws a real image in terminals with Kitty graphics or
+Sixel (Kitty, Ghostty, WezTerm, iTerm2, recent Windows Terminal) and smooth
+anti-aliased cells everywhere else.
 
 ![Themes](docs/images/themes.png)
 
@@ -142,7 +162,7 @@ go vet ./... && go test ./...
 
 ```
 cmd/zetachat/   start, command line
-tui/            the interface: canvas, themes, screens, penguin
+tui/            the interface: canvas, themes, screens, pet
 adapters/       telegram (gotd/td), whatsapp (whatsmeow), local, demo
 core/           types shared by all services
 storage/        SQLite: chats, messages, waiting messages

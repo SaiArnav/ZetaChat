@@ -87,9 +87,9 @@ func TestPIN(t *testing.T) {
 
 func TestUnknownThemeKeepsOtherSettings(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
-	_ = os.WriteFile(p, []byte(`{"theme":"gone","mode":"light","pet":{"on":true,"kind":"cat"},"local_name":"Nila"}`), 0o600)
+	_ = os.WriteFile(p, []byte(`{"theme":"gone","mode":"light","pet":{"on":true,"kind":"dragon"},"local_name":"Nila"}`), 0o600)
 	s, err := Load(p)
-	if err != nil || s.Theme != "aurora" || s.Mode != "light" || s.Pet.Kind != "pebble" || s.LocalName != "Nila" {
+	if err != nil || s.Theme != "aurora" || s.Mode != "light" || s.Pet.Kind != "crab" || s.LocalName != "Nila" {
 		t.Fatalf("%+v %v", s, err)
 	}
 }

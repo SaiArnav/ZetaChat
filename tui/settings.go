@@ -56,7 +56,7 @@ func (m *Model) openThemes(then func()) tea.Cmd {
 	return nil
 }
 
-var petNotes = map[string]string{"pebble": "calm, likes to be useful", "ziggy": "cheeky, all flippers", "bloc": "square, sleepy, loyal"}
+var petNotes = map[string]string{"crab": "Claude's crab, from Muelle"}
 
 func (m *Model) openPets(then func()) tea.Cmd {
 	was := m.set.Pet
@@ -77,7 +77,7 @@ func (m *Model) openPets(then func()) tea.Cmd {
 	if !was.On {
 		now = ""
 	}
-	p := &popup{title: "Penguin", low: true, high: true, sel: slices.Index(kinds, now), hover: func(i int) { try(kinds[i]) }, leave: func() {
+	p := &popup{title: "Pet", low: true, high: true, sel: slices.Index(kinds, now), hover: func(i int) { try(kinds[i]) }, leave: func() {
 		m.set.Pet = was
 		m.applySettings()
 		next()
@@ -95,7 +95,7 @@ func (m *Model) openPets(then func()) tea.Cmd {
 				return nil
 			}}
 			if k == "" {
-				c.label = "No penguin"
+				c.label = "No pet"
 			}
 			cs = append(cs, c)
 		}
@@ -105,7 +105,7 @@ func (m *Model) openPets(then func()) tea.Cmd {
 	return nil
 }
 
-// welcome asks once for the look and the penguin. Esc keeps what is there.
+// welcome asks once for the look and the pet. Esc keeps what is there.
 func (m *Model) welcome() {
 	m.openThemes(func() {
 		m.openPets(func() {
@@ -113,7 +113,7 @@ func (m *Model) welcome() {
 			m.saveSettings()
 			m.say(false, "Press %s for commands and ? for all keys", m.key("commands"))
 		})
-		m.pop.title = "Welcome to ZetaChat. Choose your penguin"
+		m.pop.title = "Welcome to ZetaChat. Choose your pet"
 	})
 	m.pop.title = "Welcome to ZetaChat. Choose a look"
 }
@@ -160,9 +160,12 @@ func (m *Model) openSettings() tea.Cmd {
 		return []choice{
 			{label: "Theme", note: titleCase(s.Theme) + " " + s.Mode, run: func() tea.Cmd { return m.openThemes(back) }},
 			line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
-			{label: "Penguin", note: pet, run: func() tea.Cmd { return m.openPets(back) }},
-			line("Penguin size", s.Pet.Size, func() { s.Pet.Size = cycle(settings.Sizes, s.Pet.Size, 1) }),
-			toggle("Penguin speaks", &s.Pet.Bubbles),
+			{label: "Pet", note: pet, run: func() tea.Cmd { return m.openPets(back) }},
+			line("Pet size", s.Pet.Size, func() { s.Pet.Size = cycle(settings.Sizes, s.Pet.Size, 1) }),
+			line("Pet acts", s.Pet.Acts, func() { s.Pet.Acts = cycle(settings.Acts, s.Pet.Acts, 1) }),
+			line("Pet rendering", s.Pet.Render, func() { s.Pet.Render = cycle(settings.Renders, s.Pet.Render, 1) }),
+			toggle("Pet speaks", &s.Pet.Bubbles),
+			toggle("Compact sidebar", &s.SidebarCompact),
 			toggle("Reduced motion", &s.ReducedMotion),
 			toggle("Notifications", &s.Notify.On),
 			toggle("Message text in notifications", &s.Notify.Preview),
@@ -188,7 +191,7 @@ func (m *Model) openHelp() tea.Cmd {
 				cs = append(cs, choice{label: a.what, note: a.where + "   " + m.key(a.id)})
 			}
 		}
-		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the penguin", "click it"}} {
+		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the pet", "click it"}} {
 			if matches(x[0], q) {
 				cs = append(cs, choice{label: x[0], note: x[1]})
 			}
@@ -237,7 +240,7 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		case slices.Contains(settings.Pets, w):
 			m.set.Pet.On, m.set.Pet.Kind = true, w
 		default:
-			m.say(true, "Try /pet with pebble, ziggy, bloc, on, off, poke or feed")
+			m.say(true, "Try /pet with crab, on, off, poke or feed")
 			return nil, true
 		}
 		m.applySettings()

@@ -98,8 +98,8 @@ func TestWrapKeepsIndent(t *testing.T) {
 func TestComposerGrowsButNotForever(t *testing.T) {
 	a := newApp(t, 100, 40, allPlatforms...)
 	a.open(wa, "trek")
-	if n := a.m.composerRows(60); n != 1 {
-		t.Fatalf("empty: %d rows", n)
+	if n := a.m.composerRows(60); n != 3 {
+		t.Fatalf("empty: %d rows, want the roomier 3-row chat box", n)
 	}
 	a.typeText("M") // a capital letter is text, not a command
 	if a.m.edit.text != "M" {

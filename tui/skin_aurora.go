@@ -6,7 +6,7 @@ type auroraSkin struct{}
 
 func (auroraSkin) rowHeight() int { return 3 }
 
-func (auroraSkin) regions(w, h, comp int, s Shape, open bool) Regions {
+func (auroraSkin) regions(w, h, comp int, s Shape, open, compact bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 1, w, h - 2}
 	list := r
@@ -17,8 +17,14 @@ func (auroraSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 			r = Rect{}
 		}
 	} else {
-		g.Rail, r = r.splitLeft(14)
+		railW := 14
+		if compact {
+			railW = 7
+		}
+		g.Rail, r = r.splitLeft(railW)
+		_, r = r.splitLeft(1) // pane separator
 		list, r = r.splitLeft(38)
+		_, r = r.splitLeft(1) // pane separator
 	}
 	if list.W > 0 {
 		g.listBox = list
@@ -31,8 +37,15 @@ func (auroraSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 	if r.W > 0 {
 		g.mainBox = r
 		g.Head, r = r.splitTop(2)
-		r, g.Composer = r.splitBottom(comp + 1)
+		box := comp + 2
+		if h < 20 {
+			box = comp + 1 // tiny window: no room for the bottom border
+		}
+		r, g.Composer = r.splitBottom(box)
 		g.Border, g.Composer = g.Composer.splitTop(1)
+		if h >= 20 {
+			g.Composer.H-- // bottom border row of the chat box
+		}
 		g.Composer = Rect{g.Composer.X + 2, g.Composer.Y, g.Composer.W - 4, g.Composer.H}
 		g.Body = r
 	}
@@ -43,9 +56,17 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	t := v.t
 	if g.Rail.W > 0 {
 		c.fill(g.Rail, t.Bar)
-		step := min(6, max(5, g.Rail.H/len(platformsInOrder)))
+		// Compact/expand button at the top of the sidebar.
+		glyph := "«"
+		if v.compact {
+			glyph = "»"
+		}
+		c.middle(g.Rail, g.Rail.Y, glyph, fg(t.Muted).bold())
+		c.zone(Rect{g.Rail.X, g.Rail.Y, g.Rail.W, 1}, "sidebar", 0)
+		c.vline(g.Rail.X+g.Rail.W, g.Rail.Y, g.Rail.H, "│", fg(t.Faint))
+		step := min(6, max(5, (g.Rail.H-1)/len(platformsInOrder)))
 		for i, p := range platformsInOrder {
-			r := Rect{g.Rail.X, g.Rail.Y + i*step, g.Rail.W, step}
+			r := Rect{g.Rail.X, g.Rail.Y + 1 + i*step, g.Rail.W, step}
 			if r.Y+r.H > g.Rail.Y+g.Rail.H {
 				break
 			}
@@ -55,18 +76,26 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 				c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
 				st = fg(t.Text).bold()
 			}
-			s := logoSmall[p]
-			c.logo(r.X+(r.W-len(s[0]))/2, r.Y+(step-5+1)/2, p, true, t)
-			label := platformTitle(p)
-			if n := v.unread[p]; n > 0 {
-				label = countText(n) + " new"
+			if v.compact {
+				c.logoSized(r.X+(r.W-5)/2, r.Y, p, 5, 3, t)
+				if n := v.unread[p]; n > 0 {
+					c.middle(r, r.Y+3, countText(n), fg(t.accentText()).bold())
+				}
+			} else {
+				s := logoSmall[p]
+				c.logo(r.X+(r.W-len(s[0]))/2, r.Y+(step-5+1)/2, p, true, t)
+				label := platformTitle(p)
+				if n := v.unread[p]; n > 0 {
+					label = countText(n) + " new"
+				}
+				c.middle(r, r.Y+(step-5+1)/2+4, label, st)
 			}
-			c.middle(r, r.Y+(step-5+1)/2+4, label, st)
 			c.zone(r, "plat", i)
 		}
 	}
 	if g.listBox.W > 0 {
 		c.fill(g.listBox, t.Surface)
+		c.vline(g.listBox.X+g.listBox.W, g.listBox.Y, g.listBox.H, "│", fg(t.Faint))
 		if g.Rail.W > 0 {
 			c.text(g.ListHead.X+2, g.ListHead.Y, platformTitle(v.plat), fg(t.Text).bold())
 		} else {
@@ -80,8 +109,13 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 	if g.mainBox.W > 0 {
 		c.fill(g.Head, t.Raised)
 		chatHead(c, Rect{g.Head.X + 2, g.Head.Y, g.Head.W - 4, 2}, v)
-		c.fill(Rect{g.mainBox.X, g.Composer.Y, g.mainBox.W, g.Composer.H}, t.Raised)
-		c.hline(g.Border.X, g.Border.Y, g.Border.W, "▄", Style{FG: t.Raised, BG: t.Bg})
+		c.fill(Rect{g.mainBox.X, g.Border.Y, g.mainBox.W, g.Composer.H + 2}, t.Raised)
+		edge := fg(t.Faint)
+		if v.focus == focusComposer {
+			edge = fg(t.Accent)
+		}
+		// Clean border around the chat box; the crab perches on its top edge.
+		c.box(Rect{g.mainBox.X, g.Border.Y, g.mainBox.W, g.Composer.H + 2}, edge, "", edge)
 	}
 }
 

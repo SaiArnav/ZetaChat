@@ -40,7 +40,7 @@ type Regions struct {
 // skin is the part of a theme that is not colour: where things go and how
 // one row, one message and the home screen look. Everything else is shared.
 type skin interface {
-	regions(w, h, composerLines int, s Shape, chatOpen bool) Regions
+	regions(w, h, composerLines int, s Shape, chatOpen, compact bool) Regions
 	chrome(c *Canvas, g Regions, v chromeView)
 	rowHeight() int
 	row(c *Canvas, r Rect, v rowView)
@@ -62,6 +62,7 @@ type chromeView struct {
 	reply    string // composer title in Frame
 	focus    focus
 	hasChat  bool
+	compact  bool // sidebar compacted to icons
 }
 
 var platformsInOrder = []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal}
@@ -220,7 +221,7 @@ func (c *Canvas) zeta(x, y int, t *Theme) {
 	c.sprite(x, y, logoZeta, map[byte]Color{'A': t.Accent, 'L': mix(t.Accent, t.Bg, 0.35)})
 }
 
-// scene draws the penguin's ice strip into r.
+// scene draws the crab's strip into r: sky, snow, and Clawd smooth-rendered.
 func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
 	p.advance(now)
 	r = r.cross(c.clip)
@@ -228,19 +229,6 @@ func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
 	if W < 18 || r.H < 7 {
 		return
 	}
-	art, ok := penguinHome[p.kind]
-	if !ok {
-		art = penguinHome["pebble"]
-	}
-	n := int(now.Sub(p.since) / (time.Second / 6))
-	if p.still {
-		n = 0
-	}
-	body, wave := art[0], p.state >= petPeer
-	if wave && n/2%2 == 0 {
-		body = art[1]
-	}
-	ph, pw := len(body), len(body[0])
 	const snow = 4
 	ground := func(x int) int {
 		return H - snow + int(math.Round(1.2*math.Sin(float64(x)/9+4)))
@@ -268,70 +256,39 @@ func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
 		x, y := rnd.Intn(W), rnd.Intn(H-snow-1)
 		img[y*W+x] = t.Flake
 	}
-	if at < 0 {
-		at = (W - pw) / 2
+	pw, ph := 10, 5
+	if r.H < 9 {
+		pw, ph = 8, 4
 	}
-	ox, oy := at-r.X, H-ph-1
-	if at < r.X {
-		ox = (W - pw) / 2
+	ox := (W - pw) / 2
+	if at >= r.X {
+		ox = min(max(1, at-r.X), W-pw-1)
 	}
-	ox = min(max(1, ox), W-pw-1)
-	for x := ox + 1; x < ox+pw-1; x++ {
-		img[(H-1)*W+x], img[(H-2)*W+x] = t.SnowShade, t.SnowShade
-	}
-	up := int(math.Round(math.Abs(p.hop)))
-	if p.state == petOffline && n%2 == 1 {
-		ox++
-	}
-	oy = max(1, oy-up)
-	solid := func(x, y int) bool { return y >= 0 && y < ph && x >= 0 && x < pw && body[y][x] != '.' }
-	pal := p.colours(t)
-	if p.kind == "bloc" {
-		pal['E'] = rgb(0xffffff)
-	}
-	if p.state == petAsleep || p.state == petIdle && !p.still && n%24 > 21 { // eyes shut
-		pal['E'] = pal['K']
-		if p.kind != "bloc" {
-			pal['E'] = rgb(0xffffff)
-		}
-	}
-	glow := mix(t.SkyLow, rgb(0xffffff), .55)
-	for y := -1; y < ph; y++ {
-		for x := -1; x <= pw; x++ {
-			X, Y := ox+x, oy+y
-			if X < 0 || X >= W || Y < 0 || Y >= H {
-				continue
-			}
-			if solid(x, y) {
-				img[Y*W+X] = pal[body[y][x]]
-			} else if Y < H-3 && (solid(x+1, y) || solid(x-1, y) || solid(x, y+1)) {
-				img[Y*W+X] = glow
-			}
-		}
-	}
-	if !c.mono {
-		c.pixels(r.X, r.Y, W, H, func(x, y int) Color { return img[y*W+x] })
-	} else {
-		art := penguinText[petIdle]
-		if a, ok := penguinText[p.state]; ok {
+	if c.mono {
+		art := crabText[petIdle]
+		if a, ok := crabText[p.state]; ok {
 			art = a
 		}
 		for i, l := range art {
 			c.text(r.X+ox, r.Y+r.H-len(art)+i, l, Style{})
 		}
+		c.zone(Rect{r.X + ox, r.Y + r.H - len(art), len(art[0]), len(art)}, "pet", 0)
+		return
 	}
-	c.zone(Rect{r.X + ox, r.Y + oy/2, pw, (ph + 1) / 2}, "pet", 0)
+	c.pixels(r.X, r.Y, W, H, func(x, y int) Color { return img[y*W+x] })
+	rect := Rect{r.X + ox, r.Y + r.H - ph, pw, ph}
+	pic := p.image(pw, ph, t, now)
+	if proto := p.graphicsProto(); proto != "" && c.graphicsOK {
+		c.graphic(rect, pic, proto, Rect{r.X, rect.Y, r.W, ph}, t.Snow)
+	} else {
+		c.blit(rect, pic)
+	}
+	c.zone(rect, "pet", 0)
 	say := p.say
 	if p.state == petAsleep {
 		say = "zZ"
 	}
-	if n := width(say) + 2; say != "" {
-		x := r.X + ox - n - 1
-		if x < r.X {
-			x = r.X + ox + pw + 1
-		}
-		if x+n <= r.X+r.W {
-			c.text(x, r.Y+max(0, oy/2), " "+say+" ", Style{FG: rgb(0x101a30), BG: rgb(0xffffff)})
-		}
+	if n := width(say) + 2; say != "" && rect.X+n+1 <= r.X+r.W {
+		c.text(rect.X+pw+1, rect.Y, " "+say+" ", Style{FG: rgb(0x101a30), BG: rgb(0xffffff)})
 	}
 }

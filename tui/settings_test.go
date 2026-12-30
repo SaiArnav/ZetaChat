@@ -58,8 +58,8 @@ func TestSlashCommands(t *testing.T) {
 	n := len(a.m.open.msgs)
 	say := func(s string) { a.typeText(s); a.keys("enter") }
 	say("/theme frame light")
-	say("/pet bloc")
-	if s := onDisk(t, p); s.Theme != "frame" || s.Mode != "light" || s.Pet.Kind != "bloc" {
+	say("/pet crab")
+	if s := onDisk(t, p); s.Theme != "frame" || s.Mode != "light" || s.Pet.Kind != "crab" {
 		t.Fatalf("%+v", s)
 	}
 	say("/theme purple")
@@ -117,10 +117,10 @@ func TestFirstRunAsksOnce(t *testing.T) {
 	a.m.Init()
 	a.mustShow("Choose a look", "Aurora dark")
 	a.keys("down", "down", "enter")
-	a.mustShow("Choose your penguin", "Pebble")
+	a.mustShow("Choose your pet", "Clawd the crab")
 	a.keys("down", "enter")
 	s := onDisk(t, p)
-	if a.m.pop != nil || !s.Welcomed || s.Theme != "ledger" || s.Pet.Kind != "ziggy" {
+	if a.m.pop != nil || !s.Welcomed || s.Theme != "ledger" || s.Pet.Kind != "crab" {
 		t.Fatalf("%+v", s)
 	}
 	a.m.set = s
@@ -133,7 +133,7 @@ func TestFirstRunAsksOnce(t *testing.T) {
 	p = withFile(t, b)
 	b.m.Init()
 	b.keys("esc", "esc")
-	if s := onDisk(t, p); b.m.pop != nil || !s.Welcomed || s.Theme != "aurora" || s.Pet.Kind != "pebble" || !s.Pet.On {
+	if s := onDisk(t, p); b.m.pop != nil || !s.Welcomed || s.Theme != "aurora" || s.Pet.Kind != "crab" || !s.Pet.On {
 		t.Fatalf("%+v", s)
 	}
 }

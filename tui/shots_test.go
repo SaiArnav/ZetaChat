@@ -101,6 +101,14 @@ func picture(c *Canvas, f fonts) *image.NRGBA {
 				fill(X+w/2-d, Y, X+w/2+d, Y+cellH, cl.st.FG)
 			case "─":
 				fill(X, Y+cellH/2-1, X+w, Y+cellH/2+1, cl.st.FG)
+			case "▘", "▝", "▖", "▗", "▞", "▚", "▛", "▜", "▙", "▟", "█":
+				// Quadrant cells (the no-graphics fallback): 2x2 blocks.
+				bits := map[string]int{"▘": 1, "▝": 2, "▖": 4, "▗": 8, "▞": 6, "▚": 9, "▛": 7, "▜": 11, "▙": 13, "▟": 14, "█": 15}[cl.s]
+				for i, d := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+					if bits&(1<<i) != 0 {
+						fill(X+d[0]*w/2, Y+d[1]*cellH/2, X+(d[0]+1)*w/2, Y+(d[1]+1)*cellH/2, cl.st.FG)
+					}
+				}
 			default:
 				fc := f.normal
 				if cl.st.Bold {
@@ -113,6 +121,33 @@ func picture(c *Canvas, f fonts) *image.NRGBA {
 				d.DrawString(cl.s)
 				if cl.st.Under {
 					fill(X, Y+cellH-3, X+w, Y+cellH-2, cl.st.FG)
+				}
+			}
+		}
+	}
+	// Composite the graphics layer exactly as Windows Terminal would:
+	// the Sixel/Kitty image over its cells, at native pixel size.
+	for _, g := range c.graphics {
+		b := g.img.Bounds()
+		for y := 0; y < b.Dy(); y++ {
+			for x := 0; x < b.Dx(); x++ {
+				p := g.img.RGBAAt(b.Min.X+x, b.Min.Y+y)
+				if p.A == 0 {
+					continue
+				}
+				X, Y := g.rect.X*cellW+x, g.rect.Y*cellH+y
+				if X < 0 || Y < 0 || X >= img.Bounds().Dx() || Y >= img.Bounds().Dy() {
+					continue
+				}
+				if p.A == 255 {
+					img.SetNRGBA(X, Y, color.NRGBA{p.R, p.G, p.B, 255})
+				} else {
+					dst := img.NRGBAAt(X, Y)
+					a := float64(p.A) / 255
+					img.SetNRGBA(X, Y, color.NRGBA{
+						uint8(float64(p.R)*a + float64(dst.R)*(1-a)),
+						uint8(float64(p.G)*a + float64(dst.G)*(1-a)),
+						uint8(float64(p.B)*a + float64(dst.B)*(1-a)), 255})
 				}
 			}
 		}
@@ -133,6 +168,11 @@ func savePNG(t *testing.T, path string, img image.Image) {
 }
 
 func TestShots(t *testing.T) {
+	// Simulate Windows Terminal: Sixel graphics on, as Arnav sees it.
+	// (ZETA_SHOTS_CELLS=1 renders the no-graphics fallback instead.)
+	if os.Getenv("ZETA_SHOTS_CELLS") == "" {
+		t.Setenv("WT_SESSION", "shots")
+	}
 	dir := os.Getenv("ZETA_SHOTS")
 	if dir == "" {
 		t.Skip("set ZETA_SHOTS to a folder")
@@ -165,6 +205,9 @@ func TestShots(t *testing.T) {
 			now := a.clock
 			a.clock = now.Add(1200 * time.Millisecond)
 			shot("chat-" + tag)
+			a.m.set.SidebarCompact = true
+			shot("chat-compact-" + tag)
+			a.m.set.SidebarCompact = false
 			a.clock = now
 			a.m.edit.set("")
 			a.m.replyTo = nil
@@ -175,31 +218,37 @@ func TestShots(t *testing.T) {
 // TestPetFrames writes every penguin in every state, as drawn on the
 // composer's edge, frame by frame.
 func TestPetFrames(t *testing.T) {
+	if os.Getenv("ZETA_SHOTS_CELLS") == "" {
+		t.Setenv("WT_SESSION", "shots")
+	}
 	dir := os.Getenv("ZETA_SHOTS")
 	if dir == "" {
 		t.Skip("set ZETA_SHOTS to a folder")
 	}
 	f := loadFonts(t)
-	states := []string{"idle", "typing", "message", "peer", "sent", "offline", "poke", "asleep"}
+	states := []string{"idle", "typing", "message", "peer", "sent", "offline", "poke", "asleep", "hover", "act", "file"}
 	const W, H = 26, 8
 	eachLook(func(theme, mode string) {
 		th := newTheme(theme, mode, "auto")
-		c := newCanvas(W*4+2, (H+1)*2*3, th.Bg)
-		for k, kind := range []string{"pebble", "ziggy", "bloc"} {
+		c := newCanvas(W*4+2, (H+1)*3, th.Bg)
+		for k, kind := range []string{"crab"} {
 			for i, st := range states {
-				ox, oy := i%4*W+1, (k*2+i/4)*(H+1)
+				ox, oy := i%4*W+1, (k*3+i/4)*(H+1)
 				border := Rect{ox, oy + H - 1, W - 1, 1}
 				if th.Border == BorderNone {
 					c.hline(border.X, border.Y, border.W, "▄", Style{FG: th.Raised})
 				} else {
 					c.hline(border.X, border.Y, border.W, "─", fg(th.Faint))
 				}
-				c.text(ox, oy+H, st, fg(th.Muted))
+				c.text(ox, oy+H, kind+" "+st, fg(th.Muted))
 				start := time.Unix(1000, 0)
 				p := newPet(start)
 				p.kind = kind
 				petEvents[st](p, start)
 				d := 250 * time.Millisecond
+				if st == "act" {
+					d = time.Second
+				}
 				if st == "typing" {
 					d = 170 * time.Millisecond
 				}

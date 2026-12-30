@@ -185,6 +185,7 @@ func (m *Model) applySettings() {
 	}
 	p := m.pet
 	p.kind, p.on, p.bubbles, p.still = s.Pet.Kind, s.Pet.On, s.Pet.Bubbles, s.ReducedMotion
+	p.size, p.acts, p.render = s.Pet.Size, s.Pet.Acts, s.Pet.Render
 }
 
 func (m *Model) keyOf(c core.Chat) chatKey { return chatKey{Platform: c.Platform, ChatID: c.ID} }

@@ -23,7 +23,15 @@ func (m *Model) composerWidth() int { return max(10, m.regions().Composer.W-1) }
 
 // composerRows: reply line, text, attachment line.
 func (m *Model) composerRows(w int) int {
-	n := min(max(1, min(6, m.h/4)), len(m.edit.lines(w)))
+	// A roomier chat box: at least 3 text rows on tall windows, 2 on
+	// medium ones, growing with the draft as before.
+	base := 1
+	if m.h >= 30 {
+		base = 3
+	} else if m.h >= 22 {
+		base = 2
+	}
+	n := min(max(base, min(7, m.h/3)), max(base, len(m.edit.lines(w))))
 	if _, _, ok := m.banner(); ok && m.theme.Border != BorderRound {
 		n++
 	}
@@ -39,8 +47,8 @@ func (m *Model) regions() Regions {
 		return Regions{}
 	}
 	sk := m.theme.skin
-	w := sk.regions(m.w, m.h, 1, s, m.open != nil).Composer.W
-	return sk.regions(m.w, m.h, m.composerRows(max(10, w-1)), s, m.open != nil)
+	w := sk.regions(m.w, m.h, 1, s, m.open != nil, m.set.SidebarCompact).Composer.W
+	return sk.regions(m.w, m.h, m.composerRows(max(10, w-1)), s, m.open != nil, m.set.SidebarCompact)
 }
 
 // petVisible: is there a penguin on screen that can move?
@@ -73,6 +81,8 @@ func (m *Model) drawScreen() *Canvas {
 	t := m.theme
 	c := newCanvas(m.w, m.h, t.Bg)
 	c.mono = m.opt.Profile == termenv.Ascii
+	c.graphicsOK = !c.mono
+	c.logoProto = m.pet.graphicsProto()
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()
@@ -95,7 +105,7 @@ func (m *Model) drawScreen() *Canvas {
 	}
 	g := m.regions()
 	msgs, _ := m.unreadTotals()
-	v := chromeView{t: t, plat: m.plat, unread: msgs, filter: m.filter, focus: m.focus}
+	v := chromeView{t: t, plat: m.plat, unread: msgs, filter: m.filter, focus: m.focus, compact: m.set.SidebarCompact}
 	if m.open != nil {
 		ch := m.open.chat
 		v.hasChat, v.chatPlat, v.title = true, ch.Platform, rowView{chat: ch}.name()
@@ -266,6 +276,15 @@ func (m *Model) drawHeader(c *Canvas) {
 		n := c.text(1, 0, "‹ Back", fg(t.Muted))
 		c.zone(Rect{0, 0, n + 2, 1}, "back", 0)
 		x = n + 4
+	}
+	if !m.home && m.link == nil && m.theme.Border != BorderNone { // Aurora has the button on its rail
+		glyph := "«"
+		if m.set.SidebarCompact {
+			glyph = "»"
+		}
+		c.text(x, 0, glyph, fg(t.Muted).bold())
+		c.zone(Rect{x, 0, 2, 1}, "sidebar", 0)
+		x += 3
 	}
 	n := c.text(x, 0, "ZetaChat", fg(t.accentText()).bold())
 	c.zone(Rect{x, 0, n, 1}, "home", 0)

@@ -51,6 +51,9 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 			return m.openSettings()
 		case m.is(s, "help"):
 			return m.openHelp()
+		case m.is(s, "sidebar"):
+			m.toggleSidebar()
+			return nil
 		}
 	}
 	if m.link != nil {
@@ -66,6 +69,13 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 		return m.messageKey(s)
 	}
 	return m.listKey(k, s)
+}
+
+// toggleSidebar compacts/expands the icon sidebar (and chat list),
+// remembering the choice.
+func (m *Model) toggleSidebar() {
+	m.set.SidebarCompact = !m.set.SidebarCompact
+	m.saveSettings()
 }
 
 func (m *Model) goHome() {
@@ -371,6 +381,12 @@ func (m *Model) onMouse(e tea.MouseMsg) tea.Cmd {
 	if m.canvas == nil {
 		return nil
 	}
+	if e.Action == tea.MouseActionMotion { // hovering the pet makes it wave
+		if z, ok := m.canvas.hit(e.X, e.Y); ok && z.ID == "pet" {
+			m.pet.hover(m.now())
+		}
+		return nil
+	}
 	wheel := 0
 	switch e.Button {
 	case tea.MouseButtonWheelUp:
@@ -456,6 +472,8 @@ func (m *Model) click(z Zone) tea.Cmd {
 		} else {
 			m.goHome()
 		}
+	case "sidebar":
+		m.toggleSidebar()
 	case "home":
 		m.goHome()
 	case "field":

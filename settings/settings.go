@@ -34,9 +34,11 @@ type Privacy struct {
 
 type Pet struct {
 	On      bool   `json:"on"`
-	Kind    string `json:"kind"` // pebble, ziggy, bloc
+	Kind    string `json:"kind"` // the Muelle crab
 	Size    string `json:"size"` // auto, small, large
 	Bubbles bool   `json:"bubbles"`
+	Acts    string `json:"acts"`   // off, rare, often: idle acts (sunglasses, spin, stretch)
+	Render  string `json:"render"` // auto, graphics, cells
 }
 
 type Settings struct {
@@ -46,6 +48,7 @@ type Settings struct {
 	Welcomed      bool              `json:"welcomed"` // the first-run theme picker was shown
 	Icons         string            `json:"icons"`    // unicode, ascii
 	ReducedMotion bool              `json:"reduced_motion"`
+	SidebarCompact bool             `json:"sidebar_compact"` // icon rail / chat list narrowed
 	Notify        Notify            `json:"notify"`
 	Privacy       Privacy           `json:"privacy"`
 	Pet           Pet               `json:"pet"`
@@ -61,9 +64,11 @@ type Settings struct {
 var (
 	Themes  = []string{"aurora", "ledger", "frame"}
 	Modes   = []string{"dark", "light"}
-	Pets    = []string{"pebble", "ziggy", "bloc"}
+	Pets    = []string{"crab"}
 	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
 	Sizes   = []string{"auto", "small", "large"}
+	Acts    = []string{"off", "rare", "often"}
+	Renders = []string{"auto", "graphics", "cells"}
 	Links   = []string{"off", "ask", "always"}
 	Icons   = []string{"unicode", "ascii"}
 )
@@ -73,7 +78,7 @@ func Default() *Settings {
 		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
-		Pet:     Pet{On: true, Kind: "pebble", Size: "auto", Bubbles: true},
+		Pet:     Pet{On: true, Kind: "crab", Size: "auto", Bubbles: true, Acts: "rare", Render: "auto"},
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		s.Downloads = filepath.Join(home, "Downloads")
@@ -115,6 +120,8 @@ func (s *Settings) repair() {
 	pick(&s.Accent, Accents, d.Accent)
 	pick(&s.Pet.Kind, Pets, d.Pet.Kind)
 	pick(&s.Pet.Size, Sizes, d.Pet.Size)
+	pick(&s.Pet.Acts, Acts, d.Pet.Acts)
+	pick(&s.Pet.Render, Renders, d.Pet.Render)
 	pick(&s.Privacy.LinkPreviews, Links, d.Privacy.LinkPreviews)
 	pick(&s.Icons, Icons, d.Icons)
 	for _, v := range []*string{&s.Notify.QuietFrom, &s.Notify.QuietTo} {

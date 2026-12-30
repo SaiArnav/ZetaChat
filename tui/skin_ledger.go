@@ -5,7 +5,7 @@ type ledgerSkin struct{}
 
 func (ledgerSkin) rowHeight() int { return 2 }
 
-func (ledgerSkin) regions(w, h, comp int, s Shape, open bool) Regions {
+func (ledgerSkin) regions(w, h, comp int, s Shape, open, compact bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 2, w, h - 4}
 	list := r
@@ -16,7 +16,11 @@ func (ledgerSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 			r = Rect{}
 		}
 	} else {
-		list, r = r.splitLeft(42)
+		listW := 42
+		if compact {
+			listW = 30
+		}
+		list, r = r.splitLeft(listW)
 		_, r = r.splitLeft(1)
 	}
 	if list.W > 0 {
@@ -30,8 +34,15 @@ func (ledgerSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 	if r.W > 0 {
 		g.mainBox = r
 		g.Head, r = r.splitTop(2)
-		r, g.Composer = r.splitBottom(comp + 1)
+		box := comp + 2
+		if h < 20 {
+			box = comp + 1 // tiny window: no room for the bottom border
+		}
+		r, g.Composer = r.splitBottom(box)
 		g.Border, g.Composer = g.Composer.splitTop(1)
+		if h >= 20 {
+			g.Composer.H-- // bottom border row of the chat box
+		}
 		g.Composer = Rect{g.Composer.X + 1, g.Composer.Y, g.Composer.W - 2, g.Composer.H}
 		g.Body = r
 	}
@@ -62,7 +73,11 @@ func (ledgerSkin) chrome(c *Canvas, g Regions, v chromeView) {
 			c.zone(h, "head", 0)
 		}
 		c.hline(g.Head.X, g.Head.Y+1, g.Head.W, "─", line)
-		c.hline(g.Border.X, g.Border.Y, g.Border.W, "─", line)
+		edge := line
+		if v.focus == focusComposer {
+			edge = fg(t.Accent)
+		}
+		c.box(Rect{g.mainBox.X, g.Border.Y, g.mainBox.W, g.Composer.H + 2}, edge, "", edge)
 		if g.listBox.W > 0 {
 			x := g.mainBox.X - 1
 			c.vline(x, g.mainBox.Y, g.mainBox.H, "│", line)

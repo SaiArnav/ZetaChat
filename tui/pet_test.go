@@ -17,6 +17,9 @@ var petEvents = map[string]func(p *pet, now time.Time){
 	"poke":    func(p *pet, now time.Time) { p.event(petPoke, "squeak!", now) },
 	"offline": func(p *pet, now time.Time) { p.setOffline(true, now) },
 	"asleep":  func(p *pet, now time.Time) { p.lastBusy = now.Add(-time.Hour) },
+	"hover":   func(p *pet, now time.Time) { p.hover(now) },
+	"act":     func(p *pet, now time.Time) { p.nextAct = now; p.advance(now) },
+	"file":    func(p *pet, now time.Time) { p.event(petFile, "got it!", now) },
 }
 
 // Every written cell without the penguin is the same with it: it only ever
@@ -43,7 +46,7 @@ func petCovers(t *testing.T, size [2]int) {
 			eachLook(func(name, mode string) {
 				a.m.setTheme(name, mode)
 				for what, ev := range petEvents {
-					for _, kind := range []string{"pebble", "ziggy", "bloc"} {
+					for _, kind := range []string{"crab"} {
 						for _, big := range []string{"small", "large"} {
 							if big == "large" && size[1] < 45 {
 								continue // looks the same there
@@ -91,7 +94,7 @@ func TestPetTakesNoSpace(t *testing.T) {
 		for _, z := range a.m.canvas.zones {
 			if z.ID == "pet" {
 				shown = true
-				if z.Y+z.H-1 != with.Border.Y || z.W > 9 || z.H > 5 {
+				if z.Y+z.H-1 != with.Border.Y || z.W > 11 || z.H > 6 {
 					t.Errorf("%s: penguin at %v, border row %d", name, z.Rect, with.Border.Y)
 				}
 			}

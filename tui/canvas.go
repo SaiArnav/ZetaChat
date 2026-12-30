@@ -96,6 +96,10 @@ type Canvas struct {
 	clip  Rect
 	zones []Zone
 	mono  bool
+	// graphics are pet images drawn over their cells (Kitty/Sixel).
+	graphics   []graphic
+	graphicsOK bool
+	logoProto  string // graphics protocol for logos, "" for cells
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {
@@ -430,6 +434,7 @@ func (c *Canvas) encode(p termenv.Profile) string {
 		}
 		b.WriteString("\x1b[0m")
 	}
+	c.encodeGraphics(&b)
 	return b.String()
 }
 

@@ -19,28 +19,17 @@ func TestSpritesAreRectangles(t *testing.T) {
 		check("small "+string(p), logoSmall[p])
 	}
 	check("zeta", logoZeta)
-	check("mail", mailIcon)
-	for _, k := range []string{"pebble", "ziggy", "bloc"} {
-		check(k+" home", penguinHome[k][0])
-		check(k+" wave", penguinHome[k][1])
-		for size, set := range map[string]map[string]perchedArt{"small": penguinPerched, "large": penguinPerchedLarge} {
-			a := set[k]
-			for pose, s := range map[string]sprite{"awake": a.awake, "blink": a.blink, "squeak": a.squeak, "asleep": a.asleep, "slide": a.slide} {
-				check(size+" "+k+" "+pose, s)
-			}
-		}
-	}
-	for s, a := range penguinText {
+	for s, a := range crabText {
 		for _, l := range a {
 			if width(l) != width(a[0]) {
-				t.Errorf("text penguin %d is ragged", s)
+				t.Errorf("text crab %d is ragged", s)
 			}
 		}
 	}
 }
 
-// The penguin must stand out from the ice around it, in both modes.
-func TestPenguinStandsOut(t *testing.T) {
+// The crab strip must stand out from the ice around it, in both modes.
+func TestCrabStripStandsOut(t *testing.T) {
 	eachTheme(func(th *Theme) {
 		for _, sky := range []Color{th.SkyTop, th.SkyLow, th.Aurora} {
 			if r := contrast(th.Ink, sky); r < 2.5 {

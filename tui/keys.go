@@ -13,6 +13,7 @@ var actions = []action{
 	{"search", "ctrl+f", "search messages", "Everywhere"},
 	{"settings", ",", "settings", "Everywhere"},
 	{"home", "ctrl+g", "home screen", "Everywhere"},
+	{"sidebar", "ctrl+b", "compact or expand the sidebar", "Chats"},
 	{"quit", "ctrl+c", "quit", "Everywhere"},
 	{"switch", "tab", "chats or message box", "Chats"},
 	{"filter", "u", "all, unread or groups", "Chats"},

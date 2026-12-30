@@ -69,7 +69,7 @@ func (m *Model) commands() []choice {
 		out = append(out, choice{label: "Theme: " + titleCase(l.theme) + " " + l.mode, on: l == look{m.set.Theme, m.set.Mode}, run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
 	}
 	for _, k := range settings.Pets {
-		out = append(out, choice{label: "Penguin: " + petNames[k], on: m.set.Pet.On && k == m.set.Pet.Kind, run: func() tea.Cmd { cmd, _ := m.slash("/pet " + k); return cmd }})
+		out = append(out, choice{label: "Pet: " + petNames[k], on: m.set.Pet.On && k == m.set.Pet.Kind, run: func() tea.Cmd { cmd, _ := m.slash("/pet " + k); return cmd }})
 	}
 	add("All keys", m.key("help"), m.openHelp)
 	add("Home screen", m.key("home"), func() tea.Cmd { m.goHome(); return nil })

@@ -1,0 +1,246 @@
+package tui
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+var petImgCache = map[string]*image.RGBA{}
+var petImgMu sync.Mutex
+
+// face indexes muelleArt: neutral, happy, love, sad, sleep.
+func (p *pet) face(now time.Time) int {
+	switch p.state {
+	case petAsleep:
+		return 4
+	case petOffline:
+		return 3
+	case petMessage, petFile, petSent, petPoke, petPeer, petHover:
+		return 2 // love: Muelle's hover/poke face
+	case petAct:
+		return 1
+	case petIdle:
+		if !p.still && int(now.Sub(p.since)/(time.Second/6))%24 >= 22 {
+			return 4 // blink
+		}
+	}
+	return 0
+}
+
+func (p *pet) stepping(now time.Time) bool {
+	if p.still {
+		return false
+	}
+	switch {
+	case p.walking() && p.state == petIdle:
+		return int(math.Abs(p.back))%2 == 1
+	case p.state == petTyping:
+		return int(now.Sub(p.since)/(time.Second/6))%2 == 1
+	case p.state == petHover, p.state == petPoke:
+		return int(now.Sub(p.since)/(time.Second/6))%2 == 1
+	}
+	return false
+}
+
+// grid is the pet's current sprite cells plus its palette, with the act
+// prop and the mail envelope composed in.
+func (p *pet) grid(t *Theme, now time.Time) (sprite, map[byte]Color) {
+	face, step := p.face(now), p.stepping(now)
+	art := muelleArt["crab"]
+	si := 0
+	if step {
+		si = 1
+	}
+	g, pal := art[face][si], muellePalette
+	// Compose on a copy: prop above (3 extra rows), mail at the right.
+	rows := make([][]byte, len(g)+3)
+	w := len(g[0])
+	carry := p.state == petMessage || p.state == petFile
+	for y := range rows {
+		rows[y] = make([]byte, w)
+		for x := range rows[y] {
+			rows[y][x] = '.'
+		}
+		if y >= 3 {
+			copy(rows[y], g[y-3])
+		}
+	}
+	if p.state == petAct && p.actKind == 0 {
+		if prop, ok := muelleProp[p.kind]; ok {
+			elapsed := now.Sub(p.since).Seconds()
+			glint := (elapsed > 0.72 && elapsed < 0.9) || (elapsed > 2.09 && elapsed < 2.23)
+			gi := 0
+			if glint {
+				gi = 1
+			}
+			// The prop drops in over the first half second, then lifts away.
+			drop := 0
+			switch {
+			case elapsed < 0.5:
+				drop = -int(math.Round(6 * (1 - elapsed/0.5) * (1 - elapsed/0.5)))
+			case elapsed > 3.1:
+				drop = -int(math.Round(6 * (elapsed - 3.1) / 0.5))
+			}
+			for y, row := range prop[gi] {
+				for x := 0; x < len(row) && x < w; x++ {
+					if row[x] != '.' && y+drop >= 0 && y+drop < len(rows) {
+						rows[y+drop][x] = row[x]
+					}
+				}
+			}
+		}
+	}
+	if carry {
+		mail := muelleMail
+		top := len(rows) - len(mail)
+		for y, row := range mail {
+			for x := 0; x < len(row); x++ {
+				if row[x] != '.' {
+					rows[top+y][len(g[0])-len(row)+x] = row[x]
+				}
+			}
+		}
+	}
+	out := make(sprite, len(rows))
+	for i, r := range rows {
+		out[i] = string(r)
+	}
+	return out, pal
+}
+
+// image renders Muelle's Clawd sprite crisp (nearest-neighbour, matching
+// the approved preview) at the pixel size of a w x h cell footprint
+// (12x24 px per cell). Transparent outside the pet.
+func (p *pet) image(w, h int, t *Theme, now time.Time) *image.RGBA {
+	phase := int(now.Sub(p.since) / (time.Second / 6))
+	key := p.kind + "/" + string(rune('a'+p.state)) + "/" + string(rune('a'+p.face(now))) +
+		"/" + string(rune('a'+p.actKind)) + "/" + itoa(phase) + "/" + itoa(int(math.Abs(p.hop)*2)) +
+		"/" + itoa(w) + "x" + itoa(h) + "/" + itoa(int(t.Accent)) + "/" + itoa(int(t.Ink))
+	if p.stepping(now) {
+		key += "/step"
+	}
+	petImgMu.Lock()
+	img, ok := petImgCache[key]
+	petImgMu.Unlock()
+	if ok {
+		return img
+	}
+	img = p.renderImage(w, h, t, now)
+	petImgMu.Lock()
+	if len(petImgCache) > 512 {
+		clear(petImgCache)
+	}
+	petImgCache[key] = img
+	petImgMu.Unlock()
+	return img
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	b := []byte{}
+	for n > 0 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+		n /= 10
+	}
+	if neg {
+		b = append([]byte{'-'}, b...)
+	}
+	return string(b)
+}
+
+func (p *pet) renderImage(w, h int, t *Theme, now time.Time) *image.RGBA {
+	g, pal := p.grid(t, now)
+	// Crop empty margins so the pet fills its footprint.
+	minX, minY, maxX, maxY := len(g[0]), len(g), -1, -1
+	for y, row := range g {
+		for x := 0; x < len(row); x++ {
+			if row[x] != '.' {
+				minX, minY = min(minX, x), min(minY, y)
+				maxX, maxY = max(maxX, x), max(maxY, y)
+			}
+		}
+	}
+	if maxX < 0 {
+		return image.NewRGBA(image.Rect(0, 0, 1, 1))
+	}
+	gw, gh := maxX-minX+1, maxY-minY+1
+	// Act transforms: spin flips, stretch squashes, sunglasses nod.
+	flip, squash, nod := false, 1.0, 0.0
+	if p.state == petAct && !p.still {
+		elapsed := now.Sub(p.since).Seconds()
+		switch p.actKind {
+		case 1:
+			flip = int(elapsed*4)%2 == 1
+		case 2:
+			squash = 1 + 0.18*math.Sin(elapsed*math.Pi*2)
+		case 0:
+			if elapsed > 0.8 && elapsed < 3.1 {
+				nod = math.Sin((elapsed - 0.8) * math.Pi * 3)
+			}
+		}
+	}
+	up := math.Abs(p.hop) // hop, in old half-cell pixels
+	px, py := w*12, h*24
+	img := image.NewRGBA(image.Rect(0, 0, px, py))
+	// Fit the sprite into the footprint, feet on the bottom.
+	scale := min(float64(px)/float64(gw), float64(py)/float64(gh))
+	dw, dh := float64(gw)*scale, float64(gh)*scale*squash
+	ox := (float64(px) - dw) / 2
+	oy := float64(py) - dh - up*float64(py)/8
+	for y := 0; y < py; y++ {
+		for x := 0; x < px; x++ {
+			// Nearest-neighbour, exactly as the preview Arnav approved:
+			// Muelle's Clawd sprite scaled up crisp, hard alpha, no
+			// area-averaging (that blurred it into mush in the app).
+			fx := (float64(x) + 0.5 - ox) / scale
+			fy := (float64(y) + 0.5 - oy) / (scale * squash)
+			fx += nod * fy / float64(gh) * 1.5
+			if flip {
+				fx = float64(gw) - fx
+			}
+			cx, cy := int(math.Floor(fx))+minX, int(math.Floor(fy))+minY
+			if cy < 0 || cy >= len(g) || cx < 0 || cx >= len(g[cy]) {
+				continue
+			}
+			col, ok := pal[g[cy][cx]]
+			if !ok || col == 0 {
+				continue
+			}
+			cr, cg, cb := col.parts()
+			img.SetRGBA(x, y, color.RGBA{uint8(cr), uint8(cg), uint8(cb), 255})
+		}
+	}
+	return img
+}
+
+// graphicsProto is "kitty", "sixel" or "" for cell rendering, from the
+// setting and a conservative read of the terminal's environment.
+func (p *pet) graphicsProto() string {
+	if p.render == "cells" {
+		return ""
+	}
+	proto := ""
+	switch {
+	case os.Getenv("KITTY_WINDOW_ID") != "" || strings.Contains(os.Getenv("TERM"), "kitty") ||
+		strings.Contains(os.Getenv("TERM"), "ghostty") || os.Getenv("TERM_PROGRAM") == "ghostty":
+		proto = "kitty"
+	case os.Getenv("WT_SESSION") != "" || os.Getenv("TERM_PROGRAM") == "WezTerm" ||
+		os.Getenv("TERM_PROGRAM") == "iTerm.app" || strings.Contains(os.Getenv("TERM"), "sixel"):
+		proto = "sixel"
+	}
+	if p.render == "graphics" && proto == "" {
+		return "sixel" // the user asked; Windows Terminal and WezTerm take it
+	}
+	return proto
+}

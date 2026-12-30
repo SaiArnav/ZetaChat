@@ -5,7 +5,7 @@ type frameSkin struct{}
 
 func (frameSkin) rowHeight() int { return 3 }
 
-func (frameSkin) regions(w, h, comp int, s Shape, open bool) Regions {
+func (frameSkin) regions(w, h, comp int, s Shape, open, compact bool) Regions {
 	g := Regions{Header: Rect{0, 0, w, 1}, Footer: Rect{0, h - 1, w, 1}}
 	r := Rect{0, 1, w, h - 2}
 	list := r
@@ -16,7 +16,11 @@ func (frameSkin) regions(w, h, comp int, s Shape, open bool) Regions {
 			r = Rect{}
 		}
 	} else {
-		list, r = r.splitLeft(40)
+		listW := 40
+		if compact {
+			listW = 28
+		}
+		list, r = r.splitLeft(listW)
 	}
 	if list.W > 0 {
 		g.listBox = list
