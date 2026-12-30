@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -101,6 +102,8 @@ func runUI(demoMode bool) error {
 		opt.Notify = notify.Send
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
 	}
+	proto, mode := tui.GraphicsMode(set.Pet.Render)
+	log.Printf("graphics: proto=%q mode=%q saved_render=%q WT_SESSION=%v WT_PROFILE_ID=%v TERM_PROGRAM=%q", proto, mode, set.Pet.Render, os.Getenv("WT_SESSION") != "", os.Getenv("WT_PROFILE_ID") != "", os.Getenv("TERM_PROGRAM"))
 	model := tui.New(opt)
 	for _, w := range []string{cfg.Warning, errText(setErr)} {
 		if w != "" {

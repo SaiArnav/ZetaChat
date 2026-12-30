@@ -163,7 +163,7 @@ func (m *Model) openSettings() tea.Cmd {
 			{label: "Pet", note: pet, run: func() tea.Cmd { return m.openPets(back) }},
 			line("Pet size", s.Pet.Size, func() { s.Pet.Size = cycle(settings.Sizes, s.Pet.Size, 1) }),
 			line("Pet acts", s.Pet.Acts, func() { s.Pet.Acts = cycle(settings.Acts, s.Pet.Acts, 1) }),
-			line("Pet rendering", s.Pet.Render, func() { s.Pet.Render = cycle(settings.Renders, s.Pet.Render, 1) }),
+			line("Pet rendering", s.Pet.Render+" → "+func() string { _, r := GraphicsMode(s.Pet.Render); return r }(), func() { s.Pet.Render = cycle(settings.Renders, s.Pet.Render, 1) }),
 			toggle("Pet speaks", &s.Pet.Bubbles),
 			toggle("Compact sidebar", &s.SidebarCompact),
 			toggle("Reduced motion", &s.ReducedMotion),

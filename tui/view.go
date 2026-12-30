@@ -360,4 +360,12 @@ func (m *Model) drawFooter(c *Canvas) {
 		hs = []hint{{"enter", "open"}, {"1-4", "service"}, {m.key("filter"), strings.ToLower(filterNames[(m.filter+1)%3])}, {m.key("find"), "find"}, {m.key("rescan"), m.rescanHint()}, {"esc", "back"}}
 	}
 	c.hints(Rect{2, y, c.W - 4, 1}, t, hs)
+	proto, _ := GraphicsMode(m.set.Pet.Render)
+	mode := "cells fallback"
+	if proto != "" {
+		mode = "graphics:" + proto
+	}
+	if n := width(mode); c.W-n-2 > 60 {
+		c.text(c.W-n-2, y, mode, fg(t.Muted))
+	}
 }

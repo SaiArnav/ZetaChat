@@ -224,23 +224,43 @@ func (p *pet) renderImage(w, h int, t *Theme, now time.Time) *image.RGBA {
 	return img
 }
 
-// graphicsProto is "kitty", "sixel" or "" for cell rendering, from the
-// setting and a conservative read of the terminal's environment.
-func (p *pet) graphicsProto() string {
-	if p.render == "cells" {
-		return ""
+// detectGraphics decides the image protocol from the saved setting and
+// the terminal environment. Windows Terminal signals (WT_SESSION /
+// WT_PROFILE_ID, set for every WT session) force Sixel even if an older
+// settings file saved "cells" — that stale value silently gave the
+// blurry quadrant fallback in WT 1.25. ZETACHAT_RENDER=cells is the
+// explicit opt-out. Returns proto ("kitty"/"sixel"/"") and a reason.
+func detectGraphics(render string, env func(string) string) (string, string) {
+	if env("ZETACHAT_RENDER") == "cells" {
+		return "", "cells (ZETACHAT_RENDER=cells)"
 	}
-	proto := ""
+	wt := env("WT_SESSION") != "" || env("WT_PROFILE_ID") != ""
 	switch {
-	case os.Getenv("KITTY_WINDOW_ID") != "" || strings.Contains(os.Getenv("TERM"), "kitty") ||
-		strings.Contains(os.Getenv("TERM"), "ghostty") || os.Getenv("TERM_PROGRAM") == "ghostty":
-		proto = "kitty"
-	case os.Getenv("WT_SESSION") != "" || os.Getenv("TERM_PROGRAM") == "WezTerm" ||
-		os.Getenv("TERM_PROGRAM") == "iTerm.app" || strings.Contains(os.Getenv("TERM"), "sixel"):
-		proto = "sixel"
+	case env("KITTY_WINDOW_ID") != "" || strings.Contains(env("TERM"), "kitty") ||
+		strings.Contains(env("TERM"), "ghostty") || env("TERM_PROGRAM") == "ghostty":
+		return "kitty", "graphics:kitty"
+	case wt:
+		return "sixel", "graphics:sixel (Windows Terminal)"
+	case env("TERM_PROGRAM") == "WezTerm" || env("TERM_PROGRAM") == "iTerm.app" ||
+		strings.Contains(env("TERM"), "sixel"):
+		return "sixel", "graphics:sixel"
 	}
-	if p.render == "graphics" && proto == "" {
-		return "sixel" // the user asked; Windows Terminal and WezTerm take it
+	if render == "graphics" {
+		return "sixel", "graphics:sixel (forced in settings)"
 	}
+	if render == "cells" {
+		return "", "cells fallback (saved setting, no graphics terminal detected)"
+	}
+	return "", "cells fallback (no graphics terminal detected)"
+}
+
+func (p *pet) graphicsProto() string {
+	proto, _ := detectGraphics(p.render, os.Getenv)
 	return proto
+}
+
+// GraphicsMode is the effective rendering mode + reason, for the
+// settings screen, footer indicator and startup log line.
+func GraphicsMode(render string) (string, string) {
+	return detectGraphics(render, os.Getenv)
 }
