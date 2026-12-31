@@ -105,7 +105,7 @@ func (m *Model) openHelp() tea.Cmd {
 	return nil
 }
 
-const legal = "Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. All trademarks belong to their owners."
+const legal = "Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. ZetaChat uses the Telegram API and is part of the Telegram ecosystem. All trademarks belong to their owners."
 
 func (m *Model) openAbout() tea.Cmd {
 	m.show(&popup{title: "About ZetaChat", mark: true, foot: "esc closes", list: func(string) []choice {

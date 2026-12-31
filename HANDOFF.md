@@ -21,8 +21,12 @@ The next open box is where to go on.
   opens the domain, own photo at `~/.zetachat/sukuna.png` or `gojo.png`
 - [ ] The two domains: look at every size, last critique, numbers
 - [ ] Bug hunt: every screen, theme, size; bursts, offline, restart
-- [ ] Security audit
-- [ ] Official route: research, documents, wording in the app
+- [x] Security audit, all tested with fakes: rights of files; damaged files; marks on downloads; strangers in
+  Local; log without numbers and tokens (`internal/applog`); keys not handed to other programs; updated libraries
+  (`govulncheck` finds none); history searched for keys, numbers, sessions: none
+- [x] Telegram's terms: sponsored messages (`adapters/telegram/ads.go`, `tui/ad.go`), media that open once,
+  disappearing messages (`storage/files.go`), typing always told. Tested with fakes
+- [x] Official route: `docs/official.md`, `docs/listing.md`, `PRIVACY.md`, `TERMS.md`, `SECURITY.md`
 - [ ] Numbers after, review of the whole diff, race, CI
 
 ## One layout, the cursed theme, a crab, settings like on a phone

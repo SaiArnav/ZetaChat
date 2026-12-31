@@ -12,8 +12,8 @@ Telegram, WhatsApp, a Discord bot and offline chat with people nearby, in one te
 
 ![A chat](docs/images/chat.png)
 
-Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. All trademarks belong to
-their owners. The round signs of the services are drawn by ZetaChat's own code and only mark which service a part of
+Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. ZetaChat uses the Telegram API
+and is part of the Telegram ecosystem. All trademarks belong to their owners. The round signs of the services are drawn by ZetaChat's own code and only mark which service a part of
 the screen belongs to.
 
 The pictures show the built-in sample data (`zetachat --demo`).
@@ -125,10 +125,26 @@ Messages written while offline wait, also through a restart, and go out once whe
 
 ## Looks
 
-Aurora, Ledger and Frame, each dark and light, and Sukuna, where every edge burns. All of them have the same layout, so
-nothing moves when you change it. The fire stands still with Reduced motion and while the window is not in front.
-Pinch the crab lives on the message box: it brings new messages, puts on sunglasses when you send one, sleeps when
-nothing happens and cries without a connection. Turn it off in the settings.
+Aurora, Ledger and Frame, each dark and light, and two special ones, Sukuna and Gojo. All of them have the same layout, so
+nothing moves when you change it. Pinch the crab lives on the message box: it brings new messages, puts on sunglasses when
+you send one, sleeps when nothing happens and cries without a connection.
+
+**Sukuna** and **Gojo** bring a figure in place of the crab and a moving scene behind everything: a dark shrine with fire, or
+deep space with stars and rings. While you type, the figure opens its domain, step by step; when you stop, it calms down.
+The drawings are ZetaChat's own.
+
+To see a picture of your own as the figure, put it here (`.png` or `.gif`; the program never sends it anywhere):
+
+| Theme | File on Windows | elsewhere |
+|---|---|---|
+| Sukuna | `C:\Users\YOU\.zetachat\sukuna.png` or `sukuna.gif` | `~/.zetachat/sukuna.png` |
+| Gojo | `C:\Users\YOU\.zetachat\gojo.png` or `gojo.gif` | `~/.zetachat/gojo.png` |
+
+Best: 480 x 480 pixels, upright, with a transparent background. Choose the theme again after changing the file.
+
+Settings, Animation has three steps: **full**, **reduced** (a still scene, the figure answers only to what you do) and **off**.
+Everything stands still by itself while you scroll, while a window is open over the chat and while ZetaChat is not in front.
+If "Animation effects" are off in Windows, ZetaChat begins with reduced.
 
 ![Themes](docs/images/themes.png)
 
@@ -138,6 +154,9 @@ Photos are sharp in terminals that can show pictures, such as Windows Terminal 1
 foot and xterm with sixel (so far seen only in xterm). Elsewhere, and inside tmux or screen, ZetaChat draws them with coloured blocks, which
 is coarse; `o` in the photo opens the original. To choose yourself, set `ZETACHAT_GRAPHICS` to `sixel`, `kitty`, `iterm2`
 or `blocks`. The setting "Photos inside chats" turns the small ones off. Video posters need `ffmpeg`.
+
+Stickers that move do so three times when they come into view and again when you choose them. The video kind (WebM, on
+Telegram) needs `ffmpeg`; without it such a sticker is a still picture.
 
 Profile photos come from each service. Whoever has none, or hides it from you, keeps coloured initials. You change
 your own in the settings.
@@ -168,7 +187,7 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | `cache.db` | chats and messages |
 | `faces` | profile photos |
 | `settings.json` | settings |
-| `zetachat.log` | log. Read it before sharing; it can contain phone numbers |
+| `zetachat.log` | technical log, without phone numbers or tokens. Files from before 2026-12-31 can contain numbers: delete them |
 
 To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 
@@ -208,6 +227,12 @@ storage/        SQLite: chats, messages, waiting messages
 outbox/         sends waiting messages, in order and once
 settings/       settings.json
 ```
+
+## Privacy, terms, becoming official
+
+[Privacy policy](PRIVACY.md), [terms](TERMS.md), [security](SECURITY.md). WhatsApp does not allow unofficial apps for personal
+accounts and may block one that uses them; linking is your own decision. [docs/official.md](docs/official.md) says what each
+service allows and which steps lead there.
 
 ## License
 

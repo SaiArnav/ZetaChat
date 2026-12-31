@@ -131,8 +131,8 @@ func (s *Store) CountFrom(platform core.Platform, chatID, id string) (int, error
 	return n, err
 }
 
-// ApplyEvent folds an edit, delete, reaction or receipt into the cache.
-func (s *Store) ApplyEvent(ev core.Event) error {
+// Touched returns the messages that an event is about.
+func (s *Store) Touched(ev core.Event) ([]core.Message, error) {
 	var rows *sql.Rows
 	var err error
 	if ev.UpTo != "" {
@@ -146,18 +146,29 @@ func (s *Store) ApplyEvent(ev core.Event) error {
 			string(ev.Platform), ev.ChatID, ev.ChatID, string(ids))
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	msgs, err := scanMessages(rows, "")
-	rows.Close()
+	defer rows.Close()
+	return scanMessages(rows, "")
+}
+
+// ApplyEvent folds an edit, delete, reaction or receipt into the cache.
+func (s *Store) ApplyEvent(ev core.Event) error {
+	msgs, err := s.Touched(ev)
 	if err != nil {
 		return err
 	}
+	var gone []core.Message
+	defer func() { s.dropFiles(gone) }()
 	for i := range msgs {
+		before := msgs[i]
 		if msgs[i].Status == "hidden" || !ev.Apply(&msgs[i]) {
 			continue
 		}
 		m := &msgs[i]
+		if m.Deleted {
+			gone = append(gone, before)
+		}
 		extra := encodeExtra(*m)
 		if _, err := s.db.Exec(`UPDATE messages SET text = ?, status = ?, extra = ?,
 			attachments = CASE WHEN ? THEN '' ELSE attachments END
@@ -188,13 +199,16 @@ func (s *Store) SetAttachmentPath(m core.Message, index int, path string) error 
 // HideMessage removes a message for this account only. The row stays as a
 // marker so a later history sync cannot bring it back; its content goes.
 func (s *Store) HideMessage(platform core.Platform, chatID, id string) error {
+	if m, ok := s.Message(platform, chatID, id); ok {
+		defer s.dropFiles([]core.Message{m})
+	}
 	_, err := s.db.Exec(`UPDATE messages SET status = 'hidden', text = '', attachments = '', extra = ''
 		WHERE platform = ? AND chat_id = ? AND id = ?`, string(platform), chatID, id)
 	return err
 }
 
 // DropExpired deletes the disappearing messages whose time is up and returns
-// them, so that their files can go too. The chat list then shows what is left.
+// them. Their files go too. The chat list then shows what is left.
 func (s *Store) DropExpired(now time.Time) ([]core.Message, error) {
 	rows, err := s.db.Query(`SELECT `+messageCols+`, chat_id FROM messages WHERE expires > 0 AND expires <= ?`, now.Unix())
 	if err != nil {
@@ -208,6 +222,7 @@ func (s *Store) DropExpired(now time.Time) ([]core.Message, error) {
 	if _, err := s.db.Exec(`DELETE FROM messages WHERE expires > 0 AND expires <= ?`, now.Unix()); err != nil {
 		return nil, err
 	}
+	s.dropFiles(gone)
 	done := map[DraftKey]bool{}
 	for _, m := range gone {
 		k := DraftKey{m.Platform, m.ChatID}
@@ -237,6 +252,7 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 		WHERE platform = ? AND id = ?`, t.Unix(), string(platform), chatID); err != nil {
 		return err
 	}
+	s.dropFiles(s.withFiles(`platform = ? AND chat_id = ? AND ts <= ?`, string(platform), chatID, t.Unix()))
 	_, err := s.db.Exec(`DELETE FROM messages WHERE platform = ? AND chat_id = ? AND ts <= ?`,
 		string(platform), chatID, t.Unix())
 	return err
@@ -251,6 +267,7 @@ func (s *Store) ClearCache() error {
 
 // DropPlatform forgets one account's chats, messages, queue and drafts.
 func (s *Store) DropPlatform(p core.Platform) error {
+	s.dropFiles(s.withFiles(`platform = ?`, string(p)))
 	for _, t := range []string{"messages", "chats", "outbox", "drafts", "holes"} {
 		if _, err := s.db.Exec(`DELETE FROM `+t+` WHERE platform = ?`, string(p)); err != nil {
 			return err

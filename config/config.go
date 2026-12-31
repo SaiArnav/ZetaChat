@@ -67,6 +67,10 @@ func Default() (*Config, error) {
 	}, nil
 }
 
+// The publisher's own Telegram keys, set with -ldflags -X (docs/official.md) and
+// never in the source.
+var builtinID, builtinHash string
+
 // Load reads .env (if present) for TELEGRAM_API_ID / TELEGRAM_API_HASH,
 // then falls back to environment variables APP_ID / APP_HASH for
 // backward compatibility with the original .env format.
@@ -85,6 +89,11 @@ func Load() (*Config, error) {
 		cfg.Warning = err.Error() + " is not a number, so Telegram is not set up"
 	}
 	appHash := envStr("TELEGRAM_API_HASH", "APP_HASH")
+	if appID == 0 && appHash == "" { // what a published program was built with
+		if appID, _ = strconv.Atoi(builtinID); appID != 0 {
+			appHash = builtinHash
+		}
+	}
 	for _, k := range []string{"TELEGRAM_API_HASH", "APP_HASH"} { // programs that ZetaChat starts need not see it
 		os.Unsetenv(k)
 	}

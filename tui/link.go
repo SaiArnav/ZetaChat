@@ -52,6 +52,9 @@ type (
 	redrawMsg struct{}
 )
 
+// telegramAPI must be said in the introduction, say Telegram's terms.
+const telegramAPI = "ZetaChat is an unofficial app. It uses the Telegram API and is part of the Telegram ecosystem."
+
 func redrawIn(d time.Duration) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return redrawMsg{} })
 }
@@ -493,8 +496,7 @@ func (m *Model) drawLink(c *Canvas) {
 	case v.setup:
 		title, steps = "Set up Telegram", []string{
 			"1  Open https://my.telegram.org/apps and sign in",
-			"2  Create an app there; any name will do",
-			"3  Copy its two values here. They stay on this computer",
+			"2  Create an app there; any name will do. Copy its two values here",
 		}
 	case tele:
 		steps = []string{"Sign in with your phone number. Telegram sends you a code."}
@@ -527,6 +529,12 @@ func (m *Model) drawLink(c *Canvas) {
 		para(title, fg(t.Text).bold())
 		if in.H >= 14 {
 			y++
+			if v.plat.Base() == core.PlatformTelegram {
+				para(telegramAPI, fg(t.Muted))
+				if in.H >= 20 {
+					y++
+				}
+			}
 		}
 		if in.H >= 8 {
 			for _, s := range steps {

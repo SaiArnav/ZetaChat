@@ -66,7 +66,7 @@ func TestAboutSaysWhoWeAreNot(t *testing.T) {
 	a.open(wa, "trek")
 	a.m.edit.set("/about")
 	a.keys("enter")
-	a.mustShow("Unofficial client. Not affiliated with", "All trademarks", "belong to their owners")
+	a.mustShow("Unofficial client. Not affiliated with", "part of the Telegram ecosystem", "trademarks belong to their owners")
 }
 
 // Nobody is a square between round photos.

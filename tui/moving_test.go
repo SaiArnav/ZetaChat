@@ -65,6 +65,12 @@ func moving(t *testing.T) *app {
 }
 
 func changes(a *app, n int) int {
+	a.wait("the frames in its new colours", func() bool { // made beside the interface
+		shows(a)
+		a.m.reels.mu.Lock()
+		defer a.m.reels.mu.Unlock()
+		return len(a.m.reels.busy) == 0
+	})
 	was, k := shows(a), 0
 	for range n {
 		a.pass(250 * time.Millisecond)

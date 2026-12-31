@@ -3,10 +3,7 @@ package tui
 import (
 	"errors"
 	"log"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -247,17 +244,6 @@ func (m *Model) dropExpired() tea.Cmd {
 		}
 		if len(gone) == 0 {
 			return nil
-		}
-		dir := m.store.MediaDir() + string(filepath.Separator)
-		for _, q := range gone {
-			for _, at := range q.Attachments {
-				for _, p := range []string{at.URL, m.mediaPath(core.Message{Platform: q.Platform, ChatID: q.ChatID, ID: q.ID, Attachments: []core.Attachment{at}})} {
-					if strings.HasPrefix(p, dir) { // never a file of the user's own
-						_ = os.Remove(p)
-						_ = os.Remove(filepath.Join(dir, "previews", filepath.Base(p)+".jpg"))
-					}
-				}
-			}
 		}
 		return expiredMsg{}
 	}

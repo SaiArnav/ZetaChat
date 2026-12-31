@@ -152,7 +152,7 @@ func (m *Model) openStorage(back func()) tea.Cmd {
 			}
 			cs = append(cs, choice{label: d[0] + " on this computer", note: n})
 		}
-		return cs
+		return append(cs, choice{label: "Delete all chats and files kept here…", run: func() tea.Cmd { m.askClear(); return nil }})
 	})
 	return func() tea.Msg {
 		got := map[string]string{}
@@ -170,6 +170,23 @@ func (m *Model) openStorage(back func()) tea.Cmd {
 		}
 		return laterMsg(func() tea.Cmd { sizes = got; return nil })
 	}
+}
+
+// askClear deletes what is kept here. The services still hold it in memory, so
+// ZetaChat closes.
+func (m *Model) askClear() {
+	m.ask("Delete all chats, photos and files from this computer?",
+		choice{label: "Keep them", run: func() tea.Cmd { return nil }},
+		choice{label: "Delete them and close ZetaChat", run: func() tea.Cmd {
+			m.closeChat()
+			if err := m.store.ClearCache(); err != nil {
+				m.say(true, "Not everything could be deleted: %v", err)
+				return nil
+			}
+			m.quitting = true
+			return nil
+		}})
+	m.pop.sub = "Your accounts stay linked, and nothing is deleted at the services or on the phone. Telegram and Discord load again. Old WhatsApp chats come back only after you link it again."
 }
 
 const wideOpen core.Platform = "all"

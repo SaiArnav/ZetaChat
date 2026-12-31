@@ -145,3 +145,22 @@ func TestSecretsStayWithZetaChat(t *testing.T) {
 		t.Errorf("%v %v", st, err)
 	}
 }
+
+func TestKeysThatAProgramWasBuiltWith(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	t.Chdir(t.TempDir())
+	for _, k := range []string{"TELEGRAM_API_ID", "APP_ID", "TELEGRAM_API_HASH", "APP_HASH"} {
+		t.Setenv(k, "")
+	}
+	builtinID, builtinHash = "7", "built"
+	defer func() { builtinID, builtinHash = "", "" }()
+	if c, err := Load(); err != nil || c.AppID != 7 || c.AppHash != "built" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	t.Setenv("TELEGRAM_API_ID", "8")
+	t.Setenv("TELEGRAM_API_HASH", "own")
+	if c, _ := Load(); c.AppID != 8 || c.AppHash != "own" {
+		t.Fatalf("one's own keys come first: %+v", c)
+	}
+}

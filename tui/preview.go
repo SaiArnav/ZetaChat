@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
+	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 // preview is the picture shown inside a message. Its size comes from what the
@@ -123,8 +123,7 @@ func centre(r image.Rectangle, aspect float64) image.Rectangle {
 
 // mediaPath is where the full file of a message goes when it is downloaded.
 func (m *Model) mediaPath(q core.Message) string {
-	sum := sha256.Sum256([]byte(mediaKey(q)))
-	return filepath.Join(m.store.MediaDir(), fmt.Sprintf("%x-%s", sum[:6], mediaName(q.Attachments[0])))
+	return filepath.Join(m.store.MediaDir(), storage.FilePrefix(q)+mediaName(q.Attachments[0]))
 }
 
 // still is the first picture of a file. Some moving stickers have no other way

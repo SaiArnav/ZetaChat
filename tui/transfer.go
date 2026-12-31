@@ -22,6 +22,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
 	"github.com/SaiArnav/ZetaChat/outbox"
+	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 // transfer is a download that is under way, or that failed. Services write to
@@ -44,7 +45,7 @@ type (
 )
 
 func mediaKey(q core.Message) string {
-	return string(q.Platform) + "\x00" + q.ChatID + "\x00" + q.ID
+	return storage.MediaKey(q)
 }
 
 func (t *transfer) text() string {

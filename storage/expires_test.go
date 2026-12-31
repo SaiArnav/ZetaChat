@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -45,5 +46,51 @@ func TestExpiredMessagesAreGone(t *testing.T) {
 	}
 	if gone, _ = s.DropExpired(now.Add(4 * time.Hour)); len(gone) != 1 || gone[0].ID != "b" {
 		t.Fatalf("%+v", gone)
+	}
+}
+
+// Whatever takes a message away takes its files too, and only those.
+func TestFilesGoWithTheirMessages(t *testing.T) {
+	p, now := core.PlatformWhatsApp, time.Now()
+	for name, drop := range map[string]func(s *Store) error{
+		"deleted by the sender": func(s *Store) error {
+			return s.ApplyEvent(core.Event{Kind: core.EventDeleted, Platform: p, ChatID: "c", MessageIDs: []string{"a"}})
+		},
+		"deleted for me": func(s *Store) error { return s.HideMessage(p, "c", "a") },
+		"chat cleared":   func(s *Store) error { return s.ClearChat(p, "c", now) },
+		"unlinked":       func(s *Store) error { return s.DropPlatform(p) },
+		"expired":        func(s *Store) error { _, err := s.DropExpired(now.Add(2 * time.Hour)); return err },
+	} {
+		s, err := Open(filepath.Join(t.TempDir(), "c.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		other := filepath.Join(t.TempDir(), "mine.jpg")
+		a := core.Message{ID: "a", Platform: p, ChatID: "c", Timestamp: now, Expires: now.Add(time.Hour), Attachments: []core.Attachment{{FileName: "x.jpg"}}}
+		b := core.Message{ID: "b", Platform: p, ChatID: "c", Timestamp: now, Expires: now.Add(time.Hour), Attachments: []core.Attachment{{FileName: "x.jpg", URL: other}}}
+		keep := core.Message{ID: "a", Platform: core.PlatformTelegram, ChatID: "c", Timestamp: now, Attachments: []core.Attachment{{FileName: "x.jpg"}}}
+		_ = s.SaveMessages([]core.Message{a, b, keep})
+		_ = os.MkdirAll(filepath.Join(s.MediaDir(), "previews"), 0o700)
+		mine := []string{filepath.Join(s.MediaDir(), FilePrefix(a)+"x.jpg"), filepath.Join(s.MediaDir(), "previews", FilePrefix(a)+"x.jpg.jpg")}
+		others := []string{other, filepath.Join(s.MediaDir(), FilePrefix(keep)+"x.jpg")}
+		for _, f := range append(mine, others...) {
+			if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := drop(s); err != nil {
+			t.Fatal(name, err)
+		}
+		for _, f := range mine {
+			if _, err := os.Stat(f); err == nil {
+				t.Errorf("%s: %s is still there", name, filepath.Base(f))
+			}
+		}
+		for _, f := range others {
+			if _, err := os.Stat(f); err != nil {
+				t.Errorf("%s: %s is gone", name, f)
+			}
+		}
+		s.Close()
 	}
 }

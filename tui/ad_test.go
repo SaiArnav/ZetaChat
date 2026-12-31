@@ -150,3 +150,21 @@ func TestDisappearingMessagesGo(t *testing.T) {
 		t.Error("a file of the user's own is gone")
 	}
 }
+
+func TestDeleteAllThatIsKeptHere(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.open(wa, "mum")
+	a.run(a.m.openStorage(func() {}))
+	a.choosing("Delete all chats")
+	a.mustShow("Your accounts stay linked")
+	a.choosing("Keep them")
+	if a.m.quitting {
+		t.Fatal("deleted")
+	}
+	a.run(a.m.openStorage(func() {}))
+	a.choosing("Delete all chats")
+	a.choosing("Delete them and close")
+	if cs, _ := a.m.store.CachedChats(); len(cs) > 0 || !a.m.quitting {
+		t.Fatalf("%d chats left, closing: %v", len(cs), a.m.quitting)
+	}
+}
