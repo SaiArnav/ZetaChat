@@ -57,21 +57,19 @@ func (auroraSkin) chrome(c *Canvas, g Regions, v chromeView) {
 				c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
 				st = fg(t.Text).bold()
 			}
-			if step < 5 { // too low for logos
-				c.middle(r, r.Y+1, platformTitle(p), st)
-				if n := v.unread[p]; n > 0 {
-					c.middle(r, r.Y+2, countText(n)+" new", st)
-				}
-				c.zone(r, "plat", i)
-				continue
+			label, y := platformTitle(p), r.Y
+			n := v.unread[p]
+			if step >= 4 {
+				c.logo(r.X+(r.W-logoSmall.W)/2, y, p, logoSmall, t)
+				y += logoSmall.H
 			}
-			s := logoSmall[p]
-			c.logo(r.X+(r.W-len(s[0]))/2, r.Y+(step-5+1)/2, p, true, t)
-			label := platformTitle(p)
-			if n := v.unread[p]; n > 0 {
-				label = countText(n) + " new"
+			if n > 0 && r.Y+step-y < 2 { // one line for both
+				label = cut(label, r.W-4-width(countText(n))) + " " + countText(n)
 			}
-			c.middle(r, r.Y+(step-5+1)/2+4, label, st)
+			c.middle(r, y, label, st)
+			if n > 0 && r.Y+step-y >= 2 {
+				c.middle(r, y+1, countText(n)+" new", st)
+			}
 			c.zone(r, "plat", i)
 		}
 	}
@@ -107,14 +105,19 @@ func chatHead(c *Canvas, r Rect, v chromeView) {
 		st = fg(t.Good)
 	}
 	tag := platformTitle(v.chatPlat)
-	c.right(r.X+r.W, r.Y, tag, fg(t.platformWord(v.chatPlat)))
+	room := 0 // for the badge
+	if r.H > 1 && r.W >= 50 {
+		room = logoMini.W + 1
+		c.logo(r.X+r.W-logoMini.W, r.Y, v.chatPlat, logoMini, t)
+	}
+	c.right(r.X+r.W-room, r.Y, tag, fg(t.platformWord(v.chatPlat)))
 	c.zone(r, "head", 0)
 	pic := Rect{r.X, r.Y, 4, 2}
 	v.face.draw(c, pic, t)
 	c.zone(pic, "headface", 0)
-	c.textIn(r.X+5, r.Y, r.W-width(tag)-7, v.title, fg(t.Text).bold())
+	c.textIn(r.X+5, r.Y, r.W-width(tag)-7-room, v.title, fg(t.Text).bold())
 	if r.H > 1 {
-		c.textIn(r.X+5, r.Y+1, r.W-5, v.sub, st)
+		c.textIn(r.X+5, r.Y+1, r.W-5-room, v.sub, st)
 	}
 }
 
@@ -318,7 +321,7 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 		}
 		c.right(b.X+b.W-2, b.Y+1, k.key, fg(t.Muted).bold())
 		if wide {
-			c.logo(b.X+2, b.Y+1, k.plat, false, t)
+			c.logo(b.X+2, b.Y+1, k.plat, logoLarge, t)
 			switch {
 			case k.count == "":
 			case b.W >= 24:
@@ -328,25 +331,21 @@ func (auroraSkin) home(c *Canvas, r Rect, v homeView) {
 				c.right(b.X+b.W-1, b.Y+8, k.count, fg(t.accentText()).bold())
 			}
 			c.text(b.X+2, b.Y+8, platformTitle(k.plat), fg(t.Text).bold())
-			for j, l := range wrap(k.sub, b.W-3) {
-				if j < 2 {
-					c.text(b.X+2, b.Y+9+j, l, fg(k.color(t)))
-				}
+			for j, l := range k.lines(b.W-3, 2) {
+				c.text(b.X+2, b.Y+9+j, l, fg(k.color(t)))
 			}
 		} else {
 			x := b.X + 2
 			if b.W >= 34 {
-				c.logo(x+(12-len(logoSmall[k.plat][0]))/2, b.Y+1, k.plat, true, t)
-				x += 14
+				c.logo(x, b.Y, k.plat, logoMid, t)
+				x += 10
 			}
 			c.text(x, b.Y+1, platformTitle(k.plat), fg(t.Text).bold())
 			if k.count != "" {
 				c.text(x, b.Y+2, k.count+" unread", fg(t.accentText()))
 			}
-			for j, l := range wrap(k.sub, b.X+b.W-2-x) {
-				if j < 2 {
-					c.text(x, b.Y+3+j, l, fg(k.color(t)))
-				}
+			for j, l := range k.lines(b.X+b.W-2-x, 2) {
+				c.text(x, b.Y+3+j, l, fg(k.color(t)))
 			}
 		}
 		c.zone(b, "card", i)

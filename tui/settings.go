@@ -198,10 +198,26 @@ func (m *Model) openHelp() tea.Cmd {
 				cs = append(cs, choice{label: a.what, note: a.where + "   " + m.key(a.id)})
 			}
 		}
-		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the penguin", "click it"}} {
+		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help, /about", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the penguin", "click it"}} {
 			if matches(x[0], q) {
 				cs = append(cs, choice{label: x[0], note: x[1]})
 			}
+		}
+		return cs
+	}})
+	return nil
+}
+
+const legal = "Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. All trademarks belong to their owners."
+
+func (m *Model) openAbout() tea.Cmd {
+	m.show(&popup{title: "About ZetaChat", foot: "esc closes", list: func(string) []choice {
+		var cs []choice
+		if m.opt.Version != "" {
+			cs = append(cs, choice{label: "Version " + m.opt.Version})
+		}
+		for _, l := range wrap(legal, max(20, min(56, m.w-14))) {
+			cs = append(cs, choice{label: l})
 		}
 		return cs
 	}})
@@ -254,6 +270,8 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		m.saveSettings()
 	case "/settings":
 		return m.openSettings(), true
+	case "/about":
+		return m.openAbout(), true
 	case "/help", "/keys":
 		return m.openHelp(), true
 	case "/search":

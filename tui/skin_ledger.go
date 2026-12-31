@@ -225,7 +225,7 @@ func (ledgerSkin) home(c *Canvas, r Rect, v homeView) {
 		}
 		c.text(b.X+2, b.Y+1, k.key, fg(t.accentText()).bold())
 		if step >= 4 {
-			c.logo(b.X+5+(12-len(logoSmall[k.plat][0]))/2, b.Y, k.plat, true, t)
+			c.logo(b.X+7, b.Y, k.plat, logoMid, t)
 		}
 		c.text(b.X+20, b.Y+1, platformTitle(k.plat), fg(t.Text).bold())
 		subW := 25

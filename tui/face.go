@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/internal/media"
 )
 
@@ -63,13 +64,13 @@ func (f face) draw(c *Canvas, r Rect, t *Theme) {
 			}
 		}
 	}
-	if r.H == 1 {
+	if r.H == 1 && (c.mono || c.made == nil || c.made.screen.Proto == graphics.None) { // too small to be round
 		bg := t.avatar(f.name)
 		c.fill(r, bg)
 		c.middle(r, r.Y, cut(initials(f.name), r.W), Style{FG: rgb(0xffffff), BG: bg, Bold: true})
 		return
 	}
-	c.avatar(r.X+(r.W-4)/2, r.Y+(r.H-2)/2, f.name, t)
+	c.initials(r, f.name, t)
 }
 
 func faceKey(p core.Platform, id string) string { return "face " + string(p) + " " + id + "\x00" }

@@ -100,7 +100,8 @@ type Canvas struct {
 	zones []Zone
 	mono  bool
 	pics  []placed
-	pane  string // what is being drawn now
+	pane  string  // what is being drawn now
+	made  *loader // makes the badges, nil = only blocks
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {

@@ -25,7 +25,16 @@ and a real terminal with pretend services; Known broken.
 
 ### 2. Round logos
 
-- [ ] Not started.
+- [x] `internal/badge` draws them (own vector shapes, four times supersampled,
+  clear corners); `tui/logo.go` places them: 12x6 cells on home cards and
+  linking, 8x4 in details and low cards, 6x3 on the rail, 4x2 in the chat
+  header. Without pictures: a disc of quarter blocks with the glyph from four
+  rows up, below that the initial. Names stay beside them, also with unread
+  messages. Seen in a real xterm with sixel and with blocks.
+- [x] People without a photo are round too; a script that the built-in font
+  lacks (Hindi, Arabic) gets the disc made of blocks.
+- [x] "Unofficial client" note in README and `ctrl+k`, About ZetaChat.
+- [x] Long account names on the home cards end in "…" and stay in one piece.
 
 ### 3. Hard testing
 

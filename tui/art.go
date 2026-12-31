@@ -1,42 +1,14 @@
 package tui
 
-import "github.com/SaiArnav/ZetaChat/core"
-
 // sprite is pixel art: one letter per pixel, two pixels per cell in height.
 // "." is transparent.
 type sprite []string
-
-// Logos. B is the brand colour, W white, S in between.
-var logoLarge = map[core.Platform]sprite{
-	core.PlatformTelegram: {"...BBBBBB...", ".BBBBBBBBBB.", ".BBBBBBBBWB.", "BBBBBBBWWWBB", "BBBBBWWWWWBB", "BBBWWWSSWWBB", "BWWWWSSWWBBB", "BBBWWSWWWBBB", "BBBBSSWWWBBB", ".BBBSBBWWBB.", ".BBBBBBBBBB.", "...BBBBBB..."},
-	core.PlatformWhatsApp: {"...BBBBBB...", ".BBBBBBBBBB.", ".BBWWBBBBBB.", "BBWWWBBBBBBB", "BBWWBBBBBBBB", "BBWWWBBBBBBB", "BBBWWWBBWBBB", "BBBBWWWWWWBB", ".BBBBWWWWWB.", ".BBBBBWWWBB.", "BBBBBBBBBB..", "BBB.BBBB...."},
-	core.PlatformAll:      {"............", "BBBBBBBBBBBB", "WBBBBBBBBBBW", "BWBBBBBBBBWB", "BBWBBBBBBWBB", "BBBWBBBBWBBB", "BBBBWBBWBBBB", "BBBBBWWBBBBB", "BBBBBBBBBBBB", "BBBBBBBBBBBB", "BBBBBBBBBBBB", "............"},
-	core.PlatformLocal:    {"...BBBBBB...", ".BBBBBBBBBB.", ".BBWWWWWWBB.", "BBWBBBBBBWBB", "BWBBBBBBBBWB", "BBBBWWWWBBBB", "BBBWBBBBWBBB", "BBBBBBBBBBBB", "BBBBBWWBBBBB", ".BBBBWWBBBB.", ".BBBBBBBBBB.", "...BBBBBB..."},
-	core.PlatformDiscord:  {"...BBBBBB...", ".BBBBBBBBBB.", ".BBBBBBBBBB.", "BBBWWBBWWBBB", "BBWWWWWWWWBB", "BWWWWWWWWWWB", "BWWBBWWBBWWB", "BWWBBWWBBWWB", "BWWWWWWWWWWB", ".BWWBBBBWWB.", ".BBBBBBBBBB.", "...BBBBBB..."},
-}
-
-var logoSmall = map[core.Platform]sprite{
-	core.PlatformTelegram: {".BBBBBB.", "BBBBBBWB", "BBBBWWWB", "BBWWSWWB", "BWWSWWBB", "BBBSWWBB", "BBBBBWBB", ".BBBBBB."},
-	core.PlatformWhatsApp: {".BBBBBB.", "BBWBBBBB", "BWWBBBBB", "BWWBBBBB", "BBWWBWBB", "BBBWWWWB", "BBBBWWB.", "BB.BB..."},
-	core.PlatformAll:      {"BBBBBBBBBB", "WBBBBBBBBW", "BWBBBBBBWB", "BBWBBBBWBB", "BBBWBBWBBB", "BBBBWWBBBB", "BBBBBBBBBB", "BBBBBBBBBB"},
-	core.PlatformLocal:    {"..BBBBBBBB..", ".BWWWWWWWWB.", "BWWBBBBBBWWB", "BBBBWWWWBBBB", "BBBWWBBWWBBB", "BBBBBBBBBBBB", ".BBBBWWBBBB.", "..BBBWWBBB.."},
-	core.PlatformDiscord:  {".BBBBBB.", "BBBBBBBB", "BBWBBWBB", "BWWWWWWB", "BWBWWBWB", "BWWWWWWB", "BBWBBWBB", ".BBBBBB."},
-}
 
 // The ZetaChat mark: a Z that ends in a speech bubble's tail.
 var logoZeta = sprite{"AAAAAAAAAAA.", "AAAAAAAAAAAA", "......LLLLL.", "....LLLLL...", "..LLLLL.....", ".LLLLL......", "AAAAAAAAAAAA", ".AAAAAAAAAAA", ".AAA........", ".A.........."}
 
 func (c *Canvas) sprite(x, y int, s sprite, pal map[byte]Color) {
 	c.pixels(x, y, len(s[0]), len(s), func(px, py int) Color { return pal[s[py][px]] })
-}
-
-func (c *Canvas) logo(x, y int, p core.Platform, small bool, t *Theme) {
-	s := logoLarge[baseOrAll(p)]
-	if small {
-		s = logoSmall[baseOrAll(p)]
-	}
-	b, w := t.platformLogo(p), rgb(0xffffff)
-	c.sprite(x, y, s, map[byte]Color{'B': b, 'W': w, 'S': mix(b, w, 0.55)})
 }
 
 // Penguins. K black, W white, E eye, O orange, R scarf, hat or badge,

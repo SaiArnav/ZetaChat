@@ -105,7 +105,7 @@ func runUI(demoMode bool) error {
 	defer screen.Leave()
 	cw, ch := screen.Cell()
 	log.Printf("pictures: %v, cell %dx%d", screen.Proto, cw, ch)
-	opt := tui.Options{Screen: screen.Screen, Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
+	opt := tui.Options{Screen: screen.Screen, Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Version: version, Profile: termenv.EnvColorProfile()}
 	if !demoMode {
 		opt.Notify = notify.Send
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }

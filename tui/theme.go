@@ -36,7 +36,7 @@ type Theme struct {
 	Link               Color
 	Mine, Theirs       Color // message planes
 
-	logo, word map[core.Platform]Color // the brand colour, and a shade of it that reads as text
+	word map[core.Platform]Color // a shade of the brand colour that reads as text
 
 	// The penguin's world. It never uses the theme's own planes, so the black
 	// back and the white belly both stay visible.
@@ -47,16 +47,16 @@ type Theme struct {
 
 type palette struct {
 	bg, surface, raised, sel, bar, text, muted, faint, accent, good, warn, link uint32
-	tg, wa, local, inbox, mine, theirs                                          uint32
+	mine, theirs                                                                uint32
 }
 
 var palettes = map[[2]string]palette{
-	{"aurora", "dark"}:  {bg: 0x0e1a24, surface: 0x142430, raised: 0x1c3040, sel: 0x2a4a60, bar: 0x0a141c, text: 0xe4eef5, muted: 0x8fa6b6, faint: 0x55697a, accent: 0xff8fa3, good: 0x5fd08c, warn: 0xf0b849, link: 0x7cc4ff, tg: 0x37aee2, wa: 0x25c45f, local: 0xf5b83d, inbox: 0x9d97f2, mine: 0x1f4a63, theirs: 0x1b2f3d},
-	{"aurora", "light"}: {bg: 0xf3f7fa, surface: 0xe3ebf1, raised: 0xffffff, sel: 0xc0d6e5, bar: 0xd0dde6, text: 0x14232f, muted: 0x4d6373, faint: 0x8ea1b0, accent: 0xc92f55, good: 0x0f7a48, warn: 0x8f5a00, link: 0x0b62b0, tg: 0x1b86c4, wa: 0x12894a, local: 0xb87200, inbox: 0x5a55b8, mine: 0xcfe6f3, theirs: 0xffffff},
-	{"ledger", "dark"}:  {bg: 0x191521, surface: 0x191521, raised: 0x241e2f, sel: 0x3a3050, bar: 0x191521, text: 0xeee9f5, muted: 0xa598b8, faint: 0x5b5070, accent: 0xf7c35c, good: 0x7fd49a, warn: 0xf7c35c, link: 0x9cc4ff, tg: 0x4bb4e6, wa: 0x37cc70, local: 0xf0a13a, inbox: 0xb9a5ff, mine: 0x241e2f, theirs: 0x191521},
-	{"ledger", "light"}: {bg: 0xf7f4fb, surface: 0xf7f4fb, raised: 0xebe5f4, sel: 0xdad0ec, bar: 0xf7f4fb, text: 0x241c33, muted: 0x67597d, faint: 0xb5a9c8, accent: 0x8a5200, good: 0x18713c, warn: 0x8a5200, link: 0x2358b8, tg: 0x1878b4, wa: 0x14803f, local: 0xa65f00, inbox: 0x6a48c8, mine: 0xebe5f4, theirs: 0xf7f4fb},
-	{"frame", "dark"}:   {bg: 0x0d1f1e, surface: 0x0d1f1e, raised: 0x16302e, sel: 0x1f4643, bar: 0x0d1f1e, text: 0xe3f3ef, muted: 0x8db3ab, faint: 0x3f6660, accent: 0x6ee7b7, good: 0x6ee7b7, warn: 0xf2bf5b, link: 0x8fd0ff, tg: 0x37aee2, wa: 0x2fd06a, local: 0xf5b83d, inbox: 0xa9a3f5, mine: 0x1c4f47, theirs: 0x1a3532},
-	{"frame", "light"}:  {bg: 0xf1f8f5, surface: 0xf1f8f5, raised: 0xe2efea, sel: 0xc9e4da, bar: 0xf1f8f5, text: 0x10302a, muted: 0x4b6f66, faint: 0x9dbdb3, accent: 0x0a7a55, good: 0x0a7a55, warn: 0x8f5a00, link: 0x0b62b0, tg: 0x1b86c4, wa: 0x12894a, local: 0xb87200, inbox: 0x5a55b8, mine: 0xc3e6d8, theirs: 0xffffff},
+	{"aurora", "dark"}:  {bg: 0x0e1a24, surface: 0x142430, raised: 0x1c3040, sel: 0x2a4a60, bar: 0x0a141c, text: 0xe4eef5, muted: 0x8fa6b6, faint: 0x55697a, accent: 0xff8fa3, good: 0x5fd08c, warn: 0xf0b849, link: 0x7cc4ff, mine: 0x1f4a63, theirs: 0x1b2f3d},
+	{"aurora", "light"}: {bg: 0xf3f7fa, surface: 0xe3ebf1, raised: 0xffffff, sel: 0xc0d6e5, bar: 0xd0dde6, text: 0x14232f, muted: 0x4d6373, faint: 0x8ea1b0, accent: 0xc92f55, good: 0x0f7a48, warn: 0x8f5a00, link: 0x0b62b0, mine: 0xcfe6f3, theirs: 0xffffff},
+	{"ledger", "dark"}:  {bg: 0x191521, surface: 0x191521, raised: 0x241e2f, sel: 0x3a3050, bar: 0x191521, text: 0xeee9f5, muted: 0xa598b8, faint: 0x5b5070, accent: 0xf7c35c, good: 0x7fd49a, warn: 0xf7c35c, link: 0x9cc4ff, mine: 0x241e2f, theirs: 0x191521},
+	{"ledger", "light"}: {bg: 0xf7f4fb, surface: 0xf7f4fb, raised: 0xebe5f4, sel: 0xdad0ec, bar: 0xf7f4fb, text: 0x241c33, muted: 0x67597d, faint: 0xb5a9c8, accent: 0x8a5200, good: 0x18713c, warn: 0x8a5200, link: 0x2358b8, mine: 0xebe5f4, theirs: 0xf7f4fb},
+	{"frame", "dark"}:   {bg: 0x0d1f1e, surface: 0x0d1f1e, raised: 0x16302e, sel: 0x1f4643, bar: 0x0d1f1e, text: 0xe3f3ef, muted: 0x8db3ab, faint: 0x3f6660, accent: 0x6ee7b7, good: 0x6ee7b7, warn: 0xf2bf5b, link: 0x8fd0ff, mine: 0x1c4f47, theirs: 0x1a3532},
+	{"frame", "light"}:  {bg: 0xf1f8f5, surface: 0xf1f8f5, raised: 0xe2efea, sel: 0xc9e4da, bar: 0xf1f8f5, text: 0x10302a, muted: 0x4b6f66, faint: 0x9dbdb3, accent: 0x0a7a55, good: 0x0a7a55, warn: 0x8f5a00, link: 0x0b62b0, mine: 0xc3e6d8, theirs: 0xffffff},
 }
 
 var accents = map[string][2]Color{ // dark, light
@@ -113,10 +113,9 @@ func newTheme(name, mode, accent string) *Theme {
 	planes := []Color{t.Bg, t.Surface, t.Raised, t.Sel, t.Bar, t.Mine, t.Theirs}
 	read := func(c Color) Color { return readable(c, t.Text, planes) }
 	t.Muted, t.Good, t.Warn, t.Link, t.Bad = read(rgb(p.muted)), read(rgb(p.good)), read(rgb(p.warn)), read(rgb(p.link)), read(bad)
-	t.logo = map[core.Platform]Color{core.PlatformTelegram: rgb(p.tg), core.PlatformWhatsApp: rgb(p.wa), core.PlatformLocal: rgb(p.local), core.PlatformDiscord: rgb(0x5865f2), core.PlatformAll: rgb(p.inbox)}
 	t.word = map[core.Platform]Color{}
-	for k, c := range t.logo {
-		t.word[k] = read(c)
+	for k := range badges {
+		t.word[k] = read(brand(k))
 	}
 	return t
 }
@@ -158,7 +157,6 @@ func (t *Theme) accentText() Color {
 	return readable(t.Accent, t.Text, []Color{t.Bg, t.Surface, t.Raised, t.Sel, t.Bar, t.Mine, t.Theirs})
 }
 
-func (t *Theme) platformLogo(p core.Platform) Color { return t.logo[baseOrAll(p)] }
 func (t *Theme) platformWord(p core.Platform) Color { return t.word[baseOrAll(p)] }
 
 func baseOrAll(p core.Platform) core.Platform {

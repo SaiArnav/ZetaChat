@@ -180,28 +180,24 @@ func (frameSkin) home(c *Canvas, r Rect, v homeView) {
 		}
 		c.box(b, edge, k.key+" "+platformTitle(k.plat), fg(t.Text).bold())
 		if wide {
-			c.logo(b.X+(b.W-12)/2, b.Y+2, k.plat, false, t)
+			c.logo(b.X+(b.W-12)/2, b.Y+2, k.plat, logoLarge, t)
 			if k.count != "" {
 				c.middle(b.inset(2, 1), b.Y+9, k.count+" unread", fg(t.accentText()).bold())
 			}
-			for j, l := range wrap(k.sub, b.W-4) {
-				if j < 2 {
-					c.middle(b.inset(2, 1), b.Y+10+j, l, fg(k.color(t)))
-				}
+			for j, l := range k.lines(b.W-4, 2) {
+				c.middle(b.inset(2, 1), b.Y+10+j, l, fg(k.color(t)))
 			}
 		} else {
 			x := b.X + 2
 			if b.W >= 34 {
-				c.logo(x+(12-len(logoSmall[k.plat][0]))/2, b.Y+1, k.plat, true, t)
-				x += 14
+				c.logo(x, b.Y+1, k.plat, logoMid, t)
+				x += 10
 			}
 			if k.count != "" {
 				c.text(x, b.Y+1, k.count+" unread", fg(t.accentText()).bold())
 			}
-			for j, l := range wrap(k.sub, b.X+b.W-2-x) {
-				if j < 3 {
-					c.text(x, b.Y+2+j, l, fg(k.color(t)))
-				}
+			for j, l := range k.lines(b.X+b.W-2-x, 3) {
+				c.text(x, b.Y+2+j, l, fg(k.color(t)))
 			}
 		}
 		c.zone(b, "card", i)

@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -104,18 +105,11 @@ func (c *Canvas) vline(x, y, h int, s string, st Style) {
 	}
 }
 
-func (c *Canvas) avatar(x, y int, name string, t *Theme) {
-	bg := t.avatar(name)
-	c.fill(Rect{x, y, 4, 2}, bg)
-	st := Style{FG: rgb(0xffffff), BG: bg, Bold: true}
-	c.middle(Rect{x, y, 4, 1}, y, initials(name), st)
-}
-
 func initials(name string) string {
 	out := ""
 	for _, w := range strings.Fields(name) {
 		eachGlyph(w, func(g string, gw int) bool {
-			if r := []rune(g)[0]; gw == 1 && (r >= '0' && r <= '9' || strings.ToUpper(g) != strings.ToLower(g)) || gw == 2 {
+			if r := []rune(g)[0]; gw == 1 && (r >= '0' && r <= '9' || unicode.IsLetter(r)) || gw == 2 {
 				out += strings.ToUpper(g)
 			}
 			return false

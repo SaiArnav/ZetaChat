@@ -81,6 +81,7 @@ func (m *Model) commands() []choice {
 		out = append(out, choice{label: "Penguin: " + petNames[k], on: m.set.Pet.On && k == m.set.Pet.Kind, run: func() tea.Cmd { cmd, _ := m.slash("/pet " + k); return cmd }})
 	}
 	add("All keys", m.key("help"), m.openHelp)
+	add("About ZetaChat", "", m.openAbout)
 	add("Home screen", m.key("home"), func() tea.Cmd { m.goHome(); return nil })
 	add("Quit", m.key("quit"), func() tea.Cmd { m.quit(); return nil })
 	return out

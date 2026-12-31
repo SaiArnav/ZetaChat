@@ -40,6 +40,7 @@ type Options struct {
 	Store    *storage.Store
 	Adapters map[core.Platform]core.LiveMessenger
 	Demo     bool
+	Version  string
 	Profile  termenv.Profile
 	Now      func() time.Time // nil = time.Now
 

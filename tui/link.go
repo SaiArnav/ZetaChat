@@ -511,11 +511,11 @@ func (m *Model) drawLink(c *Canvas) {
 	c.within(in, func() {
 		x, y := in.X, in.Y
 		if in.H >= 20 {
-			c.logo(x, y, v.plat, false, t)
+			c.logo(x, y, v.plat, logoLarge, t)
 			y += 7
 		} else if in.W >= 70 {
-			c.logo(x, y, v.plat, true, t)
-			x += 16
+			c.logo(x, y, v.plat, logoMid, t)
+			x += 11
 		}
 		w := in.X + in.W - x
 		para := func(s string, st Style) {

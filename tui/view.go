@@ -75,7 +75,7 @@ func (m *Model) draw() *Canvas {
 func (m *Model) drawScreen() *Canvas {
 	t := m.theme
 	c := newCanvas(m.w, m.h, t.Bg)
-	c.mono = m.opt.Profile == termenv.Ascii
+	c.mono, c.made = m.opt.Profile == termenv.Ascii, m.pics
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()
@@ -214,9 +214,11 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 	if pic := (Rect{r.X, y, 14, 7}); r.H >= 24 {
 		m.faceOf(ch).draw(c, pic, t)
 		c.zone(pic, "headface", 0)
-		y += 8
-		c.textIn(r.X, y, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
-		c.text(r.X, y+1, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+		side := Rect{r.X + pic.W, y, r.W - pic.W, pic.H}
+		c.logo(side.X+(side.W-logoMid.W)/2, y+1, ch.Platform, logoMid, t)
+		c.middle(side, y+5, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+		y += 7
+		c.textIn(r.X, y+1, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
 	} else {
 		m.faceOf(ch).draw(c, Rect{r.X, y, 4, 2}, t)
 		c.textIn(r.X+5, y, r.W-5, rowView{chat: ch}.name(), fg(t.Text).bold())

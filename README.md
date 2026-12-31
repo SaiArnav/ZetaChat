@@ -10,6 +10,10 @@ Telegram, WhatsApp, a Discord bot and offline chat with people nearby, in one te
 
 ![A chat](docs/images/chat.png)
 
+Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. All trademarks belong to
+their owners. The round signs of the services are drawn by ZetaChat's own code and only mark which service a part of
+the screen belongs to.
+
 The pictures show the built-in sample data (`zetachat --demo`).
 
 ## State of this version
@@ -178,6 +182,7 @@ cmd/zetachat/   start, command line
 tui/            the interface: canvas, themes, screens, penguin
 adapters/       telegram (gotd/td), whatsapp (whatsmeow), discord (discordgo), local, demo
 core/           types shared by all services
+internal/       pictures in the terminal, badges, media, notifications, a terminal for tests
 storage/        SQLite: chats, messages, waiting messages
 outbox/         sends waiting messages, in order and once
 settings/       settings.json

@@ -33,7 +33,7 @@ func TestSettingUpADiscordBot(t *testing.T) {
 		a.run(a.m.onEvent(core.PlatformDiscord, ev))
 		a.settle()
 	}
-	a.mustShow("Discord", "Not set up. Needs", "a bot")
+	a.mustShow("Discord", "Not set up. Needs a", "bot")
 	a.keys("5")
 	a.mustShow("Set up a Discord bot", "never your friends", "Reset Token", "Bot token")
 

@@ -277,7 +277,7 @@ func bob(s sprite) sprite {
 func (p *pet) colours(t *Theme) map[byte]Color {
 	w := rgb(0xffffff)
 	return map[byte]Color{'K': t.Ink, 'E': t.Ink, 'W': w, 'O': rgb(0xff9a2e), 'R': t.Accent, 'S': mix(t.Accent, w, 0.55),
-		'M': w, 'V': t.platformLogo("all"), 'I': t.Ice}
+		'M': w, 'V': brand("all"), 'I': t.Ice}
 }
 
 // outlined puts a one pixel ice-blue edge around a sprite (not below it).

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -26,6 +27,20 @@ type homeView struct {
 	petOn    bool
 	// pet draws the penguin's strip; it reports false when it is off.
 	pet func(c *Canvas, r Rect, at int) bool
+}
+
+// lines breaks the line below a card's title. A name is kept in one piece, and
+// what does not fit ends in "…".
+func (k cardView) lines(w, most int) []string {
+	const as = "Connected as "
+	if name, ok := strings.CutPrefix(k.sub, as); ok && width(k.sub) > w {
+		return []string{cut(strings.TrimSpace(as), w), cut(name, w)}
+	}
+	ls := wrap(k.sub, w)
+	if len(ls) > most {
+		ls = append(ls[:most-1], cut(strings.Join(ls[most-1:], " "), w))
+	}
+	return ls
 }
 
 func (m *Model) homeView() homeView {

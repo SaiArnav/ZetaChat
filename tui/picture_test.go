@@ -81,20 +81,20 @@ func TestViewerUsesTheFullFile(t *testing.T) {
 
 func TestViewerSendsRealPictureAndErasesIt(t *testing.T) {
 	a, out := viewing(t, graphics.Sixel)
-	a.wait("picture", func() bool { return strings.Contains(a.m.View(), "\x1b_Z") })
+	a.wait("picture", func() bool { return strings.Contains(a.m.View(), ";viewer\x1b") })
 	_, _ = a.m.opt.Screen.Write([]byte(a.m.OnGlass().View()))
 	if !strings.Contains(out.String(), "\x1bP") {
 		t.Fatal("no sixel was sent")
 	}
 	// The last row would scroll the window.
 	rows := strings.Split(a.m.View(), "\n")
-	if strings.Contains(rows[len(rows)-1], "\x1b_Z") {
+	if strings.Contains(rows[len(rows)-1], ";viewer\x1b") {
 		t.Fatal("picture on the last row")
 	}
 	with := rows[10]
 	a.keys("esc")
 	rows = strings.Split(a.m.View(), "\n")
-	if strings.Contains(a.m.View(), "\x1b_Z") || rows[10] == with {
+	if strings.Contains(a.m.View(), ";viewer\x1b") || rows[10] == with {
 		t.Fatal("the picture stays after closing")
 	}
 }

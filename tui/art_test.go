@@ -14,10 +14,6 @@ func TestSpritesAreRectangles(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range platformsInOrder {
-		check("large "+string(p), logoLarge[p])
-		check("small "+string(p), logoSmall[p])
-	}
 	check("zeta", logoZeta)
 	check("mail", mailIcon)
 	for _, k := range []string{"pebble", "ziggy", "bloc"} {
