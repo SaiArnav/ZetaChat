@@ -319,6 +319,14 @@ func (m *Model) drawHeader(c *Canvas) {
 	if m.opt.Demo {
 		x += c.text(x, 0, " demo ", Style{FG: t.Bg, BG: t.Warn, Mark: true}) + 2
 	}
+	msgs, _ := m.unreadTotals()
+	if u := msgs[core.PlatformAll]; u > 0 {
+		s := countText(u) + " unread"
+		if x+width(s) > c.W-2 {
+			s = countText(u)
+		}
+		x += c.textIn(x, 0, c.W-2-x, s, fg(t.Text)) + 2
+	}
 	end := c.W - 2
 	for i := len(platformsInOrder) - 1; i > 0; i-- {
 		p := platformsInOrder[i]
@@ -330,24 +338,17 @@ func (m *Model) drawHeader(c *Canvas) {
 		if !st.known {
 			s = "connecting"
 		}
-		if c.W >= 100 {
-			s = platformTitle(p) + " " + s
+		if long := platformTitle(p) + " " + s; c.W >= 100 && end-width(long)-3 >= x {
+			s = long
+		}
+		if end-width(s)-3 < x {
+			break // no room; the home screen names them all
 		}
 		end -= c.right(end, 0, s, fg(t.Warn)) + 1
 		c.sign(end-2, 0, p, t)
 		end -= 4
 	}
 	c.cuts = append(c.cuts, end) // the words are drawn with every change, see graphics.Screen
-	msgs, _ := m.unreadTotals()
-	if u := msgs[core.PlatformAll]; u > 0 {
-		s := countText(u) + " unread"
-		if x+width(s) > end {
-			s = countText(u)
-		}
-		if x+width(s) <= end {
-			c.text(x, 0, s, fg(t.Text))
-		}
-	}
 }
 
 func (m *Model) drawFooter(c *Canvas) {

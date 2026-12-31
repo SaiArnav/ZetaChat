@@ -19,6 +19,9 @@ func (a *Adapter) Profile(context.Context) ([]core.SelfField, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.app == nil || a.self == nil { // unlinked just now
+		return nil, core.ErrOffline
+	}
 	return []core.SelfField{
 		{ID: "name", Label: "Name of the bot", Value: a.self.Username, Least: 2, Most: 32, Note: "This is the bot's name, not yours. Discord takes two changes an hour."},
 		{ID: "about", Label: "About the bot", Value: a.app.Description, Most: 400},
@@ -58,11 +61,7 @@ func (a *Adapter) SetProfile(ctx context.Context, id, v string) error {
 		if err := patch(discordgo.EndpointApplications+"/@me", map[string]any{"description": v}, &got); err != nil {
 			return err
 		}
-		a.mu.Lock()
-		app := *a.app
-		app.Description = got.Description
-		a.app = &app
-		a.mu.Unlock()
+		a.described(got.Description)
 		return nil
 	case "photo":
 		data["avatar"] = nil // takes it away
@@ -81,9 +80,21 @@ func (a *Adapter) SetProfile(ctx context.Context, id, v string) error {
 		return err
 	}
 	a.mu.Lock()
-	a.self = &me
-	a.people[me.ID] = &me
+	if a.self != nil { // else it was unlinked meanwhile
+		a.self = &me
+		a.people[me.ID] = &me
+	}
 	a.mu.Unlock()
 	a.emit(core.Event{Kind: core.EventAvatar, ChatID: me.ID})
 	return nil
+}
+
+func (a *Adapter) described(text string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.app != nil { // else it was unlinked meanwhile
+		app := *a.app
+		app.Description = text
+		a.app = &app
+	}
 }

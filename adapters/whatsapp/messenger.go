@@ -442,7 +442,7 @@ func (a *Adapter) refreshChatName(eventJID types.JID) {
 	}
 }
 
-// refreshAllChatNames re-resolves every DM chat (after connect and
+// refreshAllChatNames re-resolves the name of every chat (after connect and
 // after app-state sync completes, when saved names land in bulk).
 func (a *Adapter) refreshAllChatNames() {
 	a.mu.Lock()
@@ -456,6 +456,7 @@ func (a *Adapter) refreshAllChatNames() {
 	for _, jid := range jids {
 		a.refreshChatName(jid)
 	}
+	a.nameUnknownGroups()
 }
 
 func (a *Adapter) rememberPushName(jid types.JID, pushName string) {
@@ -838,7 +839,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 	for _, f := range answers {
 		f()
 	}
-	if len(data.GetPushnames()) > 0 || len(data.GetInlineContacts()) > 0 {
+	if len(data.GetPushnames()) > 0 || len(data.GetInlineContacts()) > 0 || len(allChats) > 0 {
 		// Names just landed in bulk; re-resolve existing chats.
 		a.scheduleRefreshAllChatNames()
 	}

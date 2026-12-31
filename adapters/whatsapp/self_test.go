@@ -171,7 +171,7 @@ func TestGroupsWithoutANameSayWhoIsInThem(t *testing.T) {
 	}
 	ms = append(ms, core.Message{ID: "z", Platform: core.PlatformWhatsApp, ChatID: id, Text: "me", Out: true, Sender: core.User{DisplayName: "Nila"}, Timestamp: time.Unix(1, 0)})
 	a.persistMessages(ms)
-	a.nameUnknownGroups()
+	a.refreshAllChatNames() // what follows after the history has come
 	n := a.chats[id].Name
 	if n != groupWith+"Leo, Asha, Mina" || !isGroupPlaceholder(n) {
 		t.Fatalf("%q", n)

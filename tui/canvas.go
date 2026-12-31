@@ -424,7 +424,7 @@ func (c *Canvas) encode(p termenv.Profile) string {
 			if x <= from || x >= c.W {
 				continue
 			}
-			if q := &c.cells[y*c.W+x]; q.s == "" || q.pic != 0 && q.pic == c.cells[y*c.W+x-1].pic {
+			if c.cells[y*c.W+x].s == "" || c.across(x, y) {
 				continue // a wide character or a picture goes across
 			}
 			c.part(&b, y, from, x, p)
@@ -433,6 +433,21 @@ func (c *Canvas) encode(p termenv.Profile) string {
 		c.part(&b, y, from, c.W, p)
 	}
 	return b.String()
+}
+
+// across: does a picture that shows, if only in part, go across the left edge
+// of this cell? The text of a part beside it would wipe the rest of it away.
+func (c *Canvas) across(x, y int) bool {
+	for i, p := range c.pics {
+		if y >= p.r.Y && y < p.r.Y+p.r.H && p.r.X < x && x < p.r.X+p.r.W {
+			for _, q := range c.cells[y*c.W+max(0, p.r.X) : y*c.W+min(c.W, p.r.X+p.r.W)] {
+				if q.pic == i+1 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // part writes the columns from to to of row y, and the pictures on them.

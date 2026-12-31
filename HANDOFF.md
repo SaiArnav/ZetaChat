@@ -27,7 +27,7 @@ Labels as below. The next open box is where to go on.
   the services (`core/self.go`, `self.go` in each adapter). Tested with fakes.
   Unsure until seen live: WhatsApp's own photo (sent without a target, as
   WhatsApp Web does) and whether the phone takes the new name at once
-- [ ] Look at every screen in every theme, long random test, review of the diff
+- [x] Look at every screen in every theme, long random test, review of the diff
 
 ## Phase of 2026-12-31: stuck picture, round logos, hard testing
 

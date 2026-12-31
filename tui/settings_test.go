@@ -226,3 +226,12 @@ func TestPickersFit(t *testing.T) {
 		})
 	}
 }
+
+func TestHomeLeavesTheSettings(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.run(a.m.openNotify(func() { a.m.openSettings() }))
+	a.keys("ctrl+g")
+	if a.m.pop != nil || !a.m.home {
+		t.Fatal("something still lies over the home screen:", a.m.pop)
+	}
+}

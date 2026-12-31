@@ -126,3 +126,19 @@ func TestHeaderNamesOnlyTrouble(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+// Four services that connect at the same time have no room beside the rest.
+func TestHeaderNotesKeepTheirPlace(t *testing.T) {
+	for _, w := range []int{60, 80, 100, 120, 150} {
+		a := newApp(t, w, 35, allPlatforms...)
+		a.open(wa, "trek")
+		before := strings.SplitN(a.screen(), "\n", 2)[0]
+		left := strings.TrimRight(before, " ")
+		for _, p := range allPlatforms {
+			a.m.conn[p] = connState{}
+		}
+		if s := strings.SplitN(a.screen(), "\n", 2)[0]; !strings.HasPrefix(s, left+"  ") || !strings.Contains(s, "connecting") {
+			t.Errorf("%d: %q, before %q", w, s, left)
+		}
+	}
+}

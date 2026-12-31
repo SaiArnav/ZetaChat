@@ -76,3 +76,16 @@ func TestBotProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Unlinked while the answer is on its way: an error, not a crash.
+func TestUnlinkedDuringAChange(t *testing.T) {
+	t.Parallel()
+	a := online(t, &fake{flags: everything})
+	a.mu.Lock()
+	a.app = nil
+	a.mu.Unlock()
+	if _, err := a.Profile(t.Context()); err == nil {
+		t.Fatal("a profile without a bot")
+	}
+	a.described("Hi")
+}

@@ -566,7 +566,6 @@ func (a *Adapter) refreshChats() {
 		// Best effort: DMs come from history/live events anyway.
 	}
 	a.refreshAllChatNames()
-	a.nameUnknownGroups()
 	a.emit(core.Event{Kind: core.EventReload})
 }
 
@@ -628,6 +627,9 @@ func (a *Adapter) nameUnknownGroups() {
 		a.mu.Unlock()
 	}
 	a.persistChats(changed)
+	if len(changed) > 0 {
+		a.emit(core.Event{Kind: core.EventReload})
+	}
 }
 
 // Chat returns one chat as it is now; its unread count is the true one.

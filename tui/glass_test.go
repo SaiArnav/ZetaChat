@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"image"
 	"io"
 	"math/rand"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
@@ -239,5 +241,25 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// The burning edge of a popup must not cut a photo in two: what shows beside
+// the popup changed between the photo and its blocks.
+func TestPhotoBesideAPopupStaysWhole(t *testing.T) {
+	c := newCanvas(20, 3, rgb(0))
+	s := graphics.New(nil, graphics.Kitty, 10, 20)
+	if err := s.Prepare("p", image.NewRGBA(image.Rect(0, 0, 60, 40)), 6, 2); err != nil {
+		t.Fatal(err)
+	}
+	c.place(s, "p", Rect{4, 0, 6, 2}, image.NewRGBA(image.Rect(0, 0, 12, 4)))
+	c.text(0, 0, "popup!!", Style{})
+	c.cuts = []int{6, 7, 12}
+	rows := strings.Split(c.encode(termenv.TrueColor), "\n")
+	if n := strings.Count(rows[0], "\x1b_X"); n != 2 {
+		t.Fatalf("%d parts: %q", n, rows[0])
+	}
+	if n := strings.Count(rows[2], "\x1b_X"); n != 4 {
+		t.Fatalf("%d parts: %q", n, rows[2])
 	}
 }

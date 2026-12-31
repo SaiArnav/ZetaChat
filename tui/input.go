@@ -35,6 +35,7 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 	}
 	if m.is(s, "home") {
 		m.closePopup()
+		m.pop = nil // a page of the settings leaves to the one before
 		m.goHome()
 		return nil
 	}
