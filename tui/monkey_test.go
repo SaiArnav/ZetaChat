@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestMonkey(t *testing.T) {
 			var done []string
 			defer func() {
 				if p := recover(); p != nil {
-					t.Fatalf("%v after %v", p, done[max(0, len(done)-12):])
+					t.Fatalf("%v after %q\n%s", p, done[max(0, len(done)-12):], debug.Stack())
 				}
 			}()
 			steps := 0

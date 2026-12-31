@@ -289,3 +289,9 @@ func TestCopyGoesThroughTheScreen(t *testing.T) {
 		t.Fatalf("%q", b.String())
 	}
 }
+
+func TestCopyWithoutATerminal(t *testing.T) {
+	a := newApp(t, 80, 24, allPlatforms...)
+	a.m.useScreen(graphics.New(nil, graphics.None, 10, 20))
+	a.run(a.m.copyText("hello"))
+}

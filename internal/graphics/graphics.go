@@ -141,6 +141,9 @@ type Screen struct {
 }
 
 func New(out io.Writer, p Protocol, cellW, cellH int) *Screen {
+	if out == nil {
+		out = io.Discard
+	}
 	s := &Screen{Proto: p, cellW: cellW, cellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
 	s.wake = sync.NewCond(&s.mu)
 	return s
