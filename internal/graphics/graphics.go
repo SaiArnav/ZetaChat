@@ -2,9 +2,8 @@
 //
 // A picture is cut into strips of one text row. A line of a frame carries a
 // tag for each strip on it, and Screen, which sits between Bubble Tea and the
-// terminal, turns tags into pictures. So a strip is sent only when its line is
-// drawn again, and drawing other text on the line wipes it: nothing is left
-// behind after scrolling, resizing or changing the screen.
+// terminal, turns tags into pictures. Screen is the only one that draws, so it
+// knows every picture on the glass: see frame.go.
 package graphics
 
 import (
@@ -100,14 +99,22 @@ type picture struct {
 	key   string
 	id    int
 	first string // sent before the first strip
+	sent  bool
+	cols  int
 	rows  []string
 	size  int
 }
 
 // Screen writes frames to the terminal and holds the prepared pictures.
 type Screen struct {
-	Proto        Protocol
-	CellW, CellH int
+	Proto Protocol
+	Log   func(format string, a ...any)
+
+	Height func() int // rows of the window now; nil = as in the frame
+
+	cellW, cellH int
+	measure      func() (w, h int) // what the system says about the cell now
+	seenW, seenH int               // what it said last
 
 	out   io.Writer
 	mu    sync.Mutex
@@ -118,10 +125,16 @@ type Screen struct {
 	limit int
 	last  int
 	drop  string // tells the terminal to forget pictures
+
+	frame  int      // number of the newest frame
+	next   Frame    // the newest frame
+	scene  string   // of what is on the glass
+	glass  []string // the rows on the glass, nil = unknown
+	placed []Placement
 }
 
 func New(out io.Writer, p Protocol, cellW, cellH int) *Screen {
-	return &Screen{Proto: p, CellW: cellW, CellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
+	return &Screen{Proto: p, cellW: cellW, cellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
 }
 
 // Forget drops the pictures whose key starts like this.
@@ -141,7 +154,8 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 	if s.Proto == None || cols < 1 || rows < 1 || s.Ready(key) {
 		return nil
 	}
-	w, h := cols*s.CellW, rows*s.CellH
+	cellW, cellH := s.Cell()
+	w, h := cols*cellW, rows*cellH
 	pic, ok := im.(*image.RGBA)
 	if !ok || pic.Rect != image.Rect(0, 0, w, h) {
 		pic = image.NewRGBA(image.Rect(0, 0, w, h))
@@ -149,7 +163,7 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 	}
 	s.mu.Lock()
 	s.last++
-	p := &picture{key: key, id: s.last}
+	p := &picture{key: key, id: s.last, cols: cols}
 	s.mu.Unlock()
 
 	if s.Proto == Kitty {
@@ -164,7 +178,7 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 	g.SetLimit(max(1, runtime.NumCPU()-1))
 	for y := 0; y < rows; y++ {
 		g.Go(func() error {
-			strip := &image.RGBA{Pix: pic.Pix[y*s.CellH*pic.Stride:], Stride: pic.Stride, Rect: image.Rect(0, 0, w, s.CellH)}
+			strip := &image.RGBA{Pix: pic.Pix[y*cellH*pic.Stride:], Stride: pic.Stride, Rect: image.Rect(0, 0, w, cellH)}
 			var row string
 			switch s.Proto {
 			case Kitty:
@@ -209,8 +223,8 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.byKey[key] != nil {
-		return nil // prepared twice at the same time
+	if s.byKey[key] != nil || cellW != s.cellW || cellH != s.cellH {
+		return nil // prepared twice at the same time, or for another font size
 	}
 	s.byKey[key], s.byID[p.id] = p, p
 	s.order = append(s.order, p)
@@ -237,9 +251,10 @@ func (s *Screen) Ready(key string) bool {
 	return s.byKey[key] != nil
 }
 
-// Tag marks where one row of a picture goes; x is its first column. It is
-// empty while the picture is not ready.
-func (s *Screen) Tag(key string, row, x int) string {
+// Tag marks where one row of a picture goes; x is its first column and pane
+// the part of the screen that owns it. It is empty while the picture is not
+// ready.
+func (s *Screen) Tag(key string, row, x int, pane string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.byKey[key]
@@ -252,46 +267,7 @@ func (s *Screen) Tag(key string, row, x int) string {
 			break
 		}
 	}
-	return fmt.Sprintf("\x1b_Z%d;%d;%d\x1b\\", p.id, row, x)
+	return fmt.Sprintf("\x1b_Z%d;%d;%d;%s\x1b\\", p.id, row, x, pane)
 }
 
 const tagStart = "\x1b_Z"
-
-// Write passes a frame on, with each tag replaced by its strip.
-func (s *Screen) Write(b []byte) (int, error) {
-	s.mu.Lock()
-	drop := s.drop
-	if drop == "" && !bytes.Contains(b, []byte(tagStart)) {
-		s.mu.Unlock()
-		return s.out.Write(b)
-	}
-	s.drop = ""
-	var out bytes.Buffer
-	out.WriteString(drop)
-	rest := b
-	for {
-		i := bytes.Index(rest, []byte(tagStart))
-		if i < 0 {
-			break
-		}
-		end := bytes.Index(rest[i:], []byte("\x1b\\"))
-		if end < 0 {
-			break
-		}
-		out.Write(rest[:i])
-		var id, row, x int
-		_, err := fmt.Sscanf(string(rest[i+len(tagStart):i+end]), "%d;%d;%d", &id, &row, &x)
-		if p := s.byID[id]; err == nil && p != nil && row >= 0 && row < len(p.rows) {
-			out.WriteString(p.first)
-			p.first = ""
-			fmt.Fprintf(&out, "\x1b7\x1b[%dG%s\x1b8", x+1, p.rows[row])
-		}
-		rest = rest[i+end+2:]
-	}
-	out.Write(rest)
-	s.mu.Unlock()
-	if _, err := s.out.Write(out.Bytes()); err != nil {
-		return 0, err
-	}
-	return len(b), nil
-}

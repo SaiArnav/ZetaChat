@@ -18,6 +18,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
+	"github.com/SaiArnav/ZetaChat/internal/quiet"
 )
 
 type mediaMsg struct {
@@ -276,7 +277,7 @@ func recorder(path string) (*exec.Cmd, error) {
 	case "darwin":
 		src = []string{"-f", "avfoundation", "-i", ":default"}
 	case "windows":
-		b, _ := exec.Command(bin, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy").CombinedOutput()
+		b, _ := quiet.Command(bin, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy").CombinedOutput()
 		mic := ""
 		for _, l := range strings.Split(string(b), "\n") {
 			if p := strings.Split(l, `"`); len(p) == 3 && strings.Contains(p[2], "(audio)") && mic == "" {
@@ -289,7 +290,7 @@ func recorder(path string) (*exec.Cmd, error) {
 		src = []string{"-f", "dshow", "-i", "audio=" + mic}
 	}
 	args := append([]string{"-hide_banner", "-loglevel", "error"}, src...)
-	return exec.Command(bin, append(args, "-ac", "1", "-c:a", "libopus", "-b:a", "24k", "-application", "voip", "-y", path)...), nil
+	return quiet.Command(bin, append(args, "-ac", "1", "-c:a", "libopus", "-b:a", "24k", "-application", "voip", "-y", path)...), nil
 }
 
 func (m *Model) startRecording() tea.Cmd {

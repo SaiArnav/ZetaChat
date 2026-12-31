@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/SaiArnav/ZetaChat/internal/quiet"
 )
 
 const windowsScript = `$ErrorActionPreference='Stop'
@@ -46,7 +48,7 @@ func command(goos, title, body string, sound bool) *exec.Cmd {
 	}
 	switch goos {
 	case "windows":
-		c := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windowsScript)
+		c := quiet.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windowsScript)
 		c.Env = append(os.Environ(), "ZETA_TITLE="+title, "ZETA_BODY="+body, "ZETA_SOUND="+s)
 		return c
 	case "darwin":

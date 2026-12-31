@@ -34,9 +34,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h, m.follow = msg.Width, msg.Height, true
+		m.opt.Screen.Resized()
+		m.opt.Screen.Redraw() // the terminal has cut or moved what it showed
 	case picMsg:
 		return m.listenPics()
 	case tea.FocusMsg:
+		m.opt.Screen.Redraw() // another program may have written here meanwhile
 		m.focused, m.pet.focused = true, true
 		return tea.Batch(m.markRead(), m.here(true))
 	case tea.BlurMsg:

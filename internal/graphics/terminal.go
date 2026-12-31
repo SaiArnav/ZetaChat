@@ -24,12 +24,17 @@ func Open(in, out *os.File) Terminal {
 		reply = ask(in, out, time.Second)
 	}
 	p, w, h := Detect(os.Getenv, reply)
-	if !cellRe.MatchString(reply) {
-		if cw, ch := cellSize(out); cw > 0 {
-			w, h = cw, ch
-		}
+	cw, ch := cellSize(out)
+	if !cellRe.MatchString(reply) && cw > 0 {
+		w, h = cw, ch
 	}
-	return Terminal{out, New(out, p, w, h)}
+	s := New(out, p, w, h)
+	s.seenW, s.seenH, s.measure = cw, ch, func() (int, int) { return cellSize(out) }
+	s.Height = func() int {
+		_, h, _ := term.GetSize(out.Fd())
+		return h
+	}
+	return Terminal{out, s}
 }
 
 func ask(in, out *os.File, wait time.Duration) string {

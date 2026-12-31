@@ -101,7 +101,10 @@ func runUI(demoMode bool) error {
 	}
 	// Asks the terminal questions, so before anything else reads its answers.
 	screen := graphics.Open(os.Stdin, os.Stdout)
-	log.Printf("pictures: %v, cell %dx%d", screen.Proto, screen.CellW, screen.CellH)
+	screen.Log = log.Printf
+	defer screen.Leave()
+	cw, ch := screen.Cell()
+	log.Printf("pictures: %v, cell %dx%d", screen.Proto, cw, ch)
 	opt := tui.Options{Screen: screen.Screen, Config: cfg, Settings: set, Store: store, Adapters: adapters, Demo: demoMode, Profile: termenv.EnvColorProfile()}
 	if !demoMode {
 		opt.Notify = notify.Send
@@ -114,7 +117,7 @@ func runUI(demoMode bool) error {
 			model.Warn(w)
 		}
 	}
-	_, err = tea.NewProgram(model, tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
+	_, err = tea.NewProgram(model.OnGlass(), tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
 	return err
 }
 

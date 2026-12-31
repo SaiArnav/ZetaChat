@@ -5,10 +5,12 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 
+	"github.com/charmbracelet/x/ansi"
+	"github.com/clipperhouse/uax29/v2/graphemes"
 	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
-	"github.com/rivo/uniseg"
 )
 
 // Color is 0 for "inherit", otherwise 0x1RRGGBB.
@@ -98,6 +100,7 @@ type Canvas struct {
 	zones []Zone
 	mono  bool
 	pics  []placed
+	pane  string // what is being drawn now
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {
@@ -302,15 +305,13 @@ func eachGlyph(s string, f func(g string, w int) bool) {
 		}
 		return
 	}
-	state := -1
-	for len(s) > 0 {
-		var g string
-		g, s, _, state = uniseg.FirstGraphemeClusterInString(s, state)
-		r := []rune(g)
-		if r[0] == '\t' {
+	for it := graphemes.FromString(s); it.Next(); {
+		g := it.Value()
+		r, _ := utf8.DecodeRuneInString(g)
+		if r == '\t' {
 			g = " "
-		} else if !unicode.IsPrint(r[0]) && r[0] != '\u200d' && !newEmoji(r[0]) || r[0] == 0xfffd || unicode.Is(unicode.Bidi_Control, r[0]) {
-			continue
+		} else if !unicode.IsPrint(r) && r != '\u200d' && !newEmoji(r) || r == 0xfffd || unicode.In(r, unicode.Bidi_Control, unicode.Mn, unicode.Me) {
+			continue // also a mark without its letter: it would land on the one before
 		}
 		w := glyphWidth(g)
 		if w == 0 {
@@ -322,22 +323,27 @@ func eachGlyph(s string, f func(g string, w int) bool) {
 	}
 }
 
+// glyphWidth counts as Windows Terminal does: the parts of a character
+// together, at most two. Vowel signs that stand beside their letter count.
 func glyphWidth(g string) int {
 	if len(g) == 1 {
 		return 1
 	}
-	r := []rune(g)
-	if len(r) > 1 {
-		for _, x := range r[1:] {
-			if x == 0xfe0f || x == 0x200d || x >= 0x1f1e6 && x <= 0x1f1ff || x >= 0x1f3fb && x <= 0x1f3ff {
-				return 2 // emoji presentation, joined emoji, flags, skin tones
-			}
+	w := 0
+	for _, r := range g {
+		switch {
+		case r < 0x300:
+			w++
+		case r == 0xfe0f || newEmoji(r): // shown as an emoji
+			w += 2
+		case unicode.Is(unicode.Mc, r):
+			w++
+		case unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf):
+		default:
+			w += max(narrow.RuneWidth(r), ansi.StringWidth(string(r)))
 		}
 	}
-	if newEmoji(r[0]) {
-		return 2
-	}
-	return min(2, narrow.RuneWidth(r[0]))
+	return min(2, w)
 }
 
 // newEmoji finds emoji that this Go does not know yet and takes for
@@ -437,8 +443,13 @@ func (c *Canvas) encode(p termenv.Profile) string {
 				writeSGR(&b, cl.st, p)
 				cur, first = cl.st, false
 			}
+			if r, _ := utf8.DecodeRuneInString(cl.s); cl.wide || len(cl.s) > 4 || r >= 0x2600 {
+				jump = true
+				if cl.wide { // where it is drawn narrower, the old text would stay beside it
+					b.WriteString("  \x1b[" + strconv.Itoa(x+1) + "G")
+				}
+			}
 			b.WriteString(cl.s)
-			jump = cl.wide || len(cl.s) > 4
 		}
 		b.WriteString("\x1b[0m")
 		b.WriteString(c.strips(y))

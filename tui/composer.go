@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/rivo/uniseg"
+	"github.com/clipperhouse/uax29/v2/graphemes"
 )
 
 // editor is the text being written. cur is a byte offset between two
@@ -35,9 +35,8 @@ func (e *editor) insert(s string) {
 
 func (e *editor) before() int { // start of the character left of the cursor
 	last := e.cur
-	g := uniseg.NewGraphemes(e.text[:e.cur])
-	for g.Next() {
-		last, _ = g.Positions()
+	for g := graphemes.FromString(e.text[:e.cur]); g.Next(); {
+		last = g.Start()
 	}
 	return last
 }
@@ -46,8 +45,9 @@ func (e *editor) after() int {
 	if e.cur >= len(e.text) {
 		return len(e.text)
 	}
-	g, _, _, _ := uniseg.FirstGraphemeClusterInString(e.text[e.cur:], -1)
-	return e.cur + len(g)
+	g := graphemes.FromString(e.text[e.cur:])
+	g.Next()
+	return e.cur + g.End()
 }
 
 func (e *editor) left()  { e.cur = e.before() }
@@ -110,9 +110,9 @@ func (e *editor) lines(w int) []span {
 	for _, para := range strings.SplitAfter(e.text, "\n") {
 		body := strings.TrimSuffix(para, "\n")
 		from, n, brk := 0, 0, -1
-		g := uniseg.NewGraphemes(body)
+		g := graphemes.FromString(body)
 		for g.Next() {
-			a, b := g.Positions()
+			a, b := g.Start(), g.End()
 			gw := width(body[a:b])
 			if n+gw > w {
 				to := a

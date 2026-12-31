@@ -2,6 +2,7 @@ package graphics
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"strings"
@@ -62,21 +63,24 @@ func gradient(w, h int) image.Image {
 	return im
 }
 
+// draw shows rows as Bubble Tea would pass them on.
+func draw(s *Screen, rows ...string) {
+	_, _ = s.Write([]byte("\x1b[H" + s.Show(Frame{W: 80, H: len(rows), Scene: "x", Rows: rows}) + "\x1b[K\x1b[1;H"))
+}
+
 func TestSixelStripsAreOneRowHighAndRightColours(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, Sixel, 10, 20)
 	if err := s.Prepare("p", gradient(400, 300), 30, 12); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Write([]byte("abc" + s.Tag("p", 5, 2))); err != nil {
-		t.Fatal(err)
+	draw(s, "abc"+s.Tag("p", 5, 2, "p"))
+	_, seq, ok := strings.Cut(out.String(), "abc\x1b[1;3H")
+	seq, _, end := strings.Cut(seq, "\x1b\\")
+	if !ok || !end || !strings.HasPrefix(seq, "\x1bP") {
+		t.Fatalf("%.60q", out.String())
 	}
-	got := out.String()
-	pre := "abc\x1b7\x1b[3G"
-	if !strings.HasPrefix(got, pre+"\x1bP") || !strings.HasSuffix(got, "\x1b\\\x1b8") {
-		t.Fatalf("%.60q", got)
-	}
-	seq := strings.TrimSuffix(strings.TrimPrefix(got, "abc\x1b7\x1b[3G"), "\x1b8")
+	seq += "\x1b\\"
 	var im image.Image
 	err := sixel.NewDecoder(strings.NewReader(seq)).Decode(&im)
 	if err != nil {
@@ -96,7 +100,7 @@ func TestKittyIsSentOnceThenPlacedAsText(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, Kitty, 10, 20)
 	_ = s.Prepare("p", gradient(100, 100), 4, 2)
-	_, _ = s.Write([]byte(s.Tag("p", 0, 0) + "\n" + s.Tag("p", 1, 0)))
+	draw(s, s.Tag("p", 0, 0, "p"), s.Tag("p", 1, 0, "p"))
 	if n := strings.Count(out.String(), "U=1"); n != 1 {
 		t.Fatalf("sent %d times", n)
 	}
@@ -104,7 +108,7 @@ func TestKittyIsSentOnceThenPlacedAsText(t *testing.T) {
 		t.Fatalf("%d cells", n)
 	}
 	out.Reset()
-	_, _ = s.Write([]byte(s.Tag("p", 1, 0)))
+	draw(s, "text", s.Tag("p", 0, 0, "p"))
 	if strings.Contains(out.String(), "\x1b_G") || strings.Count(out.String(), "\U0010EEEE") != 4 {
 		t.Fatalf("%q", out.String())
 	}
@@ -114,34 +118,88 @@ func TestITermStrip(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, ITerm2, 10, 20)
 	_ = s.Prepare("p", gradient(100, 100), 4, 2)
-	_, _ = s.Write([]byte(s.Tag("p", 1, 7)))
-	for _, want := range []string{"\x1b[8G\x1b]1337;File=", "width=4", "height=1", "inline=1", "preserveAspectRatio=0"} {
+	draw(s, s.Tag("p", 1, 7, "p"))
+	for _, want := range []string{"\x1b[1;8H\x1b]1337;File=", "width=4", "height=1", "inline=1", "preserveAspectRatio=0"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in %.120q", want, out.String())
 		}
 	}
 }
 
-func TestWriterKeepsOtherBytesAndDropsUnknownTags(t *testing.T) {
+func TestWriterPassesOtherBytesOn(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, Sixel, 10, 20)
-	in := "\x1b[1mhi\x1b[0m \x1b_Z99;0;0\x1b\\there"
+	in := "\x1b[?1049h\x1b[2J"
 	n, err := s.Write([]byte(in))
-	if err != nil || n != len(in) {
-		t.Fatalf("n=%d err=%v", n, err)
+	if err != nil || n != len(in) || out.String() != in {
+		t.Fatalf("n=%d err=%v %q", n, err, out.String())
 	}
-	if out.String() != "\x1b[1mhi\x1b[0m there" {
+}
+
+func TestUnknownTagsAreLeftOut(t *testing.T) {
+	var out bytes.Buffer
+	draw(New(&out, Sixel, 10, 20), "hi\x1b_Z99;0;0;p\x1b\\")
+	if strings.Contains(out.String(), "_Z") || !strings.Contains(out.String(), "hi") {
 		t.Fatalf("%q", out.String())
 	}
 }
 
-// Bubble Tea measures and cuts lines: a tag must have no width and survive.
-func TestTagSurvivesTruncation(t *testing.T) {
+// Bubble Tea measures and cuts lines: the mark must have no width and survive.
+func TestMarkSurvivesTruncation(t *testing.T) {
+	m := New(&bytes.Buffer{}, Sixel, 10, 20).Show(Frame{Rows: []string{"x"}})
+	if ansi.StringWidth(m) != 0 || ansi.Truncate(m, 10, "") != m {
+		t.Fatalf("%q", ansi.Truncate(m, 10, ""))
+	}
+}
+
+// Line feeds and wrapping are what scrolls a screen.
+func TestFramesCannotScroll(t *testing.T) {
+	var out bytes.Buffer
+	s := New(&out, None, 10, 20)
+	draw(s, "one", "two")
+	if strings.ContainsAny(out.String(), "\n\r") || !strings.Contains(out.String(), "\x1b[?7l") {
+		t.Fatalf("%q", out.String())
+	}
+	out.Reset()
+	draw(s, "one", "2")
+	if got := out.String(); !strings.Contains(got, "\x1b[2;1H2") {
+		t.Fatalf("%q", got)
+	}
+	out.Reset()
+	draw(s, "one", "2")
+	if out.Len() > 0 {
+		t.Fatalf("nothing changed, but: %q", out.String())
+	}
+}
+
+func TestLogSaysWhatIsPutAndCleared(t *testing.T) {
+	var log strings.Builder
 	s := New(&bytes.Buffer{}, Sixel, 10, 20)
-	_ = s.Prepare("p", gradient(20, 20), 2, 2)
-	line := "0123456789" + s.Tag("p", 1, 0)
-	if ansi.StringWidth(line) != 10 || ansi.Truncate(line, 10, "") != line {
-		t.Fatalf("%q", ansi.Truncate(line, 10, ""))
+	s.Log = func(f string, a ...any) { fmt.Fprintf(&log, f+"\n", a...) }
+	_ = s.Prepare("p", gradient(100, 100), 4, 2)
+	draw(s, "a", s.Tag("p", 0, 3, "list"), s.Tag("p", 1, 3, "list"))
+	draw(s, "a", "b", "c")
+	for _, want := range []string{"frame 1 80x3", "sixel: 1 on the glass; put [#4001:list@3,1+4x2]", "frame 2", "0 on the glass; put []; cleared [#4001:list@3,1+4x2]"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("no %q in\n%s", want, log.String())
+		}
+	}
+}
+
+func TestAnotherFontSizeMakesPicturesAnew(t *testing.T) {
+	s := New(&bytes.Buffer{}, Sixel, 10, 20)
+	w, h := 10, 20
+	s.seenW, s.seenH, s.measure = w, h, func() (int, int) { return w, h }
+	_ = s.Prepare("p", gradient(100, 100), 4, 2)
+	if s.Resized() || !s.Ready("p") {
+		t.Fatal("nothing has changed")
+	}
+	w, h = 14, 28
+	if !s.Resized() || s.Ready("p") {
+		t.Fatal("pictures of the old size are kept")
+	}
+	if cw, ch := s.Cell(); cw != 14 || ch != 28 {
+		t.Fatal(cw, ch)
 	}
 }
 
@@ -150,10 +208,10 @@ func TestOldPicturesAreForgotten(t *testing.T) {
 	s := New(&out, Kitty, 10, 20)
 	for _, k := range []string{"a", "b", "c", "d"} {
 		_ = s.Prepare(k, gradient(100, 100), 4, 2)
-		_, _ = s.Write([]byte(s.Tag(k, 0, 0)))
+		draw(s, s.Tag(k, 0, 0, "p"))
 		s.limit = s.size * 5 / 2 / len(s.order) // room for two
 	}
-	if s.Ready("a") || !s.Ready("d") || s.Tag("a", 0, 0) != "" {
+	if s.Ready("a") || !s.Ready("d") || s.Tag("a", 0, 0, "p") != "" {
 		t.Fatal("the oldest is still there, or the newest is not")
 	}
 	if !strings.Contains(out.String(), "a=d") {

@@ -82,7 +82,7 @@ func TestViewerUsesTheFullFile(t *testing.T) {
 func TestViewerSendsRealPictureAndErasesIt(t *testing.T) {
 	a, out := viewing(t, graphics.Sixel)
 	a.wait("picture", func() bool { return strings.Contains(a.m.View(), "\x1b_Z") })
-	_, _ = a.m.opt.Screen.Write([]byte(a.m.View()))
+	_, _ = a.m.opt.Screen.Write([]byte(a.m.OnGlass().View()))
 	if !strings.Contains(out.String(), "\x1bP") {
 		t.Fatal("no sixel was sent")
 	}

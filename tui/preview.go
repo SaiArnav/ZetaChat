@@ -42,12 +42,12 @@ func (m *Model) previewSize(a core.Attachment, maxCols, maxRows int) (cols, rows
 			w, h = 1, 1
 		}
 	}
-	s := m.opt.Screen
+	cw, ch := m.opt.Screen.Cell()
 	cols = maxCols
-	rows = (cols*s.CellW*h + w*s.CellH/2) / (w * s.CellH)
+	rows = (cols*cw*h + w*ch/2) / (w * ch)
 	if rows > maxRows {
 		rows = maxRows
-		cols = (rows*s.CellH*w + h*s.CellW/2) / (h * s.CellW)
+		cols = (rows*ch*w + h*cw/2) / (h * cw)
 	}
 	return max(minCols, min(cols, maxCols)), max(minRows, rows)
 }
@@ -73,7 +73,8 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 	if m.photos.failed(key) {
 		return nil
 	}
-	aspect := float64(cols*m.opt.Screen.CellW) / float64(rows*m.opt.Screen.CellH)
+	cw, ch := m.opt.Screen.Cell()
+	aspect := float64(cols*cw) / float64(rows*ch)
 	return &preview{l: m.photos, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
 		im, err := m.loadPreview(src, q)
 		if err != nil {

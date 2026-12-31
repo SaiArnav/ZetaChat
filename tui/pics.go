@@ -134,7 +134,8 @@ func (l *loader) work() {
 			}
 			small = shape(2*j.cols, 2*j.rows)
 			if l.screen.Proto != graphics.None {
-				_ = l.screen.Prepare(j.key, shape(j.cols*l.screen.CellW, j.rows*l.screen.CellH), j.cols, j.rows)
+				cw, ch := l.screen.Cell()
+				_ = l.screen.Prepare(j.key, shape(j.cols*cw, j.rows*ch), j.cols, j.rows)
 			}
 		}
 		l.mu.Lock()
@@ -194,6 +195,7 @@ type placed struct {
 	screen *graphics.Screen
 	key    string
 	r      Rect
+	pane   string // the part of the screen that owns it
 }
 
 // place shows a picture in r: blocks now, the real thing where the terminal
@@ -205,7 +207,7 @@ func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGB
 	if c.mono || !s.Ready(key) {
 		return
 	}
-	c.pics = append(c.pics, placed{s, key, r})
+	c.pics = append(c.pics, placed{s, key, r, c.pane})
 	for y := r.Y; y < min(r.Y+r.H, c.H-1); y++ { // the last row would scroll
 		for x := r.X; x < r.X+r.W; x++ {
 			if p := c.at(x, y); p != nil {
@@ -227,7 +229,7 @@ func (c *Canvas) strips(y int) string {
 			whole = c.cells[y*c.W+x].pic == i+1
 		}
 		if whole {
-			out += p.screen.Tag(p.key, y-p.r.Y, p.r.X)
+			out += p.screen.Tag(p.key, y-p.r.Y, p.r.X, p.pane)
 		}
 	}
 	return out

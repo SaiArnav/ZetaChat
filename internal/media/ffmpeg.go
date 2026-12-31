@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 	"time"
+
+	"github.com/SaiArnav/ZetaChat/internal/quiet"
 )
 
 // VideoThumb grabs a small JPEG from a video with ffmpeg. Without ffmpeg it
@@ -36,7 +38,7 @@ func VideoPoster(path string, width int) []byte {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "-v", "error", "-protocol_whitelist", "file", "-f", format, "-i", "file:"+path,
+	out, err := quiet.CommandContext(ctx, bin, "-v", "error", "-protocol_whitelist", "file", "-f", format, "-i", "file:"+path,
 		"-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", width), "-f", "mjpeg", "-").Output()
 	if err != nil {
 		return nil

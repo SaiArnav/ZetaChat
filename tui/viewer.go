@@ -132,11 +132,12 @@ func (m *Model) drawViewer(c *Canvas) {
 	v, t, s := m.view, m.theme, m.opt.Screen
 	c.fill(c.all(), t.Bg)
 	r := Rect{1, 1, c.W - 2, c.H - 2}
-	pw, ph := r.W*s.CellW, r.H*s.CellH
+	cw, ch := s.Cell()
+	pw, ph := r.W*cw, r.H*ch
 	part := v.crop(pw, ph)
 	k := min(float64(pw)/float64(part.Dx()), float64(ph)/float64(part.Dy()))
-	cols := min(r.W, max(1, int(float64(part.Dx())*k/float64(s.CellW)+.5)))
-	rows := min(r.H, max(1, int(float64(part.Dy())*k/float64(s.CellH)+.5)))
+	cols := min(r.W, max(1, int(float64(part.Dx())*k/float64(cw)+.5)))
+	rows := min(r.H, max(1, int(float64(part.Dy())*k/float64(ch)+.5)))
 
 	key := fmt.Sprintf("view|%s|%v|%dx%d", v.path, part, cols, rows)
 	im, _ := m.pics.need(picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) { return v.img, part, nil }})

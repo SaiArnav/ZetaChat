@@ -61,10 +61,12 @@ func (m *Model) draw() *Canvas {
 		return c
 	}
 	if m.view != nil {
+		c.pane = "viewer"
 		m.drawViewer(c)
 		m.drawFooter(c)
 	}
 	if m.pop != nil {
+		c.pane = "popup"
 		m.drawPopup(c)
 	}
 	return c
@@ -83,12 +85,14 @@ func (m *Model) drawScreen() *Canvas {
 		return c
 	}
 	if m.home {
+		c.pane = "home"
 		t.skin.home(c, Rect{0, 1, m.w, m.h - 2}, m.homeView())
 		m.drawHeader(c)
 		m.drawFooter(c)
 		return c
 	}
 	if m.link != nil {
+		c.pane = "link"
 		m.drawLink(c)
 		m.drawHeader(c)
 		m.drawFooter(c)
@@ -105,6 +109,7 @@ func (m *Model) drawScreen() *Canvas {
 		v.sub, v.subGood = m.chatStatus(ch)
 		v.reply, _, _ = m.banner()
 	}
+	c.pane = "chrome"
 	t.skin.chrome(c, g, v)
 	m.drawHeader(c)
 	if g.List.W > 0 {
@@ -120,12 +125,15 @@ func (m *Model) drawScreen() *Canvas {
 				c.text(r.X+1+n, r.Y, " ", Style{BG: t.Accent, Mark: true})
 			}
 		}
+		c.pane = "list"
 		m.drawList(c, g.List)
 	}
 	if g.mainBox.W > 0 {
+		c.pane = "messages"
 		m.drawMain(c, g)
 	}
 	if g.Info.W > 0 {
+		c.pane = "info"
 		m.drawInfo(c, g.Info)
 	}
 	if m.open != nil && m.petVisible() {

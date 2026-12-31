@@ -2,6 +2,35 @@
 
 All work goes straight to `main`: small commits, tests first, no force-push, no pull request.
 
+## Phase of 2026-12-31: stuck picture, round logos, hard testing (current)
+
+Labels: Verified live = seen with a real account; Tested with fakes = tests
+and a real terminal with pretend services; Known broken.
+
+### 1. The stuck picture
+
+- [x] Root cause, tested with fakes: Bubble Tea measured some rows as narrower
+  than Windows Terminal does (`1️⃣` with a newer emoji such as `🫩` in one
+  message). The row wrapped, the page scrolled, a message covered the header,
+  and Bubble Tea never repaired rows that it thought unchanged. Not seen on the
+  owner's computer yet, so another trigger is possible; these ways to the same
+  picture are closed too: a window that gets smaller while a frame is on its
+  way, and PowerShell/ffmpeg writing to our console on Windows.
+- [x] Fix: `internal/graphics/frame.go` alone draws. Rows have absolute places,
+  no wrapping, no line feeds; each picture has an owner and is in the log
+  (`pictures:` lines). `internal/vt` is a terminal for tests that behaves like
+  Windows Terminal; `TestNothingStaysOnTheGlass` plays random sequences on it.
+- [x] Widths of new emoji, joined Hindi letters and their vowel signs.
+- [ ] Look at it live on Windows.
+
+### 2. Round logos
+
+- [ ] Not started.
+
+### 3. Hard testing
+
+- [ ] Not started, except the random test above.
+
 ## Checklist (resume here)
 
 Rules: do the phases in order, push after every green step, fix red CI before anything else, update
