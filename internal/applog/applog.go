@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync"
 )
 
@@ -43,8 +44,8 @@ func Setup(dataDir string) io.Writer {
 		return writer
 	}
 	file = f
-	writer = f
-	log.SetOutput(f)
+	writer = clean{f}
+	log.SetOutput(writer)
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
 	return writer
 }
@@ -54,4 +55,31 @@ func Writer() io.Writer {
 	mu.Lock()
 	defer mu.Unlock()
 	return writer
+}
+
+// clean keeps out what a log must not hold, whoever writes it: the libraries
+// put telephone numbers and addresses that open a file into their warnings.
+type clean struct{ w io.Writer }
+
+var private = []struct {
+	re *regexp.Regexp
+	to string
+}{
+	{regexp.MustCompile(`(https?://[^\s/"?]+)[^\s"]*`), "$1/…"},
+	{regexp.MustCompile(`[\w-]{20,}\.[\w-]{5,}\.[\w-]{20,}`), "[token]"},
+	{regexp.MustCompile(`(?i)\b[0-9a-f]{24,}\b`), "[id]"},
+	{regexp.MustCompile(`\+[0-9][0-9 ()-]{6,}[0-9]`), "[number]"},
+	{regexp.MustCompile(`[0-9]{8,}`), "[number]"},
+	{regexp.MustCompile(`[\x00-\x08\x0b-\x1f\x7f]`), "?"},
+}
+
+func (c clean) Write(b []byte) (int, error) {
+	out := b
+	for _, p := range private {
+		out = p.re.ReplaceAll(out, []byte(p.to))
+	}
+	if _, err := c.w.Write(out); err != nil {
+		return 0, err
+	}
+	return len(b), nil
 }
