@@ -102,7 +102,7 @@ ac0a27|  ▗▟  ▙▖      PN   File:   Theme: Ledger dark                    
 27c7ce| Discord      BC   You:    Theme: Frame light                                                               ▐▀▀▀▘▝▀▀▀▌  
 685dbe|            ▝▜  ▛▘         Theme: Sukuna                                                        ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 c7cf6d|            ▗▟  ▙▖ Flat                                                                                                 
-a776e0|              F4   Boile  30 entries   enter chooses   esc closes                                                       
+a776e0|              F4   Boile  31 entries   enter chooses   esc closes                                                       
 a9f544|            ▝▜  ▛▘                                                                                                      
 4d09e8|  « hide                                                                                                                
 8bb2cd|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

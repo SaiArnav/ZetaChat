@@ -24,11 +24,24 @@ var (
 
 var bolt = []pt{{.37, -.74}, {-.25, .09}, {.01, .09}, {-.37, .74}, {.25, -.09}, {-.01, -.09}}
 
-// Mark draws the logo in the middle of w by h pixels, clear around it. A cursed
-// one is all blood and fire.
-func Mark(w, h int, cursed bool) *image.RGBA {
-	ember, tide := ember, tide
-	if cursed {
+// Mood is which colours the mark has.
+type Mood int
+
+const (
+	Plain  Mood = iota
+	Cursed      // blood and fire
+	Void        // deep space
+)
+
+// Mark draws the logo in the middle of w by h pixels, clear around it.
+func Mark(w, h int, mood Mood) *image.RGBA {
+	ember, tide, spark := ember, tide, spark
+	switch mood {
+	case Void:
+		ember = shade{color.RGBA{0x6f, 0xe0, 0xff, 255}, color.RGBA{0x3d, 0x6b, 0xff, 255}}
+		tide = shade{color.RGBA{0x4a, 0x2f, 0xd0, 255}, color.RGBA{0xb0, 0x5c, 0xff, 255}}
+		spark = shade{color.RGBA{255, 255, 255, 255}, color.RGBA{0xbf, 0xe6, 0xff, 255}}
+	case Cursed:
 		ember = shade{color.RGBA{0xff, 0x2a, 0x2a, 255}, color.RGBA{0xff, 0x9a, 0x3d, 255}}
 		tide = shade{color.RGBA{0x7a, 0x06, 0x18, 255}, color.RGBA{0xe0, 0x16, 0x2b, 255}}
 	}

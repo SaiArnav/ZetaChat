@@ -101,6 +101,9 @@ type Model struct {
 
 	theme *Theme
 	pet   *pet
+	stage stage
+	reels reels
+	slots [2]slot
 	w, h  int
 
 	home    bool
@@ -185,6 +188,8 @@ func New(o Options) *Model {
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
 		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{}, faceShown: map[string]string{},
 	}
+	m.reels.began, m.reels.rested = map[string]time.Duration{}, map[string]bool{}
+	m.stage.last = o.Now()
 	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)
 	go m.runJobs()
@@ -225,7 +230,7 @@ func (m *Model) applySettings() {
 		}
 	}
 	p := m.pet
-	p.on, p.bubbles, p.still = s.Pet.On, s.Pet.Bubbles, s.ReducedMotion
+	p.on, p.bubbles, p.still, p.calm, p.stands = s.Pet.On, s.Pet.Bubbles, s.Animation == "off", s.Animation == "reduced", m.theme.Domain != nil
 }
 
 func (m *Model) keyOf(c core.Chat) chatKey { return chatKey{Platform: c.Platform, ChatID: c.ID} }

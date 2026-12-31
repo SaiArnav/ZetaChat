@@ -453,6 +453,9 @@ func drawHome(c *Canvas, r Rect, v homeView) {
 			if b.Y+b.H > bottom {
 				break
 			}
+			if t.Domain != nil {
+				c.fill(Rect{b.X, b.Y, b.W + 1, b.H}, t.Surface)
+			}
 			c.within(b, func() {
 				rv.face.draw(c, Rect{b.X, b.Y, 4, 2}, t)
 				c.sign(b.X+5, b.Y, rv.chat.Platform, t)
@@ -491,6 +494,8 @@ func (c *Canvas) card(b Rect, sel bool, t *Theme) {
 	default:
 		if sel {
 			c.fill(b.inset(1, 1), t.Raised)
+		} else if t.Domain != nil { // calm ground for signs and words
+			c.fill(b.inset(1, 1), t.Surface)
 		}
 		c.box(b, line, "", Style{})
 	}
@@ -523,7 +528,7 @@ func (c *Canvas) bar(r Rect, t *Theme) {
 		return
 	}
 	still := *c.fire // photos stand beside it
-	still.phase = 7
+	still.phase, still.more = restPhase, 0
 	old := c.fire
 	c.fire = &still
 	c.flameV(r.X, r.Y, r.H, false, true)

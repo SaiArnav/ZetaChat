@@ -93,10 +93,11 @@ func TestSettingsScreen(t *testing.T) {
 	a.choosing("Others see that I read")
 	a.keys("esc")
 	a.choosing("Look")
-	a.choosing("Reduced motion")
+	a.choosing("Animation")
+	a.choosing("Animation")
 	a.keys("esc")
 	s := onDisk(t, p)
-	if s.Notify.On || s.Notify.QuietFrom != "22:00" || s.Notify.QuietTo != "07:00" || s.Privacy.ReadReceipts || !s.ReducedMotion || !a.m.pet.still {
+	if s.Notify.On || s.Notify.QuietFrom != "22:00" || s.Notify.QuietTo != "07:00" || s.Privacy.ReadReceipts || s.Animation != "off" || !a.m.pet.still {
 		t.Fatalf("%+v", s)
 	}
 	a.choosing("Notifications")

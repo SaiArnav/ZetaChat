@@ -174,7 +174,8 @@ func gifFrames(r io.Reader) int {
 	return frames
 }
 
-func fit(w, h, max int) (int, int) {
+// Fit makes w by h smaller, so that no side is longer than max.
+func Fit(w, h, max int) (int, int) {
 	if w <= max && h <= max {
 		return w, h
 	}
@@ -218,7 +219,7 @@ func scale(by xdraw.Scaler, im image.Image, part image.Rectangle, w, h int, on c
 }
 
 func thumbnail(im image.Image) []byte {
-	w, h := fit(im.Bounds().Dx(), im.Bounds().Dy(), 100)
+	w, h := Fit(im.Bounds().Dx(), im.Bounds().Dy(), 100)
 	var b bytes.Buffer
 	if jpeg.Encode(&b, Scale(im, w, h), &jpeg.Options{Quality: 60}) != nil {
 		return nil
@@ -257,7 +258,7 @@ func JPEG(path string, max int) (data []byte, w, h int, err error) {
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	w, h = fit(im.Bounds().Dx(), im.Bounds().Dy(), max)
+	w, h = Fit(im.Bounds().Dx(), im.Bounds().Dy(), max)
 	var b bytes.Buffer
 	small := Scale(im, w, h)
 	// JPEG has no transparency; on white it looks as it did in a chat.
@@ -418,7 +419,7 @@ func Portrait(path string, side int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	w, h := fit(im.Bounds().Dx(), im.Bounds().Dy(), side)
+	w, h := Fit(im.Bounds().Dx(), im.Bounds().Dy(), side)
 	return portrait(im, im.Bounds(), w, h)
 }
 

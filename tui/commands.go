@@ -81,9 +81,9 @@ func (m *Model) commands() []choice {
 		out = append(out, choice{label: "Theme: " + l.String(), on: l == m.looks(), run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
 	}
 	if m.set.Pet.On {
-		add("Hide Pinch the crab", "", func() tea.Cmd { cmd, _ := m.slash("/pet off"); return cmd })
+		add("Hide the mascot", "", func() tea.Cmd { cmd, _ := m.slash("/pet off"); return cmd })
 	} else {
-		add("Show Pinch the crab", "", func() tea.Cmd { cmd, _ := m.slash("/pet on"); return cmd })
+		add("Show the mascot", "", func() tea.Cmd { cmd, _ := m.slash("/pet on"); return cmd })
 	}
 	add("All keys", m.key("help"), m.openHelp)
 	add("About ZetaChat", "", m.openAbout)

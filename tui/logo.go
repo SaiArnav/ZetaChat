@@ -123,7 +123,7 @@ func (c *Canvas) logo(x, y int, p core.Platform, size Rect, t *Theme) {
 // mark is ZetaChat's own.
 func (c *Canvas) mark(r Rect, t *Theme) {
 	c.disc(r, "mark"+t.Name[:1], "", 0, t, func(w, h int, _, _ color.RGBA, _ bool) *image.RGBA {
-		im := badge.Mark(w, h, t.Border == BorderFire)
+		im := badge.Mark(w, h, badge.Mood(max(0, t.Border-BorderFire+1)))
 		if c.mono { // its shape in one colour
 			for i := 0; i < len(im.Pix); i += 4 {
 				copy(im.Pix[i:], []uint8{im.Pix[i+3], im.Pix[i+3], im.Pix[i+3]})
@@ -149,7 +149,7 @@ func (c *Canvas) initials(r Rect, name string, sign core.Platform, t *Theme) boo
 		eachGlyph(s, func(g string, _ int) bool { drawn = g; return false })
 	}
 	var make func(w, h int, disc, ink color.RGBA, simple bool) *image.RGBA
-	if _, ok := badge.Initials(drawn, 8, 8, color.RGBA{}, color.RGBA{}); ok {
+	if badge.Can(drawn) {
 		make = func(w, h int, disc, ink color.RGBA, blocks bool) *image.RGBA {
 			im, _ := badge.Initials(drawn, w, h, disc, ink)
 			if sign != "" && !blocks {

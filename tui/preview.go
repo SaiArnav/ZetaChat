@@ -21,6 +21,10 @@ type preview struct {
 	picJob
 	l     *loader
 	shown map[string]string // the key last seen, by the one without a colour
+
+	m      *Model // only for a picture that may move
+	chosen bool   // its message is selected
+	find   func() string
 }
 
 func (p *preview) draw(c *Canvas, x, y int) {
@@ -37,7 +41,11 @@ func (p *preview) draw(c *Canvas, x, y int) {
 		j.key = p.shown[j.base]
 		im = p.l.old(j.key)
 	}
-	c.place(p.l.screen, j.key, Rect{x, y, p.cols, p.rows}, im)
+	r := Rect{x, y, p.cols, p.rows}
+	if im != nil && p.moving(c, r, j) {
+		return
+	}
+	c.place(p.l.screen, j.key, r, im)
 }
 
 const (
@@ -88,13 +96,17 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 	}
 	cw, ch := m.opt.Screen.Cell()
 	aspect := float64(cols*cw) / float64(rows*ch)
-	return &preview{l: m.photos, shown: m.faceShown, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
+	p := &preview{l: m.photos, shown: m.faceShown, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
 		im, err := m.loadPreview(src, q)
 		if err != nil {
 			return nil, image.Rectangle{}, err
 		}
 		return im, centre(im.Bounds(), aspect), nil
 	}}}
+	if moves(a) {
+		p.m, p.find = m, func() string { return m.fullFile(q) }
+	}
+	return p
 }
 
 // centre is the largest part of r with this shape, from its middle.
@@ -115,18 +127,25 @@ func (m *Model) mediaPath(q core.Message) string {
 	return filepath.Join(m.store.MediaDir(), fmt.Sprintf("%x-%s", sum[:6], mediaName(q.Attachments[0])))
 }
 
+// still is the first picture of a file. Some moving stickers have no other way
+// to be seen.
+func still(path string) (image.Image, error) {
+	im, err := media.Decode(path)
+	if err != nil {
+		if c, e := media.ReadClip(path, 512, 2); e == nil {
+			return c.Frames[0], nil
+		}
+	}
+	return im, err
+}
+
 // loadPreview runs beside the interface. The full file comes first, then what
 // was kept before, then the service.
 func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, error) {
 	a := q.Attachments[0]
-	full := m.stored(a)
-	if full == "" {
-		if _, err := os.Stat(m.mediaPath(q)); err == nil {
-			full = m.mediaPath(q)
-		}
-	}
+	full := m.fullFile(q)
 	if full != "" && a.Kind != core.KindVideo {
-		if im, err := media.Decode(full); err == nil {
+		if im, err := still(full); err == nil {
 			return im, nil
 		}
 	}
@@ -158,7 +177,7 @@ func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, er
 		}
 		return nil, err
 	}
-	im, err := media.Decode(part)
+	im, err := still(part)
 	if err != nil {
 		return nil, err
 	}

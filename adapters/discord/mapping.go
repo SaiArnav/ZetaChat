@@ -106,15 +106,14 @@ func (a *Adapter) message(s *discordgo.Session, m *discordgo.Message) core.Messa
 		out.Attachments = append(out.Attachments, attachment(f))
 	}
 	for _, st := range body.StickerItems {
-		if st.FormatType == discordgo.StickerFormatTypeLottie {
-			out.Text = strings.TrimSpace(out.Text + "\nSticker: " + st.Name) // not a picture
-			continue
+		ext, typ := "png", "image/png"
+		switch st.FormatType {
+		case discordgo.StickerFormatTypeLottie:
+			ext, typ = "json", "application/json"
+		case discordgo.StickerFormatTypeGIF:
+			ext, typ = "gif", "image/gif"
 		}
-		ext := "png"
-		if st.FormatType == discordgo.StickerFormatTypeGIF {
-			ext = "gif"
-		}
-		out.Attachments = append(out.Attachments, core.Attachment{ID: st.ID, Kind: core.KindSticker, FileName: st.Name + "." + ext, MimeType: "image/" + ext, Ref: "sticker"})
+		out.Attachments = append(out.Attachments, core.Attachment{ID: st.ID, Kind: core.KindSticker, FileName: st.Name + "." + ext, MimeType: typ, Ref: "sticker"})
 	}
 	if q := m.ReferencedMessage; q != nil && !out.Forwarded {
 		out.ReplyTo = &core.Quote{ID: q.ID, Sender: a.user(q.Author, nick(s, guild, q)).DisplayName, Text: a.words(s, guild, q, nil)}

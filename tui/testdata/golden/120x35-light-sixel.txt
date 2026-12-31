@@ -102,7 +102,7 @@ ac4569|  ▙▖  ▗▟    ▛▘  ▝▜ Book    Theme: Frame dark             
 8bcf83| Discord      BC   You:    Theme: Frame light                                                               ▌▀▀▀▘▝▀▀▀▐  
 0c084a|            ▙▖  ▗▟         Theme: Sukuna                                                        ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 f256a1|            ▛▘  ▝▜ Flat                                                                                                 
-171697|              F4   Boile  30 entries   enter chooses   esc closes                                                       
+171697|              F4   Boile  31 entries   enter chooses   esc closes                                                       
 3dce43|            ▙▖  ▗▟                                                                                                      
 9ac79e|  « hide                                                                                                                
 6d288e|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

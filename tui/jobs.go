@@ -283,8 +283,10 @@ func (m *Model) animate() tea.Cmd {
 		m.pet.home = m.home
 		d = m.pet.next(now)
 	}
-	if m.burning() && (d == 0 || d > fireStep) {
-		d = fireStep
+	for _, n := range []time.Duration{m.nextStage(), m.nextReel()} {
+		if n > 0 && (d == 0 || n < d) {
+			d = n
+		}
 	}
 	if d == 0 || m.tickAt.After(now) && !m.tickAt.After(now.Add(d+10*time.Millisecond)) {
 		return nil

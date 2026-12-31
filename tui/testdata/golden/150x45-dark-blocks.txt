@@ -122,15 +122,15 @@ ca35dd|    D       ▝▜  W▌                        Theme: Ledger dark
 ec6348| Discord      BC   You: chapter 9 by Fr   Theme: Frame dark                                                                                           
 906d7a|            ▝▜  W▌                        Theme: Frame light                                                                                          
 fd378b|            ▗▟  ▙▖ Flat 4B                Theme: Sukuna                                                                                               
-6aad78|              F4   Boiler is fixed now    Hide Pinch the crab                                                                                         
-0fd905|            ▝▜  T▌                        All keys                                                          ?                                         
-d4d972|            ▗▟  ▙▖ Sam Ortiz              About ZetaChat                                                                                              
-0595ff|              SO   You: Thank you!        Home screen                                                  ctrl+g                                         
-7a990a|            ▝▜  T▌                        Quit                                                         ctrl+c  rby                                    
-5fe1fd|            ▗▟  ▙▖ Hostel Lena                                                                                 ▐▙▌                                    
-c91e75|              HL   Two beds are free     enter chooses   esc closes                                            ▄▙▖                                    
-567763|            ▝▜  W▌                                                                                             ▀▀▌                                    
-5cbe86|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
+0fca1b|              F4   Boiler is fixed now    Theme: Gojo                                                                                                 
+d01c79|            ▝▜  T▌                        Hide the mascot                                                                                             
+f3f05f|            ▗▟  ▙▖ Sam Ortiz              All keys                                                          ?                                         
+10f3d0|              SO   You: Thank you!        About ZetaChat                                                                                              
+54e6f5|            ▝▜  T▌                        Home screen                                                  ctrl+g  rby                                    
+a4adef|            ▗▟  ▙▖ Hostel Lena            Quit                                                         ctrl+c  ▐▙▌                                    
+5c938a|              HL   Two beds are free                                                                           ▄▙▖                                    
+0d2113|            ▝▜  W▌                       enter chooses   esc closes                                            ▀▀▌                                    
+76a7a7|            ▗▟  ▙▖ Climbing muted                                                                              ▄▀▄▄▄                                  
 229152|              C    Mina: Tuesday at 7?            Write a message                                                                                     
 110346|            ▝▜  W▌                                                                                                                                    
 655313|                                                                                                                                                      

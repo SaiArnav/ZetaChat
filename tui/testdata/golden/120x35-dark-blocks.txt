@@ -102,7 +102,7 @@ a2cf1f|    D       ▝▜  W▌         Theme: Ledger light                     
 8abdad| Discord      BC   You:    Theme: Frame light                                                               ▐▀▀▀▘▝▀▀▀▌  
 a191dd|            ▝▜  W▌         Theme: Sukuna                                                        ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 746e35|            ▗▟  ▙▖ Flat                                                                                                 
-1706e2|              F4   Boile  30 entries   enter chooses   esc closes                                                       
+1706e2|              F4   Boile  31 entries   enter chooses   esc closes                                                       
 b79494|            ▝▜  T▌                                                                                                      
 4d09e8|  « hide                                                                                                                
 8bb2cd|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

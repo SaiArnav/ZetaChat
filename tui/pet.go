@@ -8,6 +8,17 @@ import (
 	"github.com/charmbracelet/harmonica"
 )
 
+// petCry is what it says when it is poked.
+func (m *Model) petCry() string {
+	switch m.theme.Name {
+	case cursed:
+		return "you dare?"
+	case limitless:
+		return "too slow!"
+	}
+	return "squeak!"
+}
+
 type petState int
 
 // In order of strength: a stronger state interrupts a weaker one.
@@ -42,7 +53,9 @@ type pet struct {
 	home    bool // on the home screen, where it only blinks
 	on      bool
 	bubbles bool
-	still   bool // reduced motion
+	still   bool // no animation
+	calm    bool // only when something happens
+	stands  bool // a figure in place of the crab: it does not walk or hop
 	focused bool
 	offline bool
 
@@ -85,7 +98,7 @@ func (p *pet) event(s petState, say string, now time.Time) {
 	if fresh {
 		p.since = now
 	}
-	if !p.still {
+	if !p.still && !p.stands {
 		switch s {
 		case petMessage, petPeer:
 			p.hopVel = 34
@@ -133,7 +146,7 @@ func (p *pet) advance(now time.Time) {
 		return
 	}
 	for ; now.Sub(p.clock) >= petStep; p.clock = p.clock.Add(petStep) {
-		if p.state == petIdle && !p.home && !p.clock.Before(p.nextWalk) {
+		if p.state == petIdle && !p.home && !p.calm && !p.stands && !p.clock.Before(p.nextWalk) {
 			p.nextWalk = p.clock.Add(walkEvery)
 			if p.target == 0 {
 				p.target = 10
@@ -173,7 +186,7 @@ func (p *pet) next(now time.Time) time.Duration {
 	case petAsleep:
 		wait = time.Second
 	}
-	if p.home && p.state == petIdle { // here it only blinks
+	if (p.home || p.stands) && p.state == petIdle { // here it only blinks
 		const step = time.Second / 6
 		into := now.Sub(p.since) % (24 * step)
 		if wait = 22*step - into; wait <= 0 {
@@ -189,7 +202,10 @@ func (p *pet) next(now time.Time) time.Duration {
 	if d := p.sayUntil.Sub(now); d > 0 {
 		wait = min(wait, d)
 	}
-	if p.still { // only wake up to end a state or a bubble
+	if p.stands && (p.state == petTyping || p.state >= petPeer) { // its face stays, see nextStage
+		wait = max(petStep, p.until.Sub(now))
+	}
+	if p.still || p.calm && (p.state == petIdle || p.state == petAsleep || p.state == petOffline) { // only wake up to end a state or a bubble
 		wait = 0
 		for _, t := range []time.Time{p.until, p.sayUntil} {
 			if d := t.Sub(now); d > 0 && (wait == 0 || d < wait) {
@@ -202,7 +218,7 @@ func (p *pet) next(now time.Time) time.Duration {
 
 func (p *pet) pose(now time.Time) pose {
 	n := int(now.Sub(p.since) / (time.Second / 6))
-	if p.still {
+	if p.still || p.calm && p.state == petIdle {
 		n = 0
 	}
 	const stand, left, right = ".D.D..D.D.", ".D....D...", "...D....D."
@@ -281,7 +297,7 @@ func (p *pet) drawPerched(c *Canvas, body, border Rect, t *Theme, now time.Time)
 	if f.up == 0 && off == 0 {
 		for i := range f.legs {
 			if f.legs[i] != '.' {
-				q := t.crab()['D']
+				q := crabColours['D']
 				c.pixel(r.X+i, border.Y*2, rgb(uint32(q.R)<<16|uint32(q.G)<<8|uint32(q.B)))
 			}
 		}
@@ -359,7 +375,7 @@ func freeCol(c *Canvas, x, y, w, h int) bool {
 			}
 			cl := &c.cells[j*c.W+i]
 			if j == y+h-1 {
-				if cl.s != " " && cl.s != "─" && !strings.Contains(rising, cl.s) {
+				if cl.s != " " && cl.s != "─" && cl.s != "━" && !strings.Contains(rising, cl.s) {
 					return false
 				}
 				continue

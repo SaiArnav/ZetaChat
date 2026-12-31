@@ -13,10 +13,13 @@ The next open box is where to go on.
   question for a small file, a new connection when the one to the file's data
   centre fails, no endless wait. Tested with fakes. The owner's photo failure
   itself was never seen here; these are the causes found by reading the library
-- [ ] Moving stickers: WebP, GIF, PNG, Lottie, WebM
-- [ ] Animation full/reduced/off, still while typing and scrolling
-- [ ] Sukuna: background, figure, typing opens the domain, own photo
-- [ ] Gojo: the same
+- [x] Moving stickers (`internal/media/clip.go`, `tui/moving.go`): WebP, GIF, PNG
+  and Lottie need nothing, WebM needs ffmpeg. Three rounds, again when chosen.
+  Tested with fakes
+- [x] Animation full/reduced/off, still while typing and scrolling (`tui/domain.go`)
+- [x] Sukuna and Gojo: own art (`internal/figure`), background, figure, typing
+  opens the domain, own photo at `~/.zetachat/sukuna.png` or `gojo.png`
+- [ ] The two domains: look at every size, last critique, numbers
 - [ ] Bug hunt: every screen, theme, size; bursts, offline, restart
 - [ ] Security audit
 - [ ] Official route: research, documents, wording in the app

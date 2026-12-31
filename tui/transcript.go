@@ -279,6 +279,9 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		}})
 		if cv.preview != nil {
 			out[len(out)-1].msg.pic = cv.preview(*m, cv.picW, cv.picH)
+			if p := out[len(out)-1].msg.pic; p != nil {
+				p.chosen = cv.picked == i
+			}
 		}
 		if cv.model != nil && cv.chat.IsGroup && !m.Out {
 			out[len(out)-1].msg.face = &face{m: cv.model, plat: m.Platform, id: m.Sender.ID, name: out[len(out)-1].msg.name()}

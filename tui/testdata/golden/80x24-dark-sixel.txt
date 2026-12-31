@@ -69,7 +69,7 @@ cccf2c| ▟T    Go to Telegram                                                  
 d72a62| ▜     Go to WhatsApp                                                         ┃ 
 9988f8|▄▄▄▄   Go to Local                                                          ▄▄▄▄
 0fe88a|                                                                                
-c3a403|      30 entries   enter chooses   esc closes                                   
+c3a403|      31 entries   enter chooses   esc closes                                   
 ead8f3|                                                                                
 ead8f3|                                                                                
 8c31af|  enter send   alt+enter new line   up messages   ctrl+o file                   

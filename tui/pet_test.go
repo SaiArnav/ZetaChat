@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,7 +55,7 @@ func petCovers(t *testing.T, size [2]int) {
 						with := a.m.draw()
 						border := a.m.regions().Border
 						for i, cl := range plain.cells {
-							if cl.s == " " || i/plain.W == border.Y {
+							if cl.s == " " || i/plain.W == border.Y || night(name) && strings.Contains(sceneBlocks, cl.s) {
 								continue
 							}
 							if with.cells[i] != cl {
@@ -83,7 +84,11 @@ func TestPetTakesNoSpace(t *testing.T) {
 		for _, z := range a.m.canvas.zones {
 			if z.ID == "pet" {
 				shown = true
-				if z.Y+z.H-1 != with.Border.Y || z.W > 10 || z.H > 4 {
+				if night(name) {
+					if z.Y+z.H != with.Border.Y || z.W > 18 || z.H > 8 {
+						t.Errorf("%s: figure at %v, border row %d", name, z.Rect, with.Border.Y)
+					}
+				} else if z.Y+z.H-1 != with.Border.Y || z.W > 10 || z.H > 4 {
 					t.Errorf("%s: crab at %v, border row %d", name, z.Rect, with.Border.Y)
 				}
 			}

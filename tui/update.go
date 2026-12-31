@@ -52,6 +52,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tickMsg:
 		if msg.gen == m.tickGen {
 			m.tickAt = time.Time{}
+			m.tick()
 		}
 	case heartbeatMsg:
 		if now := m.now(); now.Sub(m.facesTried) > 5*time.Minute {
@@ -64,8 +65,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return heartbeat()
 	case tea.KeyMsg:
+		m.touch()
 		return m.onKey(msg)
 	case tea.MouseMsg:
+		if msg.Button != tea.MouseButtonNone {
+			m.touch()
+		}
 		return m.onMouse(msg)
 
 	case incomingMsg:
@@ -382,6 +387,7 @@ func (m *Model) send() tea.Cmd {
 	m.reload()
 	cv.scroll, cv.newCount = 0, 0
 	m.follow = true
+	m.release()
 	return tea.Batch(m.sendTyping(false), m.deliver())
 }
 

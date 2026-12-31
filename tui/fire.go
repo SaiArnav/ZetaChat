@@ -6,42 +6,52 @@ import (
 )
 
 // The Sukuna theme: every edge burns. Flames are block characters on the
-// cells where other themes draw a line, so they move nothing.
+// cells where other themes draw a line, so they move nothing. In the Gojo
+// theme light runs along the lines instead.
 const (
-	cursed   = "sukuna"
-	fireStep = 170 * time.Millisecond
+	cursed    = "sukuna"
+	limitless = "gojo"
+	fireStep  = 500 * time.Millisecond
+)
+
+var (
+	fireHeat = []Color{rgb(0x4a0710), rgb(0x8c0f1d), rgb(0xd3122a), rgb(0xff4a1c), rgb(0xff8a33), rgb(0xffc870)}
+	voidHeat = []Color{rgb(0x232c78), rgb(0x3446b8), rgb(0x4d6bff), rgb(0x8a63ff), rgb(0x6fd0ff), rgb(0xe2f4ff)}
 )
 
 // flames is the fire of one frame: what burns depends only on the place and
 // on the phase, so any frame can be drawn again and checked.
 type flames struct {
 	phase float64
-	calm  Color // edges in this colour burn low
+	heat  []Color
+	void  bool
+	more  float64 // 0 to 1, while someone types
+	calm  Color   // edges in this colour burn low
 }
 
 // heat is the colour of a flame, from its tip (0) to its heart (1).
-func heat(v float64) Color {
-	all := []Color{rgb(0x4a0710), rgb(0x8c0f1d), rgb(0xd3122a), rgb(0xff4a1c), rgb(0xff8a33), rgb(0xffc870)}
+func (f *flames) at(v float64) Color {
+	all := f.heat
 	n := math.Round(max(0, min(1, v))*15) / 3 // 16 steps: neighbours often share one
 	i := min(4, int(n))
 	return mix(all[i], all[i+1], n-float64(i))
 }
 
-// flames of this moment, nil in the other themes. They stand still without
-// focus and with reduced motion.
+// restPhase is how flames look that do not move.
+const restPhase = 7
+
+// fire of this moment, nil in the other themes. It moves with the stage, so it
+// stands still without focus, with less animation and while someone is busy.
 func (m *Model) fire() *flames {
-	if m.theme.Border != BorderFire {
+	d := m.theme.Domain
+	if d == nil {
 		return nil
 	}
-	if !m.burning() {
-		return &flames{7, m.theme.Faint}
+	f := &flames{phase: restPhase, heat: d.heat, void: m.theme.Border == BorderVoid, calm: m.theme.Faint, more: math.Round(m.levelNow()) / maxLevel}
+	if m.set.Animation == "full" {
+		f.phase += float64(m.stage.at / fireStep % 100_000)
 	}
-	return &flames{float64(m.now().UnixMilli() / fireStep.Milliseconds() % 100_000), m.theme.Faint}
-}
-
-// burning: are there flames on the screen that move?
-func (m *Model) burning() bool {
-	return m.theme.Border == BorderFire && m.focused && !m.set.ReducedMotion && m.w >= minW && m.h >= minH
+	return f
 }
 
 func lattice(x, y int) float64 {
@@ -78,11 +88,21 @@ func eighths(of string, n int) string { return string([]rune(of)[max(0, min(8, n
 
 // flameH is a line of fire. A calm one is for parts without the focus.
 func (c *Canvas) flameH(x, y, w int, hot bool) {
+	f := *c.fire
+	if !hot {
+		f.phase = restPhase
+	}
 	for i := x; i < x+w; i++ {
-		v := c.fire.tongue(i, y)
-		n, col := 1+int(v*4), heat(v*.5)
+		if f.void {
+			g, st := f.light(i, y, hot)
+			c.put(i, y, g[0], 1, st)
+			continue
+		}
+		v := f.tongue(i, y)
+		n, col := 1+int(v*4), f.at(v*.5)
 		if hot {
-			n, col = 1+int(v*7), heat(.15+v*.85)
+			v = min(1, v+.4*f.more)
+			n, col = 1+int(v*7), f.at(.15+v*.85)
 		}
 		c.put(i, y, eighths(rising, n), 1, Style{FG: col})
 	}
@@ -90,11 +110,21 @@ func (c *Canvas) flameH(x, y, w int, hot bool) {
 
 // flameV climbs a side; the fire comes from the outer edge.
 func (c *Canvas) flameV(x, y, h int, right, hot bool) {
+	f := *c.fire
+	if !hot {
+		f.phase = restPhase
+	}
 	for j := y; j < y+h; j++ {
-		v := noise(float64(j)*.5+c.fire.phase*.4, float64(x)*3.7)*.7 + noise(float64(j)*1.4+c.fire.phase*.9, float64(x)*1.3)*.3
-		n, col := 1+int(v*3), heat(v*.5)
+		if f.void {
+			g, st := f.light(x, j, hot)
+			c.put(x, j, g[1], 1, st)
+			continue
+		}
+		v := noise(float64(j)*.5+f.phase*.4, float64(x)*3.7)*.7 + noise(float64(j)*1.4+f.phase*.9, float64(x)*1.3)*.3
+		n, col := 1+int(v*3), f.at(v*.5)
 		if hot {
-			n, col = 1+int(v*5), heat(.15+v*.85)
+			v = min(1, v+.4*f.more)
+			n, col = 1+int(v*5), f.at(.15+v*.85)
 		}
 		g := eighths(sideways, n)
 		if right { // there are only two of these
@@ -107,16 +137,37 @@ func (c *Canvas) flameV(x, y, h int, right, hot bool) {
 	c.cuts = append(c.cuts, x, x+1) // what is beside it is not sent again
 }
 
+// light is one piece of a line in the void: where a wave of light is, the line
+// is thick and bright. The first is for a line across, the second for one up.
+func (f *flames) light(x, y int, hot bool) ([2]string, Style) {
+	v := noise(float64(x)*.11-f.phase*.35, float64(y)*.23+f.phase*.2)
+	if !hot {
+		return [2]string{"─", "│"}, Style{FG: f.at(v * .3)}
+	}
+	v = min(1, v*v*1.35+.12+.35*f.more)
+	if v > .55 {
+		return [2]string{"━", "┃"}, Style{FG: f.at(v)}
+	}
+	return [2]string{"─", "│"}, Style{FG: f.at(v)}
+}
+
 func (c *Canvas) flameBox(r Rect, hot bool) {
 	c.flameH(r.X, r.Y, r.W, hot)
 	c.flameV(r.X, r.Y+1, r.H-2, false, hot)
 	c.flameV(r.X+r.W-1, r.Y+1, r.H-2, true, hot)
 	c.flameH(r.X, r.Y+r.H-1, r.W, hot)
+	if c.fire.void {
+		for i, g := range []rune("╭╮╰╯") {
+			x, y := r.X+i%2*(r.W-1), r.Y+i/2*(r.H-1)
+			_, st := c.fire.light(x, y, hot)
+			c.put(x, y, string(g), 1, st)
+		}
+	}
 }
 
-// blaze burns on the lowest rows of r that are free, around the crab.
+// blaze burns on the lowest rows of r that are free, around the figure.
 func (c *Canvas) blaze(r Rect, t *Theme) {
-	if c.fire == nil || c.mono {
+	if c.fire == nil || c.mono || c.fire.void {
 		return
 	}
 	var pet Rect
@@ -142,7 +193,7 @@ func (c *Canvas) blaze(r Rect, t *Theme) {
 			if p == nil || n <= 0 || p.s != " " || p.st.BG != t.Bg || p.pic != 0 {
 				continue
 			}
-			col := heat(.1 + float64(n)/22 - float64(j)*.12)
+			col := c.fire.at(.1 + float64(n)/22 - float64(j)*.12)
 			c.put(x, r.Y+r.H-1-j, eighths(rising, n), 1, Style{FG: col})
 		}
 	}

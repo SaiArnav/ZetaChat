@@ -36,7 +36,7 @@ func TestSpritesAreRectangles(t *testing.T) {
 // The crab has its own colours, and they must stand out from each theme.
 func TestCrabStandsOut(t *testing.T) {
 	eachTheme(func(th *Theme) {
-		q := th.crab()['O']
+		q := crabColours['O']
 		if n := contrast(rgb(uint32(q.R)<<16|uint32(q.G)<<8|uint32(q.B)), th.Bg); n < 2.5 {
 			t.Errorf("%s %s: %.1f", th.Name, th.Mode, n)
 		}

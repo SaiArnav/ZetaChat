@@ -436,7 +436,7 @@ func TestHistoryIsTranslated(t *testing.T) {
 	for _, x := range ms[3].Attachments {
 		kinds = append(kinds, x.Kind)
 	}
-	if !slices.Equal(kinds, []core.AttachmentKind{core.KindPhoto, core.KindVideo, core.KindVoice, core.KindSticker}) || ms[3].Text != "Sticker: dance" {
+	if !slices.Equal(kinds, []core.AttachmentKind{core.KindPhoto, core.KindVideo, core.KindVoice, core.KindSticker, core.KindSticker}) || ms[3].Text != "" || ms[3].Attachments[4].MimeType != "application/json" {
 		t.Errorf("attachments = %v, text %q", kinds, ms[3].Text)
 	}
 	if r := ms[4].Reactions; len(r) != 2 || r[0] != (core.Reaction{Emoji: "👍", Count: 2, Mine: true}) || r[1].Emoji != ":fish:" {

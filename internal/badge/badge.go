@@ -88,6 +88,16 @@ var bold = sync.OnceValue(func() *sfnt.Font {
 	return f
 })
 
+// Can says whether the font has all these letters.
+func Can(s string) bool {
+	for _, r := range s {
+		if i, err := bold().GlyphIndex(nil, r); err != nil || i == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // Initials makes a disc with letters. ok is false for letters that the font
 // does not have.
 func Initials(s string, w, h int, disc, ink color.RGBA) (im *image.RGBA, ok bool) {
@@ -96,10 +106,8 @@ func Initials(s string, w, h int, disc, ink color.RGBA) (im *image.RGBA, ok bool
 	if len([]rune(s)) > 1 {
 		size = d * super * .4
 	}
-	for _, r := range s {
-		if i, err := bold().GlyphIndex(nil, r); err != nil || i == 0 {
-			return nil, false
-		}
+	if !Can(s) {
+		return nil, false
 	}
 	face, err := opentype.NewFace(bold(), &opentype.FaceOptions{Size: size, DPI: 72})
 	if err != nil {

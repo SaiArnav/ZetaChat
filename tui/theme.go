@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/SaiArnav/ZetaChat/internal/figure"
 	"math"
 
 	"github.com/SaiArnav/ZetaChat/core"
@@ -14,12 +15,15 @@ const (
 	BorderLine                // ledger: thin lines
 	BorderRound               // frame: rounded boxes
 	BorderFire                // sukuna: flames, see fire.go
+	BorderVoid                // gojo: lines of light, see fire.go
 )
 
 // Theme is everything that makes one look: lines, corners and colours,
 // named by meaning. Nothing outside this file and the pixel art spells out a
 // colour. Where things are is in skin.go, the same for all.
 type Theme struct {
+	accentWord Color   // see accentText
+	Domain     *Domain // the two themes with a scene of their own
 	Name, Mode string
 	Light      bool
 	Border     Border
@@ -55,8 +59,10 @@ var palettes = map[[2]string]palette{
 	{"frame", "light"}:  {bg: 0xf1f8f5, surface: 0xf1f8f5, raised: 0xe2efea, sel: 0xc9e4da, bar: 0xf1f8f5, text: 0x10302a, muted: 0x4b6f66, faint: 0x9dbdb3, accent: 0x0a7a55, good: 0x0a7a55, warn: 0x8f5a00, link: 0x0b62b0, mine: 0xc3e6d8, theirs: 0xffffff},
 }
 
-// The one theme without a light side.
+// The two themes without a light side.
 var cursedPalette = palette{bg: 0x0b0406, surface: 0x12060a, raised: 0x1d080d, sel: 0x4a0b17, bar: 0x2b060d, text: 0xffe9e0, muted: 0xc48a86, faint: 0x7a1a26, accent: 0xff4030, good: 0xffb066, warn: 0xffd166, link: 0xffa58f, mine: 0x560d1a, theirs: 0x1f0a10}
+
+var voidPalette = palette{bg: 0x05060f, surface: 0x0b0d20, raised: 0x141837, sel: 0x26347a, bar: 0x0d1134, text: 0xeaf1ff, muted: 0x95a5d6, faint: 0x3d4a94, accent: 0x7cc4ff, good: 0x7df0e0, warn: 0xffd37a, link: 0xbba8ff, mine: 0x232c78, theirs: 0x12173a}
 
 var accents = map[string][2]Color{ // dark, light
 	"krill":  {rgb(0xff8fa3), rgb(0xc92f55)},
@@ -87,6 +93,8 @@ func newTheme(name, mode, accent string) *Theme {
 	p, ok := palettes[[2]string{name, mode}]
 	if name == cursed {
 		p, mode, light = cursedPalette, "dark", false
+	} else if name == limitless {
+		p, mode, light = voidPalette, "dark", false
 	} else if !ok {
 		name = "aurora"
 		p = palettes[[2]string{name, mode}]
@@ -97,7 +105,14 @@ func newTheme(name, mode, accent string) *Theme {
 		Text: rgb(p.text), Faint: rgb(p.faint), Mine: plane(p.mine), Theirs: plane(p.theirs),
 		Avatars: []Color{rgb(0x3f73b5), rgb(0x1a7f74), rgb(0x9a559e), rgb(0xb0582f), rgb(0x5d7833), rgb(0x6266c2), rgb(0xb04468), rgb(0x2f7d9b)},
 	}
-	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound, cursed: BorderFire}[name]
+	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound, cursed: BorderFire, limitless: BorderVoid}[name]
+	if night(name) {
+		t.Domain = &Domain{Kind: figure.King, heat: fireHeat}
+		if name == limitless {
+			t.Domain = &Domain{Kind: figure.Void, heat: voidHeat}
+			t.Avatars = []Color{rgb(0x3446b8), rgb(0x6a3fb5), rgb(0x1d6f9c), rgb(0x8a3f9e), rgb(0x2a5fc0), rgb(0x5a4fc8), rgb(0x1f7a86), rgb(0x7a4a8f)}
+		}
+	}
 	if name == cursed {
 		t.Avatars = []Color{rgb(0x8f1d2c), rgb(0xa8371b), rgb(0x7a1f4b), rgb(0x99501f), rgb(0x6b1616), rgb(0x9c2f5a), rgb(0x7d3a14), rgb(0x5c2350)}
 	}
@@ -120,6 +135,20 @@ func newTheme(name, mode, accent string) *Theme {
 	t.word = map[core.Platform]Color{}
 	for k := range badges {
 		t.word[k] = read(brand(k))
+	}
+	t.accentWord = t.accentText()
+	if t.Domain != nil {
+		t.Domain.word = t.Muted
+		for _, c := range []Color{t.Good, t.Warn, t.Link, t.Bad, t.accentText()} {
+			if luminance(c) < luminance(t.Domain.word) {
+				t.Domain.word = c
+			}
+		}
+		for _, c := range t.word {
+			if luminance(c) < luminance(t.Domain.word) {
+				t.Domain.word = c
+			}
+		}
 	}
 	return t
 }
@@ -158,6 +187,9 @@ func contrast(a, b Color) float64 {
 
 // accentText is the accent for words; the plain accent is for fills and marks.
 func (t *Theme) accentText() Color {
+	if t.accentWord != 0 {
+		return t.accentWord
+	}
 	return readable(t.Accent, t.Text, []Color{t.Bg, t.Surface, t.Raised, t.Sel, t.Bar, t.Mine, t.Theirs})
 }
 

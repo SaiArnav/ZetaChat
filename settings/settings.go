@@ -44,19 +44,19 @@ type Panes struct {
 }
 
 type Settings struct {
-	Theme         string  `json:"theme"`    // aurora, ledger, frame, sukuna
-	Mode          string  `json:"mode"`     // dark, light
-	Accent        string  `json:"accent"`   // auto = the theme's own
-	Welcomed      bool    `json:"welcomed"` // the first-run theme picker was shown
-	Icons         string  `json:"icons"`    // unicode, ascii
-	ReducedMotion bool    `json:"reduced_motion"`
-	Notify        Notify  `json:"notify"`
-	Privacy       Privacy `json:"privacy"`
-	Pet           Pet     `json:"pet"`
-	Panes         Panes   `json:"panes"`
-	Downloads     string  `json:"downloads"`
-	Photos        bool    `json:"photos"` // show pictures inside chats
-	Emoji         struct {
+	Theme     string  `json:"theme"`     // aurora, ledger, frame, sukuna, gojo
+	Mode      string  `json:"mode"`      // dark, light
+	Accent    string  `json:"accent"`    // auto = the theme's own
+	Welcomed  bool    `json:"welcomed"`  // the first-run theme picker was shown
+	Icons     string  `json:"icons"`     // unicode, ascii
+	Animation string  `json:"animation"` // full, reduced (only the figure, when something happens), off
+	Notify    Notify  `json:"notify"`
+	Privacy   Privacy `json:"privacy"`
+	Pet       Pet     `json:"pet"`
+	Panes     Panes   `json:"panes"`
+	Downloads string  `json:"downloads"`
+	Photos    bool    `json:"photos"` // show pictures inside chats
+	Emoji     struct {
 		Recent []string `json:"recent,omitempty"`
 		Tone   int      `json:"tone,omitempty"` // 1 light to 5 dark, 0 plain
 	} `json:"emoji"`
@@ -69,16 +69,21 @@ type Settings struct {
 }
 
 var (
-	Themes  = []string{"aurora", "ledger", "frame", "sukuna"}
+	Themes  = []string{"aurora", "ledger", "frame", "sukuna", "gojo"}
 	Modes   = []string{"dark", "light"}
 	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
 	Links   = []string{"off", "ask", "always"}
 	Icons   = []string{"unicode", "ascii"}
+	Moves   = []string{"full", "reduced", "off"}
 )
+
+// CalmSystem says whether the system is set to show few animations. Where the
+// user has not chosen here, that counts.
+var CalmSystem = func() bool { return false }
 
 func Default() *Settings {
 	s := &Settings{
-		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true, Photos: true,
+		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Animation: "full", Updates: true, Photos: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
 		Pet:     Pet{On: true, Bubbles: true},
@@ -94,12 +99,24 @@ func Default() *Settings {
 func Load(path string) (*Settings, error) {
 	s := Default()
 	s.path = path
+	if CalmSystem() {
+		s.Animation = "reduced"
+	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
 	}
 	if err == nil {
 		err = json.Unmarshal(b, s)
+	}
+	if err == nil { // what this was before it had three steps
+		var old struct {
+			Still     bool   `json:"reduced_motion"`
+			Animation string `json:"animation"`
+		}
+		if _ = json.Unmarshal(b, &old); old.Still && old.Animation == "" {
+			s.Animation = "off"
+		}
 	}
 	if err != nil {
 		_ = os.Rename(path, path+".broken")
@@ -123,6 +140,7 @@ func (s *Settings) repair() {
 	pick(&s.Accent, Accents, d.Accent)
 	pick(&s.Privacy.LinkPreviews, Links, d.Privacy.LinkPreviews)
 	pick(&s.Icons, Icons, d.Icons)
+	pick(&s.Animation, Moves, d.Animation)
 	for _, v := range []*string{&s.Notify.QuietFrom, &s.Notify.QuietTo} {
 		if _, err := time.Parse("15:04", *v); err != nil {
 			*v = ""

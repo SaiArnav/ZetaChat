@@ -354,6 +354,7 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 
 func (m *Model) typed() tea.Cmd {
 	m.pet.event(petTyping, "", m.now())
+	m.charge()
 	return m.sendTyping(m.edit.text != "")
 }
 
@@ -482,7 +483,7 @@ func (m *Model) click(z Zone) tea.Cmd {
 			m.pop.toTab(z.Arg)
 		}
 	case "pet":
-		m.pet.event(petPoke, "squeak!", m.now())
+		m.pet.event(petPoke, m.petCry(), m.now())
 	case "card":
 		return m.openPlatform(z.Arg)
 	case "recent":

@@ -245,6 +245,7 @@ func (m *Model) onFetched(r fetchMsg) tea.Cmd {
 		m.say(true, "The download failed: %s", exactly(r.err))
 		return nil
 	}
+	m.reels.again()
 	return m.update(r.res)
 }
 

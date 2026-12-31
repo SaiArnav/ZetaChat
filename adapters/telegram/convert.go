@@ -213,6 +213,10 @@ func ext(mimeType string) string {
 		return ".mp4"
 	case "image/webp":
 		return ".webp"
+	case "application/x-tgsticker":
+		return ".tgs"
+	case "video/webm":
+		return ".webm"
 	case "image/jpeg":
 		return ".jpg"
 	case "image/png":

@@ -14,7 +14,7 @@ func titleCase(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 type look struct{ theme, mode string }
 
 // night: these themes have no light side.
-func night(theme string) bool { return theme == cursed }
+func night(theme string) bool { return theme == cursed || theme == limitless }
 
 // looks is what is on the screen now.
 func (m *Model) looks() look { return look{m.theme.Name, m.theme.Mode} }
@@ -32,11 +32,11 @@ func looks() []look {
 	return out
 }
 
-var themeNotes = map[string]string{"aurora": "calm planes of colour", "ledger": "quiet lines, dense", "frame": "rounded boxes", cursed: "every edge burns"}
+var themeNotes = map[string]string{"aurora": "calm planes of colour", "ledger": "quiet lines, dense", "frame": "rounded boxes", cursed: "the burning shrine", limitless: "the endless void"}
 
 func (l look) String() string {
-	if l.theme == cursed {
-		return "Sukuna"
+	if night(l.theme) {
+		return titleCase(l.theme)
 	}
 	return titleCase(l.theme) + " " + l.mode
 }
@@ -95,7 +95,7 @@ func (m *Model) openHelp() tea.Cmd {
 				cs = append(cs, choice{label: a.what, note: a.where + "   " + m.key(a.id)})
 			}
 		}
-		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help, /about", "In the message box"}, {"pick a message", "Writing   up"}, {"poke Pinch the crab", "click it"}} {
+		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help, /about", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the mascot", "click it"}} {
 			if matches(x[0], q) {
 				cs = append(cs, choice{label: x[0], note: x[1]})
 			}
@@ -149,7 +149,7 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 	case "/pet":
 		switch w := strings.Join(f[1:], " "); {
 		case w == "poke":
-			m.pet.event(petPoke, "squeak!", m.now())
+			m.pet.event(petPoke, m.petCry(), m.now())
 		case w == "feed":
 			m.pet.event(petPoke, "yum!", m.now())
 		case w == "on" || w == "off":

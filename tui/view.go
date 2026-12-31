@@ -80,6 +80,7 @@ func (m *Model) drawScreen() *Canvas {
 	c := newCanvas(m.w, m.h, t.Bg)
 	c.mono, c.made, c.square = m.opt.Profile == termenv.Ascii, m.pics, t.Border == BorderLine
 	c.fire = m.fire()
+	m.reels.soon = 0
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()
@@ -94,11 +95,12 @@ func (m *Model) drawScreen() *Canvas {
 		drawHome(c, r, m.homeView())
 		if m.petVisible() {
 			body, ground := r.splitBottom(1)
-			m.pet.drawPerched(c, body, ground, t, m.now())
+			m.drawPet(c, body, ground)
 		}
 		c.blaze(Rect{0, m.h - 4, m.w, 3}, t)
 		m.drawHeader(c)
 		m.drawFooter(c)
+		m.drawDomain(c, m.sceneRoom(), 0, 0)
 		return c
 	}
 	if m.link != nil {
@@ -106,6 +108,7 @@ func (m *Model) drawScreen() *Canvas {
 		m.drawLink(c)
 		m.drawHeader(c)
 		m.drawFooter(c)
+		m.drawDomain(c, m.sceneRoom(), 0, 0)
 		return c
 	}
 	g := m.regions()
@@ -153,10 +156,23 @@ func (m *Model) drawScreen() *Canvas {
 	}
 	if m.open != nil && m.petVisible() {
 		c.pane = "pet"
-		m.pet.drawPerched(c, g.Body, g.Border, t, m.now())
+		m.drawPet(c, g.Body, g.Border)
 	}
 	m.drawFooter(c)
+	if g.mainBox.W > 0 {
+		x, y := heart(g)
+		m.drawDomain(c, m.sceneRoom(), x, y)
+	}
 	return c
+}
+
+// drawPet: the crab, or the figure of the theme.
+func (m *Model) drawPet(c *Canvas, body, ground Rect) {
+	if m.theme.Domain != nil {
+		m.drawFigure(c, body, ground)
+		return
+	}
+	m.pet.drawPerched(c, body, ground, m.theme, m.now())
 }
 
 func (m *Model) drawMain(c *Canvas, g Regions) {

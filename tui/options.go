@@ -83,9 +83,9 @@ func (m *Model) openLook(back func()) tea.Cmd {
 		return []choice{
 			{label: "Theme", note: m.looks().String(), run: func() tea.Cmd { return m.openThemes(func() { m.openLook(back) }) }},
 			m.line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
-			m.toggle("Pinch the crab", &s.Pet.On),
-			m.toggle("Pinch speaks", &s.Pet.Bubbles),
-			m.toggle("Reduced motion", &s.ReducedMotion),
+			m.line("Animation", s.Animation, func() { s.Animation = cycle(settings.Moves, s.Animation, 1) }),
+			m.toggle("Mascot", &s.Pet.On),
+			m.toggle("Mascot speaks", &s.Pet.Bubbles),
 		}
 	})
 	return nil

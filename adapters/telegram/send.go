@@ -328,7 +328,8 @@ func (a *Adapter) Preview(ctx context.Context, m core.Message, _ core.Attachment
 			if !ok {
 				return file{}
 			}
-			if d.MimeType == "image/webp" && d.Size <= autoMax { // stickers
+			moving := d.MimeType == "application/x-tgsticker" || d.MimeType == "video/webm" && media.CanVideo()
+			if (d.MimeType == "image/webp" || moving) && d.Size <= autoMax { // stickers
 				kind = core.PreviewFile
 				return documentAt(d, "")
 			}

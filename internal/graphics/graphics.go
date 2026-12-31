@@ -160,6 +160,16 @@ func (s *Screen) Forget(prefix string) {
 // Prepare turns im into strips that fill cols by rows cells. It takes time:
 // call it away from the interface.
 func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
+	return s.prepare(key, im, cols, rows, true)
+}
+
+// PrepareDrawn is Prepare for what was drawn with few colours. Without the fine
+// pattern that a photo needs it is a third of the size.
+func (s *Screen) PrepareDrawn(key string, im image.Image, cols, rows int) error {
+	return s.prepare(key, im, cols, rows, false)
+}
+
+func (s *Screen) prepare(key string, im image.Image, cols, rows int, photo bool) error {
 	if s.Proto == None || cols < 1 || rows < 1 || s.Ready(key) {
 		return nil
 	}
@@ -212,7 +222,10 @@ func (s *Screen) Prepare(key string, im image.Image, cols, rows int) error {
 				// A strip may end inside a band of six: the rest stays transparent,
 				// or it would cover the top of the next row.
 				enc := sixel.NewEncoder(&b)
-				enc.Transparent, enc.Dither = true, true
+				enc.Transparent, enc.Dither = true, photo
+				if !photo {
+					enc.Colors = 32 // in each row of cells
+				}
 				if err := enc.Encode(strip); err != nil {
 					return err
 				}

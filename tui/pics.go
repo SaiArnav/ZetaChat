@@ -37,6 +37,7 @@ type picJob struct {
 	load       func() (image.Image, image.Rectangle, error)
 	on         Color             // what is behind it; 0 = white
 	round      bool              // cut out a circle
+	drawn      bool              // by ZetaChat: few colours
 	base       string            // the key without the colour; it fails for every colour
 	over       func(*image.RGBA) // draws on the finished picture, not on the blocks
 }
@@ -147,7 +148,11 @@ func (l *loader) work() {
 				if j.over != nil {
 					j.over(p)
 				}
-				_ = l.screen.Prepare(j.key, p, j.cols, j.rows)
+				if j.drawn {
+					_ = l.screen.PrepareDrawn(j.key, p, j.cols, j.rows)
+				} else {
+					_ = l.screen.Prepare(j.key, p, j.cols, j.rows)
+				}
 			}
 		}
 		l.mu.Lock()

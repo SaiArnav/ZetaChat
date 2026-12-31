@@ -9,6 +9,15 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 )
 
+// pass lets time go by for what moves by itself, with nobody at the keys.
+func (a *app) pass(d time.Duration) {
+	a.m.stage.busyAt = time.Time{}
+	for ; d > 0; d -= sceneStep {
+		a.clock = a.clock.Add(min(d, sceneStep))
+		a.m.tick()
+	}
+}
+
 func burningApp(t *testing.T, w, h int) *app {
 	a := newApp(t, w, h, allPlatforms...)
 	a.m.setTheme(cursed, "light") // there is only one side
@@ -29,7 +38,8 @@ func TestFireMovesOnlyEdges(t *testing.T) {
 				a.open(wa, "trek")
 			}
 			one := a.m.draw()
-			a.clock = a.clock.Add(3 * fireStep)
+			a.clock = a.clock.Add(time.Minute)
+			a.pass(2 * fireStep)
 			two := a.m.draw()
 			moved := 0
 			for i := range one.cells {
@@ -38,7 +48,8 @@ func TestFireMovesOnlyEdges(t *testing.T) {
 					continue
 				}
 				moved++
-				if !strings.Contains(rising+sideways+"▐▕", x.s) || !strings.Contains(rising+sideways+"▐▕", y.s) {
+				const moving = rising + sideways + "▐▕" + sceneBlocks
+				if !strings.Contains(moving, x.s) || !strings.Contains(moving, y.s) {
 					t.Fatalf("%v home=%v: %q became %q at %d,%d", size, home, x.s, y.s, i%one.W, i/one.W)
 				}
 			}
@@ -54,7 +65,7 @@ func TestFireMovesOnlyEdges(t *testing.T) {
 
 func TestFireStandsStill(t *testing.T) {
 	for what, stop := range map[string]func(a *app){
-		"reduced motion": func(a *app) { a.m.set.ReducedMotion = true; a.m.applySettings() },
+		"reduced motion": func(a *app) { a.m.set.Animation = "reduced"; a.m.applySettings() },
 		"no focus":       func(a *app) { a.m.focused = false },
 	} {
 		a := burningApp(t, 120, 35)
@@ -68,7 +79,7 @@ func TestFireStandsStill(t *testing.T) {
 		if !slices.Equal(one.cells, a.m.draw().cells) {
 			t.Errorf("%s: it moves", what)
 		}
-		if a.m.burning() || a.m.animate() != nil {
+		if a.m.animate() != nil {
 			t.Errorf("%s: a timer runs", what)
 		}
 	}
@@ -92,7 +103,7 @@ func TestFireIsCheap(t *testing.T) {
 		}
 		most := 0
 		for range 10 {
-			g.clock = g.clock.Add(fireStep)
+			g.pass(sceneStep)
 			before, pics := g.term.Bytes, g.term.Pictures
 			g.show()
 			if n := g.term.Pictures - pics; n > 0 {

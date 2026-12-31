@@ -527,7 +527,11 @@ func (a *Adapter) Download(ctx context.Context, m core.Message, att core.Attachm
 		if att.MimeType == "image/gif" { // these live elsewhere
 			return a.fetch(ctx, "https://media.discordapp.net/stickers/"+att.ID+".gif", path)
 		}
-		return a.fetch(ctx, discordgo.EndpointCDN+"stickers/"+att.ID+".png", path)
+		ext := ".png"
+		if att.MimeType == "application/json" { // Lottie
+			ext = ".json"
+		}
+		return a.fetch(ctx, discordgo.EndpointCDN+"stickers/"+att.ID+ext, path)
 	}
 	s, err := a.session()
 	if err != nil {

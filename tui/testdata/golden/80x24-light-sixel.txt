@@ -69,7 +69,7 @@ af9697| ▖     Show chats: Groups                                              
 2f206e| ▖     Go to WhatsApp                                                         ┃ 
 2471e1|▄▄▄▄   Go to Local                                                          ▄▄▄▄
 d22505|                                                                                
-95c8d2|      30 entries   enter chooses   esc closes                                   
+95c8d2|      31 entries   enter chooses   esc closes                                   
 a9c5c6|                                                                                
 a9c5c6|                                                                                
 8e8a5f|  enter send   alt+enter new line   up messages   ctrl+o file                   
