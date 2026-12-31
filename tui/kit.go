@@ -256,9 +256,10 @@ func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
 		x, y := rnd.Intn(W), rnd.Intn(H-snow-1)
 		img[y*W+x] = t.Flake
 	}
-	pw, ph := 10, 5
+	// Smaller per Arnav (crab-v6): home crab 8x4, 7x3 on short strips.
+	pw, ph := 8, 4
 	if r.H < 9 {
-		pw, ph = 8, 4
+		pw, ph = 7, 3
 	}
 	ox := (W - pw) / 2
 	if at >= r.X {

@@ -13,8 +13,8 @@ import (
 
 // BuildStamp identifies this build in the footer/settings/log so a
 // screenshot proves which zip is running. Override at build time:
-// -ldflags "-X github.com/SaiArnav/ZetaChat/tui.BuildStamp=crab-v5"
-var BuildStamp = "crab-v5"
+// -ldflags "-X github.com/SaiArnav/ZetaChat/tui.BuildStamp=crab-v6"
+var BuildStamp = "crab-v6"
 
 var petImgCache = map[string]*image.RGBA{}
 var petImgMu sync.Mutex

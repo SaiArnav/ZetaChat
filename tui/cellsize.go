@@ -10,15 +10,17 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-// Real cell pixel size, queried from the terminal (CSI 16 t / 14 t).
-// Sixel images are sized in pixels: assuming 12x24 when the font is
-// smaller makes the image overflow its cell footprint, and Windows
-// Terminal scrolls on every repaint (huge tall columns, repeated
-// footer in crab-v4). Default stays 12x24 until a query answers.
+// Cell pixel size, queried from the terminal (CSI 16 t / 14 t).
+// Windows Terminal/ConPTY answers CSI 16 t with a FIXED 10x20
+// (SixelParser::CellSizeForLevel) whatever the font/DPI, and lays
+// Sixel images out on that 10x20 cell geometry. So 10x20 is both the
+// default and the cap for image sizing: an image sized for a larger
+// assumed cell occupies extra ConPTY cells and its cursor advance
+// scrolls the screen (tall columns, repeated footer, crab-v4/v5).
 var (
-	cellPxMu       sync.Mutex
-	cellPxW, cellPxH = 12, 24
-	cellPxQueried  bool
+	cellPxMu         sync.Mutex
+	cellPxW, cellPxH = 10, 20
+	cellPxQueried    bool
 )
 
 func SetCellPixelSize(w, h int) bool {
@@ -37,17 +39,29 @@ func CellPixelSize() (int, int, bool) {
 	return cellPxW, cellPxH, cellPxQueried
 }
 
-// footprintPx is the exact pixel size of a w x h cell footprint.
-// Height is floored to a multiple of 6: Sixel bands are 6px tall and
-// the terminal advances by whole bands, so a partial band would
-// overflow into the row below.
-func footprintPx(w, h int) (int, int) {
-	cw, ch, _ := CellPixelSize()
-	py := h * ch / 6 * 6
-	if py < 6 {
-		py = 6
+// bandPx is the pixel height of one text row's Sixel slice: the cell
+// height capped at ConPTY's 20px and floored to a 6px Sixel band, so
+// a slice never occupies more than one cell row on any terminal.
+func bandPx() int {
+	_, ch, _ := CellPixelSize()
+	if ch > 20 {
+		ch = 20
 	}
-	return w * cw, py
+	if b := ch / 6 * 6; b >= 6 {
+		return b
+	}
+	return 6
+}
+
+// footprintPx is the pixel size of a w x h cell footprint, capped at
+// ConPTY's 10x20 cell geometry (see above) so the image can never
+// overflow its cells. Height is h whole row-bands.
+func footprintPx(w, h int) (int, int) {
+	cw, _, _ := CellPixelSize()
+	if cw > 10 {
+		cw = 10
+	}
+	return w * cw, h * bandPx()
 }
 
 var (

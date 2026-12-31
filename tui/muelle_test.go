@@ -103,13 +103,14 @@ func TestPetImageAndGraphics(t *testing.T) {
 	for _, kind := range settings.Pets {
 		p := newPet(now)
 		p.kind = kind
+		// crab-v6 geometry: capped at ConPTY 10x20 cells, 18px bands.
 		img := p.image(9, 4, th, now)
-		if img.Bounds().Dx() != 108 || img.Bounds().Dy() != 96 {
+		if img.Bounds().Dx() != 90 || img.Bounds().Dy() != 72 {
 			t.Fatalf("%s image %v", kind, img.Bounds())
 		}
 		solid := 0
-		for y := 0; y < 96; y++ {
-			for x := 0; x < 108; x++ {
+		for y := 0; y < 72; y++ {
+			for x := 0; x < 90; x++ {
 				if img.RGBAAt(x, y).A > 128 {
 					solid++
 				}

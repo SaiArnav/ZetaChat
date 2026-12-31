@@ -2,9 +2,6 @@ package tui
 
 import (
 	"bytes"
-	"hash/fnv"
-	"sync"
-	"time"
 	"encoding/base64"
 	"fmt"
 	"image"
@@ -123,114 +120,57 @@ func (c *Canvas) graphic(r Rect, img *image.RGBA, proto string, clear Rect, bg C
 	c.graphics = append(c.graphics, graphic{r, img, proto, clear, bg})
 }
 
-// Graphics redraw cache: re-emitting every Sixel image every frame
-// made Windows Terminal scroll and stack images (crab-v4). Unchanged
-// graphics are skipped for a short window; the periodic re-emit
-// covers frames Bubble Tea throttled away and text repaints that
-// erased part of an image.
-type emittedGraphic struct {
-	hash uint64
-	at   time.Time
-	g    graphic
-}
-
-var (
-	graphicsMu      sync.Mutex
-	graphicsEmitted = map[string]emittedGraphic{}
-	graphicsCanvas  [2]int
-)
-
-func graphicHash(c *Canvas, g graphic) uint64 {
-	h := fnv.New64a()
-	fmt.Fprintf(h, "%v|%s|%v|", g.rect, g.proto, g.img.Bounds())
-	h.Write(g.img.Pix)
-	// Underlying rows: a text repaint on those rows erases image
-	// pixels, so any change there must force a redraw.
-	for y := g.rect.Y; y < g.rect.Y+g.rect.H && y < c.H; y++ {
-		for x := 0; x < c.W; x++ {
-			cl := c.cells[y*c.W+x]
-			h.Write([]byte(cl.s))
-			fmt.Fprintf(h, "%v;", cl.st)
-		}
-	}
-	return h.Sum64()
-}
-
-func blankRect(b *strings.Builder, r Rect, bg Color) {
-	if r.W <= 0 || r.H <= 0 {
-		return
-	}
-	rr, gg, bb := bg.parts()
-	for y := r.Y; y < r.Y+r.H; y++ {
-		fmt.Fprintf(b, "\x1b[%d;%dH\x1b[48;2;%d;%d;%dm%s\x1b[0m", y+1, r.X+1, rr, gg, bb, strings.Repeat(" ", r.W))
-	}
-}
-
-// encodeGraphics appends changed images after the cell frame.
-// Cursor is saved/restored so Bubble Tea's renderer still finds it
-// at the end of the last line, Sixel scrolling is disabled
-// (DECSET 80 reset) so images never scroll the screen, and no
-// newline is emitted.
-func (c *Canvas) encodeGraphics(b *strings.Builder) {
-	now := time.Now()
-	graphicsMu.Lock()
-	if graphicsCanvas != [2]int{c.W, c.H} {
-		graphicsEmitted = map[string]emittedGraphic{}
-		graphicsCanvas = [2]int{c.W, c.H}
-	}
-	current := map[string]bool{}
-	var todo []graphic
+// Sixel graphics are emitted INLINE, sliced into one band per text
+// row, at the end of that row's line in the frame. This is the only
+// architecture that survives Windows Terminal/ConPTY + Bubble Tea:
+//
+//   - A whole-image overlay after the frame (crab-v4/v5) makes the
+//     terminal advance the cursor below the image; an image touching
+//     the bottom rows scrolls the alt screen, Bubble Tea's repaint
+//     then stacks footers and ConPTY re-emits image slices tall.
+//   - DECSDM (?80) does not save us: Windows Terminal does not
+//     implement it, and v5 sent it the wrong way (?80l is the
+//     scrolling/reset sense).
+//   - A one-row band advances the cursor exactly one row; ESC[A
+//     puts it back on the same line, so the renderer's line count
+//     and cursor model stay exact. Bands are never emitted on the
+//     last row, so the advance can never scroll.
+//   - Bubble Tea's standard renderer skips unchanged lines, so
+//     static logos are emitted once, not every frame; a row whose
+//     text changes repaints and re-emits its band, and text written
+//     over old sixel cells erases them (no ghost, no cache needed).
+func (c *Canvas) encodeRowBands(b *strings.Builder, y int) {
 	for _, g := range c.graphics {
-		key := fmt.Sprintf("%d,%d,%d,%d,%s", g.rect.X, g.rect.Y, g.rect.W, g.rect.H, g.proto)
-		current[key] = true
-		hash := graphicHash(c, g)
-		if prev, ok := graphicsEmitted[key]; ok && prev.hash == hash && now.Sub(prev.at) < 400*time.Millisecond {
+		if g.proto == "kitty" || y < g.rect.Y || y >= g.rect.Y+g.rect.H || y >= c.H-1 {
 			continue
 		}
-		graphicsEmitted[key] = emittedGraphic{hash, now, g}
-		todo = append(todo, g)
-	}
-	var removed []graphic
-	for key, prev := range graphicsEmitted {
-		if !current[key] {
-			removed = append(removed, prev.g)
-			delete(graphicsEmitted, key)
+		imgH := g.img.Bounds().Dy()
+		bandH := imgH / max(1, g.rect.H) / 6 * 6
+		if bandH < 6 {
+			continue
 		}
+		top := g.img.Bounds().Min.Y + (y-g.rect.Y)*bandH
+		band := g.img.SubImage(image.Rect(g.img.Bounds().Min.X, top, g.img.Bounds().Max.X, top+bandH))
+		fmt.Fprintf(b, "\x1b[%dG", g.rect.X+1)
+		b.WriteString(sixelImage(band.(*image.RGBA)))
+		b.WriteString("\x1b[A")
 	}
-	graphicsMu.Unlock()
-	if len(todo) == 0 && len(removed) == 0 {
-		return
-	}
-	hasSixel := false
-	for _, g := range todo {
-		if g.proto != "kitty" {
-			hasSixel = true
-		}
-	}
-	b.WriteString("\x1b7") // save cursor (end of footer line)
-	if hasSixel {
-		b.WriteString("\x1b[?80l") // Sixel no-scroll mode
-	}
-	for _, g := range removed {
-		blankRect(b, g.clear, g.bg)
-		blankRect(b, g.rect, g.bg)
-	}
-	for _, g := range todo {
-		blankRect(b, g.clear, g.bg)
-		fmt.Fprintf(b, "\x1b[%d;%dH", g.rect.Y+1, g.rect.X+1)
-		if g.proto == "kitty" {
-			b.WriteString(kittyImage(g.img, g.rect.W, g.rect.H))
-		} else {
-			b.WriteString(sixelImage(g.img))
-		}
-	}
-	if hasSixel {
-		b.WriteString("\x1b[?80h")
-	}
-	b.WriteString("\x1b8") // restore cursor for the renderer
 }
 
-func kittyImage(img *image.RGBA, cols, rows int) string {
+// encodeKitty appends Kitty-protocol images after the frame with
+// C=1 (cursor does not move) and a stable id per rect, so a repaint
+// replaces the placement instead of stacking a new one.
+func (c *Canvas) encodeKitty(b *strings.Builder) {
+	for _, g := range c.graphics {
+		if g.proto != "kitty" {
+			continue
+		}
+		fmt.Fprintf(b, "\x1b[%d;%dH", g.rect.Y+1, g.rect.X+1)
+		b.WriteString(kittyImage(g.img, g.rect.W, g.rect.H, g.rect))
+	}
+}
+
+func kittyImage(img *image.RGBA, cols, rows int, rects ...Rect) string {
 	var buf bytes.Buffer
 	if png.Encode(&buf, img) != nil {
 		return ""
@@ -244,7 +184,12 @@ func kittyImage(img *image.RGBA, cols, rows int) string {
 			more = 1
 		}
 		if i == 0 {
-			fmt.Fprintf(&b, "\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;", cols, rows, more)
+			id := 1
+			if len(rects) > 0 {
+				r := rects[0]
+				id = 1 + (r.X*131+r.Y*17+r.W*7+r.H)%100000
+			}
+			fmt.Fprintf(&b, "\x1b_Ga=T,f=100,c=%d,r=%d,C=1,i=%d,m=%d;", cols, rows, id, more)
 		} else {
 			fmt.Fprintf(&b, "\x1b_Gm=%d;", more)
 		}

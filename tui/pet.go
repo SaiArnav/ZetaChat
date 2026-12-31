@@ -242,21 +242,20 @@ func (p *pet) drawPerched(c *Canvas, body, border Rect, large bool, t *Theme, no
 		p.drawText(c, body, border, t)
 		return
 	}
-	// One step smaller than the approved preview size (11x5 -> 9x4):
-	// still clearly readable against the bigger chat box.
-	w, h := 9, 4
+	// Smaller per Arnav (crab-v6): auto 7x3, small 5x2, large 9x4.
+	w, h := 7, 3
 	switch {
 	case p.size == "small":
-		w, h = 7, 3
+		w, h = 5, 2
 	case p.size == "large" && large:
-		w, h = 11, 5
+		w, h = 9, 4
 	}
 	need := w + 2
 	x, ok := p.place(c, body, border, need, h)
 	if !ok { // peek over the border with a smaller pet
-		w, h = 7, 3
+		w, h = 5, 2
 		if x, ok = p.place(c, body, border, w+2, h); !ok {
-			w, h = 7, 3
+			w, h = 5, 2
 			if x, ok = p.place(c, body, border, w+2, h); !ok {
 				return
 			}

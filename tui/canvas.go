@@ -433,8 +433,9 @@ func (c *Canvas) encode(p termenv.Profile) string {
 			jump = cl.wide || len(cl.s) > 4
 		}
 		b.WriteString("\x1b[0m")
+		c.encodeRowBands(&b, y)
 	}
-	c.encodeGraphics(&b)
+	c.encodeKitty(&b)
 	return b.String()
 }
 
