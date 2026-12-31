@@ -277,6 +277,7 @@ func TestRecordAndSendVoice(t *testing.T) {
 			t.Fatal("sent although thrown away")
 		}
 	}
+	a.settle()
 	if m := a.lastMsg(); len(m.Attachments) != 1 || m.Attachments[0].Kind != core.KindVoice || m.Attachments[0].Seconds != 2 {
 		t.Fatalf("%+v\n%s", m, a.screen())
 	}

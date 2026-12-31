@@ -115,7 +115,7 @@ func TestMonkey(t *testing.T) {
 					_ = a.m.store.SaveMessages([]core.Message{q})
 					a.send(incomingMsg{plat: p, m: q})
 					a.clock = a.clock.Add(time.Duration(r.Intn(3)) * time.Second)
-					a.run(a.m.dropExpired())
+					a.dispatch(a.m.dropExpired()())
 					if a.m.open != nil && r.Intn(2) == 0 {
 						a.send(adMsg{a.m.openKey(), &core.Ad{ID: q.ID, Text: q.Text, Title: q.Text}})
 					}

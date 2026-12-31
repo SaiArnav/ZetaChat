@@ -139,7 +139,7 @@ func TestDisappearingMessagesGo(t *testing.T) {
 	a.m.reload()
 	a.mustShow("burn after reading")
 	a.clock = a.clock.Add(2 * time.Hour)
-	a.run(a.m.dropExpired())
+	a.dispatch(a.m.dropExpired()())
 	if s := a.screen(); strings.Contains(s, "burn after") {
 		t.Fatalf("still there:\n%s", s)
 	}
@@ -196,7 +196,7 @@ func TestListShowsWhatIsLeft(t *testing.T) {
 	_ = a.m.store.SaveMessages([]core.Message{{ID: "zx", Platform: wa, ChatID: "mum", Text: "this one stays", Timestamp: a.clock.Add(-time.Second)}, q})
 	a.run(a.m.onIncoming(incomingMsg{plat: wa, m: q}))
 	a.clock = a.clock.Add(2 * time.Hour)
-	a.run(a.m.dropExpired())
+	a.dispatch(a.m.dropExpired()())
 	if c := a.m.chat(chatKey{Platform: wa, ChatID: "mum"}); c.LastMessage == nil || c.LastMessage.Text != "this one stays" {
 		t.Fatalf("%+v", c.LastMessage)
 	}
