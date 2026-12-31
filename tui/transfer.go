@@ -239,10 +239,10 @@ func (m *Model) onFetched(r fetchMsg) tea.Cmd {
 		return nil
 	case r.err != nil:
 		if t != nil {
-			t.failed = "Not here: " + plain(r.err) + ". " + m.key("open") + " tries again"
+			t.failed = "Not here: " + exactly(r.err) + ". " + m.key("open") + " tries again"
 			m.transfers[r.key] = t
 		}
-		m.say(true, "The download failed: %v", r.err)
+		m.say(true, "The download failed: %s", exactly(r.err))
 		return nil
 	}
 	return m.update(r.res)
@@ -280,6 +280,19 @@ func plain(err error) string {
 		return "the file is no longer there"
 	}
 	return err.Error()
+}
+
+// exactly adds to plain words what the program that failed said, for whoever
+// has to find out why.
+func exactly(err error) string {
+	s, root := plain(err), err
+	for e := errors.Unwrap(root); e != nil; e = errors.Unwrap(e) {
+		root = e
+	}
+	if cause := logText(root); cause != "" && !strings.Contains(s, cause) {
+		s += " (" + cut(cause, 90) + ")"
+	}
+	return s
 }
 
 // logText is an error with everything behind it, but without what does not

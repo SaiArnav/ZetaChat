@@ -25,14 +25,18 @@ type homeView struct {
 	recent   []rowView
 }
 
-// lines breaks the line below a card's title. A name is kept in one piece, and
-// what does not fit ends in "…".
+// lines breaks the line below a card's title. A name that has no room beside
+// "Connected as" goes below it, a longer one takes both lines.
 func (k cardView) lines(w, most int) []string {
 	const as = "Connected as "
-	if name, ok := strings.CutPrefix(k.sub, as); ok && width(k.sub) > w {
-		return []string{cut(strings.TrimSpace(as), w), cut(name, w)}
+	s := k.sub
+	if name, ok := strings.CutPrefix(s, as); ok && width(s) > w {
+		if most > 1 && width(name) <= w {
+			return []string{cut(strings.TrimSpace(as), w), name}
+		}
+		s = name
 	}
-	ls := wrap(k.sub, w)
+	ls := wrap(s, w)
 	if len(ls) > most {
 		ls = append(ls[:most-1], cut(strings.Join(ls[most-1:], " "), w))
 	}

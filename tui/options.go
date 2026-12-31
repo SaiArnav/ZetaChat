@@ -65,7 +65,7 @@ func (m *Model) settingsAt(at int) tea.Cmd {
 			{label: "Privacy", note: "who sees what"},
 			{label: "Notifications", note: quiet},
 			{label: "Chats", note: "photos, panels"},
-			{label: "Look", note: look{s.Theme, s.Mode}.String()},
+			{label: "Look", note: m.looks().String()},
 			{label: "Storage", note: "downloads, space"},
 		}
 		for i, open := range []func(func()) tea.Cmd{m.openProfile, m.openPrivacy, m.openNotify, m.openChatSettings, m.openLook, m.openStorage} {
@@ -81,7 +81,7 @@ func (m *Model) openLook(back func()) tea.Cmd {
 	s := m.set
 	m.page("Look", back, func() []choice {
 		return []choice{
-			{label: "Theme", note: look{s.Theme, s.Mode}.String(), run: func() tea.Cmd { return m.openThemes(func() { m.openLook(back) }) }},
+			{label: "Theme", note: m.looks().String(), run: func() tea.Cmd { return m.openThemes(func() { m.openLook(back) }) }},
 			m.line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
 			m.toggle("Pinch the crab", &s.Pet.On),
 			m.toggle("Pinch speaks", &s.Pet.Bubbles),
@@ -250,6 +250,7 @@ func (m *Model) openSelf(p core.Platform, privacy bool) tea.Cmd {
 // editSelf changes one field and comes back to its page.
 func (m *Model) editSelf(p core.Platform, o core.SelfEditor, f *core.SelfField, pg *popup) tea.Cmd {
 	back := func() { m.show(pg) }
+	var refused func(v string, err error)
 	save := func(v string) tea.Cmd {
 		back()
 		m.say(false, "Changing %s…", strings.ToLower(f.Label))
@@ -257,7 +258,12 @@ func (m *Model) editSelf(p core.Platform, o core.SelfEditor, f *core.SelfField, 
 			ctx, cancel := context.WithTimeout(m.ctx, 90*time.Second)
 			defer cancel()
 			err := o.SetProfile(ctx, f.ID, v)
-			return laterMsg(func() tea.Cmd { return m.selfChanged(p, f, v, err) })
+			return laterMsg(func() tea.Cmd {
+				if err != nil && refused != nil && m.pop == pg { // still there: let them correct it
+					refused(v, err)
+				}
+				return m.selfChanged(p, f, v, err)
+			})
 		}
 	}
 	switch f.Kind {
@@ -295,6 +301,11 @@ func (m *Model) editSelf(p core.Platform, o core.SelfEditor, f *core.SelfField, 
 		}
 		_ = count(f.Value)
 		q.typed = count
+		refused = func(v string, err error) {
+			q.query.set(v)
+			q.empty = "Not saved: " + plain(err)
+			m.show(q)
+		}
 		q.enter = func(v string) tea.Cmd {
 			if err := f.Check(v); err != nil {
 				q.empty = "Not saved: " + err.Error()

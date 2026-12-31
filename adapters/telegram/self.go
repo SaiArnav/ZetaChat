@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 
@@ -67,6 +68,10 @@ func (a *Adapter) Profile(ctx context.Context) ([]core.SelfField, error) {
 	}
 	for _, k := range privacyKeys {
 		r, err := raw.AccountGetPrivacy(ctx, k.key)
+		if _, refused := tgerr.As(err); refused { // only this one is not shown
+			log.Printf("telegram: privacy %s: %v", k.id, err)
+			continue
+		}
 		if err != nil {
 			return nil, plain(err)
 		}

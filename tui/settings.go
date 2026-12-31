@@ -13,11 +13,17 @@ func titleCase(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 type look struct{ theme, mode string }
 
+// night: these themes have no light side.
+func night(theme string) bool { return theme == cursed }
+
+// looks is what is on the screen now.
+func (m *Model) looks() look { return look{m.theme.Name, m.theme.Mode} }
+
 func looks() []look {
 	var out []look
 	for _, t := range settings.Themes {
 		for _, md := range settings.Modes {
-			if t == cursed && md == "light" {
+			if night(t) && md == "light" {
 				continue // it is always night there
 			}
 			out = append(out, look{t, md})
@@ -38,7 +44,7 @@ func (l look) String() string {
 // openThemes shows every look at once on the real screen behind it. then, if
 // given, comes after a choice or esc.
 func (m *Model) openThemes(then func()) tea.Cmd {
-	was := look{m.set.Theme, m.set.Mode}
+	was, mode := m.looks(), m.set.Mode
 	all := looks()
 	try := func(l look) {
 		m.set.Theme, m.set.Mode = l.theme, l.mode
@@ -50,11 +56,12 @@ func (m *Model) openThemes(then func()) tea.Cmd {
 			then()
 		}
 	}
-	p := &popup{title: "Theme", low: true, sel: slices.Index(all, was), hover: func(i int) { try(all[i]) }, leave: func() { try(was); next() }}
+	p := &popup{title: "Theme", low: true, sel: slices.Index(all, was), hover: func(i int) { try(all[i]) }, leave: func() { try(was); m.set.Mode = mode; next() }}
 	p.list = func(string) []choice {
 		var cs []choice
 		for _, l := range all {
 			cs = append(cs, choice{label: l.String(), note: themeNotes[l.theme], on: l == was, run: func() tea.Cmd {
+				m.set.Mode = mode
 				m.setTheme(l.theme, l.mode)
 				next()
 				return nil
@@ -126,7 +133,7 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		if len(f) == 1 {
 			return m.openThemes(nil), true
 		}
-		l := look{m.set.Theme, m.set.Mode}
+		l := m.looks()
 		for _, w := range f[1:] {
 			switch {
 			case slices.Contains(settings.Themes, w):

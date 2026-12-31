@@ -12,8 +12,8 @@ import (
 func burningApp(t *testing.T, w, h int) *app {
 	a := newApp(t, w, h, allPlatforms...)
 	a.m.setTheme(cursed, "light") // there is only one side
-	if a.m.set.Mode != "dark" || a.m.theme.Border != BorderFire {
-		t.Fatalf("%s %s", a.m.theme.Name, a.m.set.Mode)
+	if a.m.theme.Mode != "dark" || a.m.theme.Border != BorderFire {
+		t.Fatalf("%s %s", a.m.theme.Name, a.m.theme.Mode)
 	}
 	a.m.set.Pet.On = false
 	a.m.applySettings()

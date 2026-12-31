@@ -4,9 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"log"
+	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gotd/td/telegram/downloader"
@@ -290,19 +294,19 @@ func (a *Adapter) fetch(ctx context.Context, raw *tg.Client, chatID, msgID strin
 // Download saves an attachment to path. References to files expire, so the
 // message is read again first, and once more if that was too late.
 func (a *Adapter) Download(ctx context.Context, m core.Message, _ core.Attachment, path string) error {
-	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) tg.InputFileLocationClass {
+	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) file {
 		switch md := md.(type) {
 		case *tg.MessageMediaPhoto:
 			if p, ok := md.Photo.(*tg.Photo); ok {
-				typ, _, _, _ := largest(p.Sizes)
-				return photoAt(p, typ)
+				typ, _, _, n := largest(p.Sizes)
+				return photoAt(p, typ, n)
 			}
 		case *tg.MessageMediaDocument:
 			if d, ok := md.Document.(*tg.Document); ok {
 				return documentAt(d, "")
 			}
 		}
-		return nil
+		return file{}
 	})
 	return err
 }
@@ -313,16 +317,16 @@ const autoMax = 5 << 20
 // Preview gets the smaller size that Telegram keeps of photos and videos.
 func (a *Adapter) Preview(ctx context.Context, m core.Message, _ core.Attachment, path string) (core.PreviewKind, error) {
 	kind := core.PreviewGood
-	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) tg.InputFileLocationClass {
+	err := a.get(ctx, m, path, func(md tg.MessageMediaClass) file {
 		switch md := md.(type) {
 		case *tg.MessageMediaPhoto:
 			if p, ok := md.Photo.(*tg.Photo); ok {
-				return photoAt(p, smallSize(p.Sizes))
+				return photoAt(p, smallSize(p.Sizes), 0)
 			}
 		case *tg.MessageMediaDocument:
 			d, ok := md.Document.(*tg.Document)
 			if !ok {
-				return nil
+				return file{}
 			}
 			if d.MimeType == "image/webp" && d.Size <= autoMax { // stickers
 				kind = core.PreviewFile
@@ -336,7 +340,7 @@ func (a *Adapter) Preview(ctx context.Context, m core.Message, _ core.Attachment
 				return documentAt(d, "")
 			}
 		}
-		return nil
+		return file{}
 	})
 	return kind, err
 }
@@ -354,35 +358,96 @@ func smallSize(sizes []tg.PhotoSizeClass) string {
 	return typ
 }
 
-func photoAt(p *tg.Photo, size string) tg.InputFileLocationClass {
-	return &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: size}
+func photoAt(p *tg.Photo, size string, bytes int64) file {
+	return file{dc: p.DCID, size: bytes, at: &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: size}}
 }
 
-func documentAt(d *tg.Document, size string) tg.InputFileLocationClass {
-	return &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference, ThumbSize: size}
+func documentAt(d *tg.Document, size string) file {
+	n := d.Size
+	if size != "" {
+		n = 0
+	}
+	return file{dc: d.DCID, size: n, at: &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference, ThumbSize: size}}
 }
 
-// get downloads the file that pick chooses from the message.
-func (a *Adapter) get(ctx context.Context, m core.Message, path string, pick func(tg.MessageMediaClass) tg.InputFileLocationClass) error {
+// file is one stored file: where it is and how big, 0 = not known.
+type file struct {
+	at   tg.InputFileLocationClass
+	dc   int
+	size int64
+}
+
+// patient asks for the parts of a file. The library asks again for ever when no
+// answer comes, and sleeps as long as Telegram tells it to; here both end, so
+// that the user hears what is going on.
+type patient struct {
+	*tg.Client
+	silent atomic.Int32
+}
+
+func (p *patient) UploadGetFile(ctx context.Context, r *tg.UploadGetFileRequest) (tg.UploadFileClass, error) {
+	one, stop := context.WithTimeout(ctx, 25*time.Second)
+	defer stop()
+	f, err := p.Client.UploadGetFile(one, r)
+	if d, ok := tgerr.AsFloodWait(err); ok && d > 20*time.Second {
+		return nil, plainErr{"Telegram asks to wait " + wait(d) + " before it gives more files", errors.New(err.Error())}
+	}
+	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) && p.silent.Add(1) >= 2 {
+		return nil, errors.New("Telegram does not answer when asked for this file")
+	}
+	return f, err
+}
+
+const partSize = 512 << 10 // what the downloader asks for at once
+
+// get downloads the file that pick chooses from the message. An old reference
+// is read again once, and a connection that fails is replaced once.
+func (a *Adapter) get(ctx context.Context, m core.Message, path string, pick func(tg.MessageMediaClass) file) error {
 	raw, err := a.api()
 	if err != nil {
 		return err
 	}
-	for try := 0; ; try++ {
+	from, again, other := raw, false, false
+	for {
 		msg, err := a.fetch(ctx, raw, m.ChatID, m.ID)
 		if err != nil {
 			return plain(err)
 		}
-		loc := pick(msg.Media)
-		if loc == nil {
+		f := pick(msg.Media)
+		if f.at == nil {
 			return plainErr{"Telegram no longer has this file", nil}
 		}
-		_, err = downloader.NewDownloader().Download(raw, loc).WithThreads(4).ToPath(ctx, path)
-		if e, ok := tgerr.As(err); ok && strings.HasPrefix(e.Type, "FILE_REFERENCE") {
-			if try == 0 {
+		threads := 1
+		if f.size > 2*partSize {
+			threads = 4
+		}
+		_, err = downloader.NewDownloader().Download(&patient{Client: from}, f.at).WithThreads(threads).ToPath(ctx, path)
+		if err == nil {
+			if st, err := os.Stat(path); err == nil && st.Size() == 0 {
+				return plainErr{"Telegram sent an empty file", nil}
+			}
+			return nil
+		}
+		e, coded := tgerr.As(err)
+		switch {
+		case ctx.Err() != nil:
+		case coded && strings.HasPrefix(e.Type, "FILE_REFERENCE"):
+			if !again {
+				again = true
 				continue
 			}
 			return plainErr{"Telegram did not give access to this file. Open the chat again, then try once more", err}
+		case !other && a.fresh != nil && f.dc != 0 && (!coded || e.Code == 401 || e.Code >= 500):
+			// Files live in other data centres; the connection there is one the
+			// library keeps for good, also when it no longer works.
+			log.Printf("telegram: file from data centre %d: %v; trying a new connection", f.dc, err)
+			c, done, ferr := a.fresh(ctx, f.dc)
+			if ferr != nil {
+				return plain(ferr)
+			}
+			defer done()
+			from, other = c, true
+			continue
 		}
 		return plain(err)
 	}

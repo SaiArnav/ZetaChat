@@ -436,10 +436,8 @@ func drawHome(c *Canvas, r Rect, v homeView) {
 				}
 				c.right(end, b.Y+1, n, fg(t.accentText()))
 			}
-			for j, l := range k.lines(b.X+b.W-2-x, 2) {
-				if 2+j < ch-1 || ch < 5 && 2+j < ch {
-					c.text(x, b.Y+2+j, l, fg(k.color(t)))
-				}
+			for j, l := range k.lines(b.X+b.W-2-x, min(2, ch-2)) {
+				c.text(x, b.Y+2+j, l, fg(k.color(t)))
 			}
 		}
 		c.zone(b, "card", i)

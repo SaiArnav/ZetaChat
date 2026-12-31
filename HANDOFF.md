@@ -8,7 +8,11 @@ Design: `docs/superpowers/specs/2026-12-31-domains-and-speed-design.md`.
 The next open box is where to go on.
 
 - [x] Baseline at 150x45, and only changed cells are sent (`internal/graphics/cells.go`)
-- [ ] Names in full, exact error of a photo, leftovers of the last review
+- [x] Names in full (the greeting took the first word, cards cut at 17 columns);
+  the exact cause of a failed download on the screen; Telegram files: one
+  question for a small file, a new connection when the one to the file's data
+  centre fails, no endless wait. Tested with fakes. The owner's photo failure
+  itself was never seen here; these are the causes found by reading the library
 - [ ] Moving stickers: WebP, GIF, PNG, Lottie, WebM
 - [ ] Animation full/reduced/off, still while typing and scrolling
 - [ ] Sukuna: background, figure, typing opens the domain, own photo

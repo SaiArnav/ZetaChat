@@ -78,7 +78,7 @@ func (m *Model) commands() []choice {
 	}
 	add("Settings", m.key("settings"), m.openSettings)
 	for _, l := range looks() {
-		out = append(out, choice{label: "Theme: " + l.String(), on: l == look{m.set.Theme, m.set.Mode}, run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
+		out = append(out, choice{label: "Theme: " + l.String(), on: l == m.looks(), run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
 	}
 	if m.set.Pet.On {
 		add("Hide Pinch the crab", "", func() tea.Cmd { cmd, _ := m.slash("/pet off"); return cmd })

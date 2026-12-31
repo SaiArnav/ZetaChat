@@ -166,7 +166,8 @@ func (m *Model) drawPopup(c *Canvas) {
 		head += len(note)
 	}
 	const markH = 6
-	if p.mark = p.mark && c.H >= 24; p.mark {
+	mark := p.mark && c.H >= 24
+	if mark {
 		head += markH + 1
 	}
 	room := c.H - 4 - head - 2
@@ -189,7 +190,7 @@ func (m *Model) drawPopup(c *Canvas) {
 	in := box.inset(2, 1)
 	y := in.Y
 	st := func(col Color) Style { return Style{FG: col, BG: t.Raised} }
-	if p.mark {
+	if mark {
 		c.mark(Rect{in.X + (in.W-2*markH)/2, y, 2 * markH, markH}, t)
 		y += markH + 1
 	}

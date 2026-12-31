@@ -66,8 +66,6 @@ var accents = map[string][2]Color{ // dark, light
 	"violet": {rgb(0xb9a5ff), rgb(0x6a48c8)},
 }
 
-// newTheme builds one of the looks. Unknown names give the default.
-// accent "auto" is the theme's own.
 // plane is the nearest background that a sixel picture can have too. Sixel
 // counts colours in whole percents and the encoder rounds down.
 func plane(hex uint32) Color {
@@ -79,6 +77,8 @@ func plane(hex uint32) Color {
 	return rgb(c)
 }
 
+// newTheme builds one of the looks. Unknown names give the default.
+// accent "auto" is the theme's own.
 func newTheme(name, mode, accent string) *Theme {
 	light := mode == "light"
 	if !light {

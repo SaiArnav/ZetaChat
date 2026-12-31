@@ -34,6 +34,8 @@ type Adapter struct {
 	mu     sync.Mutex
 	client *telegram.Client
 	raw    *tg.Client
+	// fresh makes a new connection to a data centre, nil = there is no other.
+	fresh  func(ctx context.Context, dc int) (*tg.Client, func(), error)
 	sender *message.Sender
 	self   *tg.User
 	authed bool
@@ -173,6 +175,13 @@ func (a *Adapter) run(ctx context.Context) error {
 	a.mu.Lock()
 	a.client = client
 	a.setAPI(client.API())
+	a.fresh = func(ctx context.Context, dc int) (*tg.Client, func(), error) {
+		c, err := client.DC(ctx, dc, 1)
+		if err != nil {
+			return nil, nil, err
+		}
+		return tg.NewClient(c), func() { _ = c.Close() }, nil
+	}
 	a.mu.Unlock()
 
 	return client.Run(ctx, func(ctx context.Context) error {

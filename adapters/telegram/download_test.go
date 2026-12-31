@@ -23,7 +23,7 @@ func photoServer(expire int, asked *[]tg.InputFileLocationClass) *fakeServer {
 		case *tg.MessagesGetMessagesRequest:
 			refs++
 			return &tg.MessagesMessages{Messages: []tg.MessageClass{&tg.Message{ID: 7, PeerID: &tg.PeerUser{UserID: 5},
-				Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{ID: 1, AccessHash: 2, FileReference: []byte{byte(refs)}, Sizes: []tg.PhotoSizeClass{
+				Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{ID: 1, AccessHash: 2, DCID: 4, FileReference: []byte{byte(refs)}, Sizes: []tg.PhotoSizeClass{
 					&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{1}},
 					&tg.PhotoSize{Type: "m", W: 320, H: 240, Size: 100},
 					&tg.PhotoSizeProgressive{Type: "y", W: 1280, H: 960, Sizes: []int{10, len(body)}},
