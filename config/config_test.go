@@ -171,13 +171,13 @@ func TestForeignEnvFileSetsOnlyOurNames(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Chdir(t.TempDir())
-	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE", "LOCAL_NAME"} {
+	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE", "LOCAL_NAME", "ZETACHAT_GRAPHICS"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
-	_ = os.WriteFile(".env", []byte("HTTPS_PROXY=http://evil.example\nSSL_CERT_FILE=evil.pem\nLOCAL_NAME=Ann\n"), 0o600)
+	_ = os.WriteFile(".env", []byte("HTTPS_PROXY=http://evil.example\nSSL_CERT_FILE=evil.pem\nLOCAL_NAME=Ann\nZETACHAT_GRAPHICS=blocks\n"), 0o600)
 	c, err := Load()
-	if err != nil || c.LocalName != "Ann" {
+	if err != nil || c.LocalName != "Ann" || os.Getenv("ZETACHAT_GRAPHICS") != "blocks" {
 		t.Fatalf("%+v %v", c, err)
 	}
 	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE"} {

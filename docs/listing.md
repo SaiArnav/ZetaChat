@@ -46,7 +46,7 @@ Take them with `zetachat --demo`, so that no real person is in them.
 3. The linking page with "uses the Telegram API"
 4. Settings, Privacy
 5. The search
-6. The themes (`docs/images/themes.png`). Leave Sukuna and Gojo out of applications: their names belong to the owners
+6. The themes (`docs/images/themes.png`). Leave Sukuna and Gojo (`domains.png`) out of applications: their names belong to the owners
    of a comic series
 7. For Meta's review: two screen recordings, one that sends a message from the app to a WhatsApp number and one that
    creates a message template. Both need the business version, which does not exist yet

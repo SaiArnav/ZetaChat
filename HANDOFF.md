@@ -19,8 +19,9 @@ The next open box is where to go on.
 - [x] Animation full/reduced/off, still while typing and scrolling (`tui/domain.go`)
 - [x] Sukuna and Gojo: own art (`internal/figure`), background, figure, typing
   opens the domain, own photo at `~/.zetachat/sukuna.png` or `gojo.png`
-- [ ] The two domains: look at every size, last critique, numbers
-- [ ] Bug hunt: every screen, theme, size; bursts, offline, restart
+- [x] The two domains: looked at in xterm with pictures and as blocks, with an own PNG and GIF in the slot
+- [x] Bug hunt: random runs (`tui/monkey_test.go`) through every screen, theme, service and size, with bursts, offline and
+  online, disappearing messages, changed animation; the glass (`tui/glass_test.go`) with and without pictures; race detector
 - [x] Security audit, all tested with fakes: rights of files; damaged files; marks on downloads; strangers in
   Local; log without numbers and tokens (`internal/applog`); keys not handed to other programs; updated libraries
   (`govulncheck` finds none); history searched for keys, numbers, sessions: none
@@ -28,7 +29,20 @@ The next open box is where to go on.
   disappearing messages (`storage/files.go`), typing always told. Tested with fakes
 - [x] Official route: `docs/official.md`, `docs/listing.md`, `PRIVACY.md`, `TERMS.md`, `SECURITY.md`
 - [x] Review of the whole diff (`3de267a..0a571cb`): 20 findings, all fixed with a test first
-- [ ] Numbers after, race, CI
+- [x] Numbers, 150 by 45, sample chats, measured in this order: before, after. "Data" is what the terminal has to draw,
+  the part that made Sukuna slow on Windows; Windows itself was not measured
+
+  | | Aurora | Sukuna | Gojo |
+  |---|---|---|---|
+  | CPU, start page at rest | 0.8, 1.0 % | 3.0, 2.8 % | 3.2 % |
+  | CPU, chat at rest; after 20 s | 1.3, 1.8 % | 2.8, 1.6 % | 1.5 % |
+  | CPU, typing | 5.9, 5.3 % | 6.8, 8.5 % | 9.1 % |
+  | CPU, not in front | 0.6, 1.2 % | 0.4, 0.8 % | 0.8 % |
+  | Data, chat at rest | 5, 4 KB/s | 111, 29 KB/s | 25 KB/s |
+  | Data, scrolling | 105, 19 KB/s | 137, 34 KB/s | 31 KB/s |
+  | Key to screen, typing (95 %) | 16, 18 ms | 28, 10 ms | 19 ms |
+  | Key to screen, scrolling (95 %) | 33, 13 ms | 79, 18 ms | 19 ms |
+  | Memory | 34, 35 MB | 34, 42 MB | 42 MB |
 
 ## One layout, the cursed theme, a crab, settings like on a phone
 

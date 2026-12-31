@@ -251,7 +251,7 @@ func readDotEnv(path string) map[string]string {
 // ours are the names that a .env file may set. It can lie in a folder that
 // belongs to someone else, so it must not name a proxy or a certificate.
 var ours = []string{"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "APP_ID", "APP_HASH", "DISCORD_BOT_TOKEN",
-	"WHATSAPP_ENABLED", "LOCAL_ENABLED", "LOCAL_NAME", "ZETACHAT_CONFIRM_SEND"}
+	"WHATSAPP_ENABLED", "LOCAL_ENABLED", "LOCAL_NAME", "ZETACHAT_CONFIRM_SEND", "ZETACHAT_GRAPHICS"}
 
 // mergeEnv folds .env values into the real environment only when the real
 // environment variable is not already set (dotenv never overrides).

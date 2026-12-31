@@ -146,7 +146,9 @@ Settings, Animation has three steps: **full**, **reduced** (a still scene, the f
 Everything stands still by itself while you scroll, while a window is open over the chat and while ZetaChat is not in front.
 If "Animation effects" are off in Windows, ZetaChat begins with reduced.
 
-![Themes](docs/images/themes.png)
+![Aurora, Frame and Ledger, light and dark](docs/images/themes.png)
+
+![Sukuna and Gojo, while typing](docs/images/domains.png)
 
 ## Photos
 
