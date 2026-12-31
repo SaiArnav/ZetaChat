@@ -5,10 +5,16 @@ import (
 	"image/color"
 	"math"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
+
+// BuildStamp identifies this build in the footer/settings/log so a
+// screenshot proves which zip is running. Override at build time:
+// -ldflags "-X github.com/SaiArnav/ZetaChat/tui.BuildStamp=crab-v3"
+var BuildStamp = "crab-v3"
 
 var petImgCache = map[string]*image.RGBA{}
 var petImgMu sync.Mutex
@@ -225,20 +231,25 @@ func (p *pet) renderImage(w, h int, t *Theme, now time.Time) *image.RGBA {
 }
 
 // detectGraphics decides the image protocol. Order: explicit opt-out,
-// env signals, launcher signal, ancestor process names (Windows:
-// WindowsTerminal/OpenConsole in the parent chain is definitive even
-// when WT_SESSION never reached the exe), other terminals, forced
-// setting. DA1 query deliberately skipped: Bubble Tea owns stdin, a
-// query/response race can hang or eat keys.
-func detectGraphics(render string, env func(string) string, ancestors []string) (string, string) {
+// env signals, launcher signal, ancestor process names, other
+// terminals, forced setting, then the Windows default: Sixel unless
+// positively conhost-only (conhost.exe ancestor with no Windows
+// Terminal/OpenConsole/WezTerm). Env/ancestor signals did not reach
+// the exe on Arnav's WT 1.25, and Windows Terminal 1.22+ (Sixel) is
+// the standard Windows terminal now, so guessing "cells" on Windows
+// only produced the blurry fallback. Opt out with
+// ZETACHAT_RENDER=cells. DA1 query deliberately skipped: Bubble Tea
+// owns stdin, a query/response race can hang or eat keys.
+func detectGraphics(goos, render string, env func(string) string, ancestors []string) (string, string) {
 	if env("ZETACHAT_RENDER") == "cells" {
-		return "", "cells (ZETACHAT_RENDER=cells)"
+		return "", "cells fallback (opt-out ZETACHAT_RENDER=cells)"
 	}
 	anc := ""
 	for _, a := range ancestors {
 		anc += strings.ToLower(a) + ";"
 	}
 	wtAncestor := strings.Contains(anc, "windowsterminal.exe") || strings.Contains(anc, "openconsole.exe") || strings.Contains(anc, "wt.exe")
+	conhostOnly := strings.Contains(anc, "conhost.exe") && !wtAncestor && !strings.Contains(anc, "wezterm")
 	switch {
 	case env("KITTY_WINDOW_ID") != "" || strings.Contains(env("TERM"), "kitty") ||
 		strings.Contains(env("TERM"), "ghostty") || env("TERM_PROGRAM") == "ghostty" ||
@@ -253,9 +264,12 @@ func detectGraphics(render string, env func(string) string, ancestors []string) 
 	case env("TERM_PROGRAM") == "WezTerm" || env("TERM_PROGRAM") == "iTerm.app" ||
 		strings.Contains(env("TERM"), "sixel") || strings.Contains(anc, "wezterm"):
 		return "sixel", "graphics:sixel"
-	}
-	if render == "graphics" {
+	case render == "graphics":
 		return "sixel", "graphics:sixel (forced in settings)"
+	case goos == "windows" && conhostOnly:
+		return "", "cells fallback (conhost console, no Sixel)"
+	case goos == "windows":
+		return "sixel", "graphics:sixel (windows-default)"
 	}
 	if render == "cells" {
 		return "", "cells fallback (saved setting, none detected)"
@@ -264,12 +278,16 @@ func detectGraphics(render string, env func(string) string, ancestors []string) 
 }
 
 func (p *pet) graphicsProto() string {
-	proto, _ := detectGraphics(p.render, os.Getenv, ancestorNames())
+	proto, _ := detectGraphics(runtime.GOOS, p.render, os.Getenv, ancestorNames())
 	return proto
 }
 
 // GraphicsMode is the effective rendering mode + reason, for the
 // settings screen, footer indicator and startup log line.
 func GraphicsMode(render string) (string, string) {
-	return detectGraphics(render, os.Getenv, ancestorNames())
+	return detectGraphics(runtime.GOOS, render, os.Getenv, ancestorNames())
 }
+
+// AncestorNames exposes ancestor process names (names only) for the
+// startup log line.
+func AncestorNames() []string { return ancestorNames() }

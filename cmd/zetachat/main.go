@@ -103,7 +103,7 @@ func runUI(demoMode bool) error {
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
 	}
 	proto, mode := tui.GraphicsMode(set.Pet.Render)
-	log.Printf("graphics: proto=%q mode=%q saved_render=%q WT_SESSION=%v WT_PROFILE_ID=%v ZETACHAT_IN_WT=%q TERM_PROGRAM=%q", proto, mode, set.Pet.Render, os.Getenv("WT_SESSION") != "", os.Getenv("WT_PROFILE_ID") != "", os.Getenv("ZETACHAT_IN_WT"), os.Getenv("TERM_PROGRAM"))
+	log.Printf("graphics: build=%q proto=%q mode=%q saved_render=%q WT_SESSION=%v WT_PROFILE_ID=%v ZETACHAT_IN_WT=%q ZETACHAT_RENDER=%q TERM_PROGRAM=%q ancestors=%q", tui.BuildStamp, proto, mode, set.Pet.Render, os.Getenv("WT_SESSION") != "", os.Getenv("WT_PROFILE_ID") != "", os.Getenv("ZETACHAT_IN_WT"), os.Getenv("ZETACHAT_RENDER"), os.Getenv("TERM_PROGRAM"), tui.AncestorNames())
 	model := tui.New(opt)
 	for _, w := range []string{cfg.Warning, errText(setErr)} {
 		if w != "" {

@@ -364,14 +364,19 @@ func (m *Model) drawFooter(c *Canvas) {
 	mode := "cells fallback"
 	if proto != "" {
 		mode = "graphics:" + proto
-		for _, tag := range []string{"ancestor", "launcher", "env", "forced"} {
+		for _, tag := range []string{"windows-default", "ancestor", "launcher", "env", "forced"} {
 			if strings.Contains(reason, tag) {
 				mode += "·" + tag
 				break
 			}
 		}
+	} else if strings.Contains(reason, "conhost") {
+		mode += "·conhost"
+	} else if strings.Contains(reason, "opt-out") {
+		mode += "·opt-out"
 	}
-	if n := width(mode); c.W-n-2 > 60 {
+	mode += " · " + BuildStamp
+	if n := width(mode); c.W-n-2 > 42 {
 		c.text(c.W-n-2, y, mode, fg(t.Muted))
 	}
 }
