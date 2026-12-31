@@ -77,6 +77,8 @@ func (g *glass) check(what string) {
 			own = r.List
 		case "info":
 			own = r.Info
+		case "header":
+			own = Rect{0, 0, g.m.w, 1}
 		}
 		if at := (Rect{p.X, p.Y + p.From, p.W, p.Rows}); at.cross(own) != at {
 			g.t.Fatalf("%s: picture %v leaves its part of the screen %v", what, p, own)

@@ -13,9 +13,10 @@ Labels as below. The next open box is where to go on.
   the newest frame is drawn, and only the panes of a row that changed are sent.
   Writes over half a second are in the log (`pictures: the terminal took`).
 - [x] Pictures beside settings and other popups stay sharp; nothing fades.
-- [ ] One layout for all themes, a test that nothing moves
-- [ ] Chats and details close and open, a larger message box
-- [ ] Small round signs in place of `wa tg lan dc`
+- [x] One layout for all themes (`tui/skin.go`), `TestThemesMoveNothing`
+- [x] `ctrl+b` closes and opens the chats, `ctrl+p` the details, remembered; the
+  message box has 3 rows and grows to 8
+- [x] Small round signs in place of `wa tg lan dc`
 - [ ] The crab in place of the penguins
 - [ ] The ZetaChat mark (preview to the owner first)
 - [ ] The Sukuna theme

@@ -54,7 +54,7 @@ func TestAccentChangesOnlyTheAccent(t *testing.T) {
 }
 
 func TestUnknownThemeIsAurora(t *testing.T) {
-	if th := newTheme("nope", "dusk", "?"); th.Name != "aurora" || th.Light || th.skin == nil {
+	if th := newTheme("nope", "dusk", "?"); th.Name != "aurora" || th.Light {
 		t.Fatalf("%+v", th)
 	}
 }

@@ -39,6 +39,12 @@ type Pet struct {
 	Bubbles bool   `json:"bubbles"`
 }
 
+// Panes are the side panels that the user has closed.
+type Panes struct {
+	ListShut bool `json:"chats_closed"`
+	InfoShut bool `json:"details_closed"`
+}
+
 type Settings struct {
 	Theme         string  `json:"theme"`    // aurora, ledger, frame
 	Mode          string  `json:"mode"`     // dark, light
@@ -49,6 +55,7 @@ type Settings struct {
 	Notify        Notify  `json:"notify"`
 	Privacy       Privacy `json:"privacy"`
 	Pet           Pet     `json:"pet"`
+	Panes         Panes   `json:"panes"`
 	Downloads     string  `json:"downloads"`
 	Photos        bool    `json:"photos"` // show pictures inside chats
 	Emoji         struct {

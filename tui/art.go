@@ -14,13 +14,6 @@ func (c *Canvas) sprite(x, y int, s sprite, pal map[byte]Color) {
 // Penguins. K black, W white, E eye, O orange, R scarf, hat or badge,
 // S a lighter shade of it.
 //
-// Home: the big one on the ice strip.
-var penguinHome = map[string][2]sprite{ // standing, waving
-	"pebble": {{"..KKKKKKKKKK..", ".KKKKKKKKKKKK.", ".KKWWWKKWWWKK.", ".KKWEWKKWEWKK.", ".KKWWWOOWWWKK.", ".RRRRRRRRRRRR.", "KKRRWWWWWWWWKK", "KKRRWWWWWWWWKK", "KKWWWWWWWWWWKK", ".KWWWWWWWWWWK.", ".KKWWWWWWWWKK.", "..OOO....OOO.."}, {"KK..KKKKKKKKKK....", "KK.KKKKKKKKKKKK...", "KK.KKWWWKKWWWKK...", "KKKKKWEWKKWEWKK...", ".KKKKWWWOOWWWKK...", "...RRRRROORRRRR...", "...KRRWWWWWWWWKKK.", "...KRRWWWWWWWWWKKK", "...KWWWWWWWWWWK.KK", "...KKWWWWWWWWKK...", "....OOO....OOO....", ".................."}},
-	"ziggy":  {{"....RRRRRRR...", "...RRRRRRRRR..", ".KKSSSSSSSSKK.", ".KWWWWWWWWWWK.", ".KWEEWWWWEEWK.", ".KWEEWOOWEEWK.", ".KWWWWOOWWWWK.", "KKKKWWWWWWKKKK", "KKKWWWWWWWWKKK", "K.KWWWWWWWWK.K", "..KWWWWWWWWK..", "..OOOO..OOOO.."}, {"....RRRRRRR...", "K..RRRRRRRRR.K", "KKKSSSSSSSSKKK", "KKWWWWWWWWWWKK", ".KWEWWWWWWEWK.", ".KWWEWOOWEWWK.", ".KWWWWOOWWWWK.", ".KKKWWWWWWKKK.", "..KWWWWWWWWK..", "..KWWWWWWWWK..", "..OOOO..OOOO..", ".............."}},
-	"bloc":   {{"..KKKKKKKKKKKK..", "..KKKKKKKKKKKK..", "..KKEEKKKKEEKK..", "..KKEEKOOKEEKK..", "..KKKKOOOOKKKK..", "KKKKWWWWWWWWKKKK", "KKKWWWWWWWWWWKKK", "..KWWWWRRWWWWK..", "..KWWWWWWWWWWK..", "..KKWWWWWWWWKK..", "..OOO......OOO.."}, {"KK..KKKKKKKKKK..KK", "KK.KKKKKKKKKKKK.KK", "KK.KEEKKKKKKEEK.KK", "KKKKEEKKOOKKEEKKKK", ".KKKKKKOOOOKKKKKK.", "...KKWWWWWWWWKK...", "...KWWWWWWWWWWK...", "...KWWWWRRWWWWK...", "...KWWWWWWWWWWK...", "...OOO......OOO...", ".................."}},
-}
-
 // Perched on the composer: seven pixels of body, the feet go on the border.
 type perchedArt struct {
 	awake, blink, squeak, asleep, slide sprite

@@ -96,15 +96,16 @@ type Zone struct {
 
 // Canvas is one frame: a grid of styled cells plus its clickable zones.
 type Canvas struct {
-	W, H  int
-	cells []cell
-	clip  Rect
-	zones []Zone
-	mono  bool
-	pics  []placed
-	pane  string  // what is being drawn now
-	made  *loader // makes the badges, nil = only blocks
-	cuts  []int   // columns where rows may be cut into parts, see graphics.Seg
+	W, H   int
+	cells  []cell
+	clip   Rect
+	zones  []Zone
+	mono   bool
+	pics   []placed
+	pane   string  // what is being drawn now
+	made   *loader // makes the badges, nil = only blocks
+	square bool    // boxes have straight corners
+	cuts   []int   // columns where rows may be cut into parts, see graphics.Seg
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {

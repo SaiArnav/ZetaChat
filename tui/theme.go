@@ -15,14 +15,13 @@ const (
 	BorderRound               // frame: rounded boxes
 )
 
-// Theme is everything that makes one look: layout (the skin), borders and
-// colours, named by meaning. Nothing outside this file, the skins and the
-// pixel art spells out a colour.
+// Theme is everything that makes one look: lines, corners and colours,
+// named by meaning. Nothing outside this file and the pixel art spells out a
+// colour. Where things are is in skin.go, the same for all.
 type Theme struct {
 	Name, Mode string
 	Light      bool
 	Border     Border
-	skin       skin
 
 	Bg      Color // behind everything
 	Surface Color // lists and side panels
@@ -40,7 +39,7 @@ type Theme struct {
 
 	// The penguin's world. It never uses the theme's own planes, so the black
 	// back and the white belly both stay visible.
-	SkyTop, SkyLow, Aurora, Snow, SnowShade, Flake, Ice, Ink Color
+	Ice, Ink Color
 
 	Avatars []Color
 }
@@ -83,23 +82,14 @@ func newTheme(name, mode, accent string) *Theme {
 		Name: name, Mode: mode, Light: light,
 		Bg: rgb(p.bg), Surface: rgb(p.surface), Raised: rgb(p.raised), Sel: rgb(p.sel), Bar: rgb(p.bar),
 		Text: rgb(p.text), Faint: rgb(p.faint), Mine: rgb(p.mine), Theirs: rgb(p.theirs),
-		SkyTop: rgb(0x1f6f92), SkyLow: rgb(0x58b4cb), Aurora: rgb(0x74e0b8), Snow: rgb(0xcfe9f3), SnowShade: rgb(0x86b9cd),
-		Flake: rgb(0xe8f7fc), Ice: rgb(0x8fd3ea), Ink: rgb(0x101a30),
+		Ice: rgb(0x8fd3ea), Ink: rgb(0x101a30),
 		Avatars: []Color{rgb(0x3f73b5), rgb(0x1a7f74), rgb(0x9a559e), rgb(0xb0582f), rgb(0x5d7833), rgb(0x6266c2), rgb(0xb04468), rgb(0x2f7d9b)},
 	}
-	switch name {
-	case "aurora":
-		t.skin = auroraSkin{}
-	case "ledger":
-		t.Border, t.skin = BorderLine, ledgerSkin{}
-	case "frame":
-		t.Border, t.skin = BorderRound, frameSkin{}
-	}
+	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound}[name]
 	bad, i := rgb(0xff7b72), 0
 	if light {
 		bad, i = rgb(0xb42318), 1
-		t.SkyTop, t.SkyLow, t.Aurora = rgb(0x3a93b8), rgb(0x86cbdd), rgb(0x9aedd0)
-		t.Snow, t.SnowShade, t.Flake, t.Ice = rgb(0xe4f4f9), rgb(0xa3cddc), rgb(0xffffff), rgb(0x5fb4d2)
+		t.Ice = rgb(0x5fb4d2)
 	}
 	t.Accent = rgb(p.accent)
 	if a, ok := accents[accent]; ok {

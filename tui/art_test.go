@@ -17,8 +17,6 @@ func TestSpritesAreRectangles(t *testing.T) {
 	check("zeta", logoZeta)
 	check("mail", mailIcon)
 	for _, k := range []string{"pebble", "ziggy", "bloc"} {
-		check(k+" home", penguinHome[k][0])
-		check(k+" wave", penguinHome[k][1])
 		for size, set := range map[string]map[string]perchedArt{"small": penguinPerched, "large": penguinPerchedLarge} {
 			a := set[k]
 			for pose, s := range map[string]sprite{"awake": a.awake, "blink": a.blink, "squeak": a.squeak, "asleep": a.asleep, "slide": a.slide} {
@@ -35,14 +33,9 @@ func TestSpritesAreRectangles(t *testing.T) {
 	}
 }
 
-// The penguin must stand out from the ice around it, in both modes.
+// The penguin must stand out from the theme, in both modes.
 func TestPenguinStandsOut(t *testing.T) {
 	eachTheme(func(th *Theme) {
-		for _, sky := range []Color{th.SkyTop, th.SkyLow, th.Aurora} {
-			if r := contrast(th.Ink, sky); r < 2.5 {
-				t.Errorf("%s %s: the back is %.1f against the sky", th.Name, th.Mode, r)
-			}
-		}
 		if contrast(th.Ice, th.Bg) < 1.8 {
 			t.Errorf("%s %s: the outline disappears", th.Name, th.Mode)
 		}

@@ -51,6 +51,12 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 			return m.openSettings()
 		case m.is(s, "help"):
 			return m.openHelp()
+		case m.is(s, "chats"):
+			m.shutList()
+			return nil
+		case m.is(s, "details"):
+			m.shutInfo()
+			return nil
 		}
 	}
 	if m.link != nil {
@@ -74,15 +80,48 @@ func (m *Model) goHome() {
 	m.home, m.finding, m.listQuery = true, false, ""
 }
 
+// shut: the chats come back while one is being chosen.
+func (m *Model) shut() panes {
+	return panes{list: m.set.Panes.ListShut && m.open != nil && m.focus != focusList, info: m.set.Panes.InfoShut}
+}
+
+func (m *Model) shutList() {
+	if m.open == nil || shapeFor(m.w) == Single {
+		m.say(false, "This hides the list beside an open chat, in a window of 100 columns or more")
+		return
+	}
+	m.set.Panes.ListShut = !m.shut().list
+	if m.set.Panes.ListShut && m.focus == focusList {
+		m.focus = focusComposer
+	}
+	m.saveSettings()
+}
+
+func (m *Model) shutInfo() {
+	switch g := m.regions(); {
+	case m.open == nil:
+		m.say(false, "Open a chat first: the details belong to it")
+		return
+	case g.infoBox.W > 0:
+		m.set.Panes.InfoShut = true
+	case !m.roomForInfo():
+		m.say(false, "No room for the details. Hide the chats with %s or make the window wider", m.key("chats"))
+		return
+	default:
+		m.set.Panes.InfoShut = false
+	}
+	m.saveSettings()
+}
+
+func (m *Model) roomForInfo() bool {
+	s := m.shut()
+	s.info = false
+	return layout(m.w, m.h, 1, m.open != nil, s).infoBox.W > 0
+}
+
 func (m *Model) homeKey(s string) tea.Cmd {
 	n := len(platformsInOrder)
-	cols := 2
-	if m.w >= 100 {
-		cols = n
-	}
-	if m.theme.Border == BorderLine {
-		cols = 1
-	}
+	cols, _ := homeCards(m.w, m.h-2)
 	switch s {
 	case "left", "h", "shift+tab":
 		m.card = (m.card + n - 1) % n
@@ -497,6 +536,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		}
 	case "home":
 		m.goHome()
+	case "chats":
+		m.shutList()
+	case "details":
+		m.shutInfo()
 	case "field":
 		if m.link != nil {
 			m.link.field = z.Arg

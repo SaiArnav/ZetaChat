@@ -2,8 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"math"
-	"math/rand"
 	"strings"
 	"time"
 	"unicode"
@@ -16,15 +14,11 @@ type Shape int
 
 const (
 	Single Shape = iota // one pane at a time
-	Two                 // chats and messages
-	Three               // and details
+	Two                 // panes beside each other
 )
 
 func shapeFor(w int) Shape {
-	switch {
-	case w >= 140:
-		return Three
-	case w >= 100:
+	if w >= 100 {
 		return Two
 	}
 	return Single
@@ -38,20 +32,6 @@ type Regions struct {
 	listBox, mainBox, infoBox Rect // whole panes, borders included
 }
 
-// skin is the part of a theme that is not colour: where things go and how
-// one row, one message and the home screen look. Everything else is shared.
-type skin interface {
-	regions(w, h, composerLines int, s Shape, chatOpen bool) Regions
-	chrome(c *Canvas, g Regions, v chromeView)
-	rowHeight() int
-	faceIn(row Rect) Rect // where the profile photo is in a row
-	row(c *Canvas, r Rect, v rowView)
-	// message draws v at the top of r and returns the rows it needs. With a
-	// nil canvas it only measures.
-	message(c *Canvas, r Rect, v msgView) int
-	home(c *Canvas, r Rect, v homeView)
-}
-
 type chromeView struct {
 	t        *Theme
 	plat     core.Platform // chosen platform
@@ -63,9 +43,10 @@ type chromeView struct {
 	sub      string
 	subGood  bool
 	chatPlat core.Platform
-	reply    string // composer title in Frame
 	focus    focus
 	hasChat  bool
+	info     bool // the details are open
+	canInfo  bool // and there is room for them
 }
 
 var platformsInOrder = []core.Platform{core.PlatformAll, core.PlatformTelegram, core.PlatformWhatsApp, core.PlatformLocal, core.PlatformDiscord}
@@ -86,14 +67,17 @@ func (c *Canvas) box(r Rect, st Style, title string, titleStyle Style) {
 	if r.W < 2 || r.H < 2 {
 		return
 	}
-	c.hline(r.X+1, r.Y, r.W-2, "─", st)
-	c.hline(r.X+1, r.Y+r.H-1, r.W-2, "─", st)
-	c.vline(r.X, r.Y+1, r.H-2, "│", st)
-	c.vline(r.X+r.W-1, r.Y+1, r.H-2, "│", st)
-	c.text(r.X, r.Y, "╭", st)
-	c.text(r.X+r.W-1, r.Y, "╮", st)
-	c.text(r.X, r.Y+r.H-1, "╰", st)
-	c.text(r.X+r.W-1, r.Y+r.H-1, "╯", st)
+	c.edgeH(r.X+1, r.Y, r.W-2, st)
+	c.edgeH(r.X+1, r.Y+r.H-1, r.W-2, st)
+	c.edgeV(r.X, r.Y+1, r.H-2, st)
+	c.edgeV(r.X+r.W-1, r.Y+1, r.H-2, st)
+	k := "╭╮╰╯"
+	if c.square {
+		k = "┌┐└┘"
+	}
+	for i, g := range []rune(k) {
+		c.text(r.X+i%2*(r.W-1), r.Y+i/2*(r.H-1), string(g), st)
+	}
 	if title != "" && r.W > 6 {
 		c.text(r.X+2, r.Y, " "+cut(title, r.W-6)+" ", titleStyle)
 	}
@@ -213,120 +197,4 @@ func plural(n int, one, many string) string {
 // zeta draws the ZetaChat mark, 12 columns by 5 or 6 rows.
 func (c *Canvas) zeta(x, y int, t *Theme) {
 	c.sprite(x, y, logoZeta, map[byte]Color{'A': t.Accent, 'L': mix(t.Accent, t.Bg, 0.35)})
-}
-
-// scene draws the penguin's ice strip into r.
-func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
-	p.advance(now)
-	r = r.cross(c.clip)
-	W, H := r.W, r.H*2
-	if W < 18 || r.H < 7 {
-		return
-	}
-	art, ok := penguinHome[p.kind]
-	if !ok {
-		art = penguinHome["pebble"]
-	}
-	n := int(now.Sub(p.since) / (time.Second / 6))
-	if p.still {
-		n = 0
-	}
-	body, wave := art[0], p.state >= petPeer
-	if wave && n/2%2 == 0 {
-		body = art[1]
-	}
-	ph, pw := len(body), len(body[0])
-	const snow = 4
-	ground := func(x int) int {
-		return H - snow + int(math.Round(1.2*math.Sin(float64(x)/9+4)))
-	}
-	img := make([]Color, W*H)
-	for y := 0; y < H; y++ {
-		sky := mix(t.SkyTop, t.SkyLow, float64(y)/float64(H-1))
-		for x := 0; x < W; x++ {
-			q := sky
-			for _, b := range [][4]float64{{.22, .10, 0, 2.6}, {.42, .12, 1.7, 1.8}} {
-				fx, h := float64(x), float64(H)
-				d := math.Abs(float64(y) - (h*b[0] + h*b[1]*math.Sin(fx/11+b[2]) + h*b[1]/2*math.Sin(fx/5+b[2])))
-				if d < b[3] {
-					q = mix(q, t.Aurora, (1-d/b[3])*.55)
-				}
-			}
-			if y >= ground(x) {
-				q = t.Snow
-			}
-			img[y*W+x] = q
-		}
-	}
-	rnd := rand.New(rand.NewSource(4))
-	for i := 0; i < W*H/26; i++ {
-		x, y := rnd.Intn(W), rnd.Intn(H-snow-1)
-		img[y*W+x] = t.Flake
-	}
-	if at < 0 {
-		at = (W - pw) / 2
-	}
-	ox, oy := at-r.X, H-ph-1
-	if at < r.X {
-		ox = (W - pw) / 2
-	}
-	ox = min(max(1, ox), W-pw-1)
-	for x := ox + 1; x < ox+pw-1; x++ {
-		img[(H-1)*W+x], img[(H-2)*W+x] = t.SnowShade, t.SnowShade
-	}
-	up := int(math.Round(math.Abs(p.hop)))
-	if p.state == petOffline && n%2 == 1 {
-		ox++
-	}
-	oy = max(1, oy-up)
-	solid := func(x, y int) bool { return y >= 0 && y < ph && x >= 0 && x < pw && body[y][x] != '.' }
-	pal := p.colours(t)
-	if p.kind == "bloc" {
-		pal['E'] = rgb(0xffffff)
-	}
-	if p.state == petAsleep || p.state == petIdle && !p.still && n%24 > 21 { // eyes shut
-		pal['E'] = pal['K']
-		if p.kind != "bloc" {
-			pal['E'] = rgb(0xffffff)
-		}
-	}
-	glow := mix(t.SkyLow, rgb(0xffffff), .55)
-	for y := -1; y < ph; y++ {
-		for x := -1; x <= pw; x++ {
-			X, Y := ox+x, oy+y
-			if X < 0 || X >= W || Y < 0 || Y >= H {
-				continue
-			}
-			if solid(x, y) {
-				img[Y*W+X] = pal[body[y][x]]
-			} else if Y < H-3 && (solid(x+1, y) || solid(x-1, y) || solid(x, y+1)) {
-				img[Y*W+X] = glow
-			}
-		}
-	}
-	if !c.mono {
-		c.pixels(r.X, r.Y, W, H, func(x, y int) Color { return img[y*W+x] })
-	} else {
-		art := penguinText[petIdle]
-		if a, ok := penguinText[p.state]; ok {
-			art = a
-		}
-		for i, l := range art {
-			c.text(r.X+ox, r.Y+r.H-len(art)+i, l, Style{})
-		}
-	}
-	c.zone(Rect{r.X + ox, r.Y + oy/2, pw, (ph + 1) / 2}, "pet", 0)
-	say := p.say
-	if p.state == petAsleep {
-		say = "zZ"
-	}
-	if n := width(say) + 2; say != "" {
-		x := r.X + ox - n - 1
-		if x < r.X {
-			x = r.X + ox + pw + 1
-		}
-		if x+n <= r.X+r.W {
-			c.text(x, r.Y+max(0, oy/2), " "+say+" ", Style{FG: rgb(0x101a30), BG: rgb(0xffffff)})
-		}
-	}
 }

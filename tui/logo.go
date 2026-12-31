@@ -14,13 +14,13 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 )
 
-// The sizes of the round signs of the services, in cells. A sign stands beside
-// the name of its service, never alone and never for ZetaChat itself.
+// The sizes of the round signs of the services, in cells. They say where a
+// chat is, never what ZetaChat itself is.
 var (
 	logoLarge = Rect{W: 12, H: 6} // cards on the home screen, linking
 	logoMid   = Rect{W: 8, H: 4}  // details, lower cards
 	logoSmall = Rect{W: 6, H: 3}  // the rail
-	logoMini  = Rect{W: 4, H: 2}  // the line above a chat
+	logoMini  = Rect{W: 2, H: 1}  // in a line of text
 )
 
 var badges = map[core.Platform]badge.Kind{
@@ -89,8 +89,16 @@ func (c *Canvas) disc(r Rect, key, letter string, fill Color, t *Theme, make fun
 		discs[key] = im
 	}
 	discMu.Unlock()
-	c.quads(r, im)
-	if plain {
+	if r.H == 1 { // too small to be round
+		c.fill(r, fill)
+		st := Style{FG: rgb(0xffffff), BG: fill, Bold: true, Mark: true}
+		if n := c.textIn(r.X, r.Y, r.W, letter, st); n == 1 && r.W == 2 {
+			c.text(r.X+1, r.Y, "▌", Style{FG: fill, BG: on})
+		}
+	} else {
+		c.quads(r, im)
+	}
+	if plain && r.H > 1 {
 		letter = cut(letter, r.W-2)
 		c.text(r.X+(r.W-width(letter))/2, r.Y+(r.H-1)/2, letter, Style{FG: rgb(0xffffff), BG: fill, Bold: true, Mark: true})
 	}
@@ -114,16 +122,20 @@ func (c *Canvas) logo(x, y int, p core.Platform, size Rect, t *Theme) {
 	})
 }
 
+// sign is the smallest one, in place of the name.
+func (c *Canvas) sign(x, y int, p core.Platform, t *Theme) { c.logo(x, y, p, logoMini, t) }
+
 // initials is who has no photo: letters on a colour of their own.
 func (c *Canvas) initials(r Rect, name string, t *Theme) {
 	s := initials(name)
-	if r.H == 1 {
-		s = cut(s, 1)
+	drawn := s
+	if r.H == 1 { // one is all that can be read
+		eachGlyph(s, func(g string, _ int) bool { drawn = g; return false })
 	}
 	var make func(w, h int, disc, ink color.RGBA, simple bool) *image.RGBA
-	if _, ok := badge.Initials(s, 8, 8, color.RGBA{}, color.RGBA{}); ok {
+	if _, ok := badge.Initials(drawn, 8, 8, color.RGBA{}, color.RGBA{}); ok {
 		make = func(w, h int, disc, ink color.RGBA, _ bool) *image.RGBA {
-			im, _ := badge.Initials(s, w, h, disc, ink)
+			im, _ := badge.Initials(drawn, w, h, disc, ink)
 			return im
 		}
 	}

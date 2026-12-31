@@ -23,10 +23,6 @@ type homeView struct {
 	summary  string
 	cards    []cardView
 	recent   []rowView
-	petName  string
-	petOn    bool
-	// pet draws the penguin's strip; it reports false when it is off.
-	pet func(c *Canvas, r Rect, at int) bool
 }
 
 // lines breaks the line below a card's title. A name is kept in one piece, and
@@ -46,12 +42,7 @@ func (k cardView) lines(w, most int) []string {
 func (m *Model) homeView() homeView {
 	t, now := m.theme, m.now()
 	msgs, chats := m.unreadTotals()
-	v := homeView{t: t, petOn: m.pet.on, petName: petNames[m.pet.kind], pet: func(c *Canvas, r Rect, at int) bool {
-		if m.pet.on {
-			m.pet.scene(c, r, at, t, now)
-		}
-		return m.pet.on
-	}}
+	v := homeView{t: t}
 	word := "Good evening"
 	switch h := now.Hour(); {
 	case h < 5:

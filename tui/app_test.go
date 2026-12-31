@@ -520,9 +520,9 @@ func TestMessageHeightMatchesDrawing(t *testing.T) {
 				if it.msg == nil {
 					continue
 				}
-				h := a.m.open.height(th.skin, w, it)
+				h := a.m.open.height(w, it)
 				c := newCanvas(w, h+4, th.Bg)
-				if got := th.skin.message(c, Rect{0, 0, w, h}, *it.msg); got != h {
+				if got := drawMessage(c, Rect{0, 0, w, h}, *it.msg); got != h {
 					t.Fatalf("%s: measured %d, drew %d", name, h, got)
 				}
 				rs := rows(c)

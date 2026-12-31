@@ -77,8 +77,8 @@ func (a *app) paint(blue bool) (n int) {
 	g := a.m.regions()
 	for y := g.List.Y; y < g.List.Y+g.List.H; y++ {
 		for x := g.List.X; x < g.List.X+g.List.W; x++ {
-			r, _, b := c.at(x, y).st.BG.parts()
-			if !blue && r > 200 && b < 60 || blue && b > 200 && r < 60 {
+			r, green, b := c.at(x, y).st.BG.parts()
+			if green < 120 && (!blue && r > 200 && b < 60 || blue && b > 200 && r < 60) { // the signs of services are not meant
 				n++
 			}
 		}

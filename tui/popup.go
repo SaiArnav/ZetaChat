@@ -183,8 +183,7 @@ func (m *Model) drawPopup(c *Canvas) {
 		box.Y = 3
 	}
 	c.zone(c.all(), "shut", 0)
-	c.fill(box, t.Raised)
-	c.box(box, Style{FG: t.Accent, BG: t.Raised}, p.title, Style{FG: t.accentText(), BG: t.Raised, Bold: true})
+	c.panel(box, p.title, t)
 	c.zone(box, "popup", 0)
 	in := box.inset(2, 1)
 	y := in.Y

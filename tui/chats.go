@@ -9,6 +9,7 @@ import (
 )
 
 type rowView struct {
+	sign   bool // which service: not needed in the list of one
 	t      *Theme
 	chat   core.Chat
 	face   face
@@ -155,7 +156,7 @@ func (m *Model) unreadTotals() (msgs, chats map[core.Platform]int) {
 func (m *Model) drawList(c *Canvas, r Rect) {
 	t := m.theme
 	list := m.visibleChats()
-	h := t.skin.rowHeight()
+	h := rowHeight
 	fit := max(1, (r.H+1)/h)
 	sel := m.selIndex(list)
 	m.listTop = max(0, min(m.listTop, len(list)-fit))
@@ -180,13 +181,13 @@ func (m *Model) drawList(c *Canvas, r Rect) {
 			}
 			ch := list[i]
 			k := m.keyOf(ch)
-			v := rowView{t: t, chat: ch, face: m.faceOf(ch), sel: i == sel, open: k == open, now: m.now(), typing: m.typingText(k, ch.IsGroup)}
+			v := rowView{t: t, chat: ch, face: m.faceOf(ch), sel: i == sel, open: k == open, sign: m.plat == core.PlatformAll, now: m.now(), typing: m.typingText(k, ch.IsGroup)}
 			if k != open {
 				v.draft = m.drafts[k].Text
 			}
-			t.skin.row(c, row, v)
+			drawRow(c, row, v)
 			c.zone(row, "chat", i)
-			c.zone(t.skin.faceIn(row), "face", i)
+			c.zone(faceIn(row), "face", i)
 		}
 	})
 }

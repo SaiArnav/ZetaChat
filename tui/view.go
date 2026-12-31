@@ -23,8 +23,12 @@ func (m *Model) composerWidth() int { return max(10, m.regions().Composer.W-1) }
 
 // composerRows: reply line, text, attachment line.
 func (m *Model) composerRows(w int) int {
-	n := min(max(1, min(6, m.h/4)), len(m.edit.lines(w)))
-	if _, _, ok := m.banner(); ok && m.theme.Border != BorderRound {
+	least, most := max(1, min(3, m.h/12+1)), max(1, min(8, m.h/4))
+	if m.h < 20 {
+		least = 1
+	}
+	n := max(least, min(most, len(m.edit.lines(w))))
+	if _, _, ok := m.banner(); ok {
 		n++
 	}
 	if m.attached != "" {
@@ -34,13 +38,11 @@ func (m *Model) composerRows(w int) int {
 }
 
 func (m *Model) regions() Regions {
-	s := shapeFor(m.w)
 	if m.home {
 		return Regions{}
 	}
-	sk := m.theme.skin
-	w := sk.regions(m.w, m.h, 1, s, m.open != nil).Composer.W
-	return sk.regions(m.w, m.h, m.composerRows(max(10, w-1)), s, m.open != nil)
+	w := layout(m.w, m.h, 1, m.open != nil, m.shut()).Composer.W
+	return layout(m.w, m.h, m.composerRows(max(10, w-1)), m.open != nil, m.shut())
 }
 
 // petVisible: is there a penguin on screen that can move?
@@ -49,7 +51,7 @@ func (m *Model) petVisible() bool {
 		return false
 	}
 	if m.home {
-		return m.h >= 26 || m.theme.Border == BorderNone // only Aurora has room for it below that
+		return true
 	}
 	return m.open != nil && (shapeFor(m.w) != Single || m.h >= 30)
 }
@@ -75,7 +77,7 @@ func (m *Model) draw() *Canvas {
 func (m *Model) drawScreen() *Canvas {
 	t := m.theme
 	c := newCanvas(m.w, m.h, t.Bg)
-	c.mono, c.made = m.opt.Profile == termenv.Ascii, m.pics
+	c.mono, c.made, c.square = m.opt.Profile == termenv.Ascii, m.pics, t.Border == BorderLine
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()
@@ -86,7 +88,12 @@ func (m *Model) drawScreen() *Canvas {
 	}
 	if m.home {
 		c.pane = "home"
-		t.skin.home(c, Rect{0, 1, m.w, m.h - 2}, m.homeView())
+		r := Rect{0, 1, m.w, m.h - 2}
+		drawHome(c, r, m.homeView())
+		if m.petVisible() {
+			body, ground := r.splitBottom(1)
+			m.pet.drawPerched(c, body, ground, false, t, m.now())
+		}
 		m.drawHeader(c)
 		m.drawFooter(c)
 		return c
@@ -107,7 +114,7 @@ func (m *Model) drawScreen() *Canvas {
 		ch := m.open.chat
 		v.hasChat, v.chatPlat, v.title, v.face = true, ch.Platform, rowView{chat: ch}.name(), m.faceOf(ch)
 		v.sub, v.subGood = m.chatStatus(ch)
-		v.reply, _, _ = m.banner()
+		v.info, v.canInfo = g.infoBox.W > 0, m.roomForInfo()
 	}
 	for _, b := range []Rect{g.listBox, g.mainBox, g.infoBox} {
 		if b.W > 0 && m.inParts {
@@ -115,7 +122,7 @@ func (m *Model) drawScreen() *Canvas {
 		}
 	}
 	c.pane = "chrome"
-	t.skin.chrome(c, g, v)
+	drawChrome(c, g, v)
 	m.drawHeader(c)
 	if g.List.W > 0 {
 		if m.finding || m.listQuery != "" {
@@ -177,7 +184,7 @@ func (m *Model) drawMain(c *Canvas, g Regions) {
 	}
 	c.within(r, func() {
 		y := r.Y
-		if title, text, ok := m.banner(); ok && t.Border != BorderRound {
+		if title, text, ok := m.banner(); ok {
 			n := c.textIn(r.X, y, r.W/2, title, fg(t.accentText()).bold())
 			c.textIn(r.X+n+2, y, r.W-n-2, text, fg(t.Muted))
 			y++
@@ -220,8 +227,8 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 		m.faceOf(ch).draw(c, pic, t)
 		c.zone(pic, "headface", 0)
 		side := Rect{r.X + pic.W, y, r.W - pic.W, pic.H}
-		c.logo(side.X+(side.W-logoMid.W)/2, y+1, ch.Platform, logoMid, t)
-		c.middle(side, y+5, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
+		c.logo(side.X+(side.W-logoMid.W)/2, y, ch.Platform, logoMid, t)
+		c.middle(side, y+4, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
 		y += 7
 		c.textIn(r.X, y+1, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
 	} else {
@@ -287,11 +294,10 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 
 // drawHeader: name, unread, and how each service is doing.
 func (m *Model) drawHeader(c *Canvas) {
+	c.pane = "header"
 	t := m.theme
 	r := Rect{0, 0, c.W, 1}
-	if t.Border == BorderNone {
-		c.fill(r, t.Bar)
-	}
+	c.fill(r, t.Bar)
 	x := 2
 	if m.link != nil || !m.home && shapeFor(m.w) == Single {
 		n := c.text(1, 0, "‹ Back", fg(t.Muted))
@@ -307,10 +313,6 @@ func (m *Model) drawHeader(c *Canvas) {
 	end := c.W - 2
 	for i := len(platformsInOrder) - 1; i > 0; i-- {
 		p := platformsInOrder[i]
-		name := platformTitle(p)
-		if c.W < 100 {
-			name = platformShort(p)
-		}
 		st, dot := m.conn[p], "○"
 		col := t.Muted
 		switch {
@@ -319,8 +321,12 @@ func (m *Model) drawHeader(c *Canvas) {
 		case m.plats[p] != nil && !st.known:
 			dot = "◌"
 		}
-		end -= c.right(end, 0, name, fg(t.Muted)) + 1
-		end -= c.right(end, 0, dot, fg(col)) + 3
+		if c.W >= 100 {
+			end -= c.right(end, 0, platformTitle(p), fg(t.Muted)) + 1
+		}
+		c.sign(end-2, 0, p, t)
+		end -= 3
+		end -= c.right(end, 0, dot, fg(col)) + 2
 	}
 	msgs, _ := m.unreadTotals()
 	if u := msgs[core.PlatformAll]; u > 0 {
@@ -337,9 +343,7 @@ func (m *Model) drawHeader(c *Canvas) {
 func (m *Model) drawFooter(c *Canvas) {
 	t := m.theme
 	y := c.H - 1
-	if t.Border == BorderNone {
-		c.fill(Rect{0, y, c.W, 1}, t.Bar)
-	}
+	c.fill(Rect{0, y, c.W, 1}, t.Bar)
 	if m.rec != nil {
 		d := int(m.now().Sub(m.rec.since).Seconds())
 		n := c.text(2, y, fmt.Sprintf("● Recording %d:%02d", d/60, d%60), fg(t.Bad).bold())

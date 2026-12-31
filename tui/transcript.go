@@ -298,11 +298,11 @@ func (cv *conversation) move(m *core.Message) *transfer {
 	return nil
 }
 
-func (cv *conversation) height(s skin, w int, it item) int {
+func (cv *conversation) height(w int, it item) int {
 	if it.msg == nil {
 		return 1
 	}
-	return s.message(nil, Rect{0, 0, w, 1 << 20}, *it.msg)
+	return drawMessage(nil, Rect{0, 0, w, 1 << 20}, *it.msg)
 }
 
 // drawTranscript fills r from the bottom up. scroll is the number of rows
@@ -314,7 +314,7 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 	hs := make([]int, len(its))
 	total := 0
 	for i, it := range its {
-		hs[i] = cv.height(t.skin, w, it)
+		hs[i] = cv.height(w, it)
 		total += hs[i]
 	}
 	if cv.scroll > 0 && cv.scroll == cv.anchorAt { // not moved since: what is being read stays put
@@ -347,7 +347,7 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 	cv.anchor, cv.anchorAt = "", cv.scroll
 	for i, below := len(its)-1, 0; i >= 0 && cv.anchor == ""; i-- {
 		if below += hs[i]; below > cv.scroll && its[i].id != "" {
-			cv.anchor, cv.anchorOff = its[i].id, max(0, cv.scroll-(below-hs[i]))
+			cv.anchor, cv.anchorOff = its[i].id, cv.scroll-(below-hs[i]) // less than 0 with a line below it
 		}
 	}
 	y := r.Y + r.H + cv.scroll
@@ -364,18 +364,14 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 			row := Rect{r.X, y, w, hs[i]}
 			switch {
 			case it.day != "":
-				if t.Border == BorderLine {
-					c.text(r.X+1, y, it.day, fg(t.Muted).bold())
-				} else {
-					c.middle(row, y, it.day, fg(t.Muted))
-				}
+				c.middle(row, y, it.day, fg(t.Muted))
 			case it.hole:
 				c.middle(row, y, "Messages are missing here; scroll up and they are fetched", fg(t.Warn))
 			case it.news > 0:
 				c.hline(r.X+1, y, w-2, "─", fg(t.Accent))
 				c.middle(row, y, " "+plural(it.news, "new message", "new messages")+" ", fg(t.accentText()).bold())
 			default:
-				t.skin.message(c, row, *it.msg)
+				drawMessage(c, row, *it.msg)
 				c.zone(row, "msg", it.idx)
 			}
 		}
