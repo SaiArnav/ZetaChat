@@ -37,10 +37,6 @@ type Theme struct {
 
 	word map[core.Platform]Color // a shade of the brand colour that reads as text
 
-	// The penguin's world. It never uses the theme's own planes, so the black
-	// back and the white belly both stay visible.
-	Ice, Ink Color
-
 	Avatars []Color
 }
 
@@ -82,14 +78,12 @@ func newTheme(name, mode, accent string) *Theme {
 		Name: name, Mode: mode, Light: light,
 		Bg: rgb(p.bg), Surface: rgb(p.surface), Raised: rgb(p.raised), Sel: rgb(p.sel), Bar: rgb(p.bar),
 		Text: rgb(p.text), Faint: rgb(p.faint), Mine: rgb(p.mine), Theirs: rgb(p.theirs),
-		Ice: rgb(0x8fd3ea), Ink: rgb(0x101a30),
 		Avatars: []Color{rgb(0x3f73b5), rgb(0x1a7f74), rgb(0x9a559e), rgb(0xb0582f), rgb(0x5d7833), rgb(0x6266c2), rgb(0xb04468), rgb(0x2f7d9b)},
 	}
 	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound}[name]
 	bad, i := rgb(0xff7b72), 0
 	if light {
 		bad, i = rgb(0xb42318), 1
-		t.Ice = rgb(0x5fb4d2)
 	}
 	t.Accent = rgb(p.accent)
 	if a, ok := accents[accent]; ok {

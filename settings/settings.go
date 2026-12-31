@@ -33,10 +33,8 @@ type Privacy struct {
 }
 
 type Pet struct {
-	On      bool   `json:"on"`
-	Kind    string `json:"kind"` // pebble, ziggy, bloc
-	Size    string `json:"size"` // auto, small, large
-	Bubbles bool   `json:"bubbles"`
+	On      bool `json:"on"`
+	Bubbles bool `json:"bubbles"`
 }
 
 // Panes are the side panels that the user has closed.
@@ -73,9 +71,7 @@ type Settings struct {
 var (
 	Themes  = []string{"aurora", "ledger", "frame"}
 	Modes   = []string{"dark", "light"}
-	Pets    = []string{"pebble", "ziggy", "bloc"}
 	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
-	Sizes   = []string{"auto", "small", "large"}
 	Links   = []string{"off", "ask", "always"}
 	Icons   = []string{"unicode", "ascii"}
 )
@@ -85,7 +81,7 @@ func Default() *Settings {
 		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Updates: true, Photos: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
-		Pet:     Pet{On: true, Kind: "pebble", Size: "auto", Bubbles: true},
+		Pet:     Pet{On: true, Bubbles: true},
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		s.Downloads = filepath.Join(home, "Downloads")
@@ -125,8 +121,6 @@ func (s *Settings) repair() {
 	pick(&s.Theme, Themes, d.Theme)
 	pick(&s.Mode, Modes, d.Mode)
 	pick(&s.Accent, Accents, d.Accent)
-	pick(&s.Pet.Kind, Pets, d.Pet.Kind)
-	pick(&s.Pet.Size, Sizes, d.Pet.Size)
 	pick(&s.Privacy.LinkPreviews, Links, d.Privacy.LinkPreviews)
 	pick(&s.Icons, Icons, d.Icons)
 	for _, v := range []*string{&s.Notify.QuietFrom, &s.Notify.QuietTo} {

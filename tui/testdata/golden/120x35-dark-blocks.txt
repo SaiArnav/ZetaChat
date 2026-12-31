@@ -1,11 +1,11 @@
 == home
 c0319f|  ZetaChat  10 unread                                           ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
 9a0f5e|                                                                                                                        
-a39238|              ▄                                                                                                         
-ba2a9e|       ▄▄   ▀▀    Good evening, Nila                                                                                    
-7080cb|    ▄    ▀        10 unread in 3 chats.                                                                                 
-498592|   ▀                                                                                                                    
-7333e4|     ▀▀                                                                                                                 
+915ddf|   ▗▄▄▄▗▄▖▄▄▖                                                                                                           
+4c7e52|   ▝▀▀▀▀▌▟▄▛▘   Good evening, Nila                                                                                      
+85352f|     ▗▖▝▖▝▘     10 unread in 3 chats.                                                                                   
+a3874e|   ▗▟▀▛▐▄▄▄▄▖                                                                                                           
+0d5ad7|   ▝▀▀▝▀▀▀▀▀▘                                                                                                           
 9a0f5e|                                                                                                                        
 1b8998|   ▌                                                                                                                    
 8689ad|   ▌   ▄▟    ▙▄      1        ▄▟    ▙▄      2        ▄▟    ▙▄      3        ▄▟    ▙▄      4        ▄▟    ▙▄      5      
@@ -27,12 +27,12 @@ f248b0|   ▟WT▙ W▌ Weekend trek           19:42  ▟AR▙ T▌ Asha Raman  
 0cfddd|   ▜  ▛ Tomas: train leaves 7:40         ▜  ▛ Also, dinner on Thursday?        ▜  ▛ You: Photo                          
 9a0f5e|                                                                                                                        
 eaf0e7|   ▟NR▙ L▌ Nearby room            18:20  ▟DK▙ T▌ Dev Kapoor             17:04  ▟DC▙ T▌ Design crit            16:31     
-77d74d|   ▜  ▛ Leo: anyone got a charger?       ▜  ▛ You: Sent you the draft          ▜  ▛ Mina: Voice message   Leo is nearby 
-32504c|                                                                                                              ▀▀▀▀▀▀▀   
-20956f|   ▟L ▙ L▌ Leo                    14:40  ▟PN▙ W▌ Priya N                  Tue                                 ▀▀▀▀▀▀▀   
-e2a8ed|   ▜  ▛ Heading out, back tonight        ▜  ▛ File: lease-final.pdf                                          ▀▀▀▀▀▀▀▀▀  
-095d0d|                                                                                                             ▀▀▀▀▀▀▀▀▀  
-7afbd0|                                                                                                               ▀▀ ▀▀    
+600b7c|   ▜  ▛ Leo: anyone got a charger?       ▜  ▛ You: Sent you the draft          ▜  ▛ Mina: Voice message                 
+623552|                                                                                                          Leo is nearby 
+cde658|   ▟L ▙ L▌ Leo                    14:40  ▟PN▙ W▌ Priya N                  Tue                               ▐▟▌▗▚▗▚▐▙▌  
+dcc26c|   ▜  ▛ Heading out, back tonight        ▜  ▛ File: lease-final.pdf                                         ▗▟▀    ▄▙▖  
+b3db82|                                                                                                            ▐▀▀▀▘▝▀▀▀▌  
+7a6fe7|                                                                                                             ▀ ▀  ▀ ▀   
 dfd48f|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   q quit                                  
 == chat
 5bf7ee|  ZetaChat  7 unread                                            ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
@@ -59,12 +59,12 @@ ab82ee|  ▝▜  ▛▘    ▗▟  ▙▖ Dev Kapoor          17:04   ▟T ▙  
 bc4a22|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                 14:40   ▜  ▛  ▐ @Nila can you book the train seats?  19:41                       
 60042b|  Local       L    Heading out, back tonight                                                                            
 611834|  5 new     ▝▜  L▌                             ▟T ▙  ▐ Tomas                                                            
-489d0e|            ▗▟  ▙▖ Priya N               Tue   ▜  ▛  ▐ train leaves 7:40  19:42                          Leo is nearby  
-8909ff|  ▗▟  ▙▖      PN   File: lease-final.pdf                                                                      ▀▀▀▀▀▀▀   
-e7f925|    D       ▝▜  W▌                                                                                            ▀▀▀▀▀▀▀   
-9b37cf|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted       Mon                                                                 ▀▀▀▀▀▀▀▀▀  
-38fbd8| Discord      BC   You: chapter 9 by Friday                                                                  ▀▀▀▀▀▀▀▀▀  
-a45247|            ▝▜  W▌                            ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄
+3036ca|            ▗▟  ▙▖ Priya N               Tue   ▜  ▛  ▐ train leaves 7:40  19:42                                         
+d027cc|  ▗▟  ▙▖      PN   File: lease-final.pdf                                                                 Leo is nearby  
+faf72d|    D       ▝▜  W▌                                                                                          ▐▟▌▗▚▗▚▐▙▌  
+1a05dc|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted       Mon                                                                ▗▟▀    ▄▙▖  
+ecb0be| Discord      BC   You: chapter 9 by Friday                                                                 ▐▀▀▀▘▝▀▀▀▌  
+573e24|            ▝▜  W▌                            ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 6fb7b6|            ▗▟  ▙▖ Flat 4B               Sun      Write a message                                                       
 868dc7|              F4   Boiler is fixed now                                                                                  
 5a2fd7|            ▝▜  T▌                                                                                                      
@@ -95,14 +95,14 @@ c862b9|  ▝▜  ▛▘    ▗▟  ▙▖ Dev K   Go to Inbox
 ad109e|  ▝▜  ▛▘    ▗▟  ▙▖ Leo     Theme: Aurora dark ✓                                                 1                       
 e30eab|  Local       L    Headi   Theme: Aurora light                                                                          
 427562|  5 new     ▝▜  L▌         Theme: Ledger dark                                                                           
-eb341c|            ▗▟  ▙▖ Priya   Theme: Ledger light                                                           Leo is nearby  
-d643e2|  ▗▟  ▙▖      PN   File:   Theme: Frame dark                                                                  ▀▀▀▀▀▀▀   
-33d90e|    D       ▝▜  W▌         Theme: Frame light                                                                 ▀▀▀▀▀▀▀   
-f8407d|  ▝▜  ▛▘    ▗▟  ▙▖ Book    Penguin: Pebble ✓                                                                 ▀▀▀▀▀▀▀▀▀  
-a8f05f| Discord      BC   You:    Penguin: Ziggy                                                                    ▀▀▀▀▀▀▀▀▀  
-c0c9db|            ▝▜  W▌         Penguin: Bloc                                                        ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄
+7204c5|            ▗▟  ▙▖ Priya   Theme: Ledger light                                                                          
+25f2fa|  ▗▟  ▙▖      PN   File:   Theme: Frame dark                                                             Leo is nearby  
+c47662|    D       ▝▜  W▌         Theme: Frame light                                                               ▐▟▌▗▚▗▚▐▙▌  
+6e7a39|  ▝▜  ▛▘    ▗▟  ▙▖ Book    Hide Pinch the crab                                                              ▗▟▀    ▄▙▖  
+5d2a70| Discord      BC   You:    All keys                                                          ?              ▐▀▀▀▘▝▀▀▀▌  
+a0bd80|            ▝▜  W▌         About ZetaChat                                                       ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 642a66|            ▗▟  ▙▖ Flat                                                                                                 
-b64bca|              F4   Boile  29 entries   enter chooses   esc closes                                                       
+b64bca|              F4   Boile  27 entries   enter chooses   esc closes                                                       
 2d1c7a|            ▝▜  T▌                                                                                                      
 d647f9|  « hide                                      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 6940df|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

@@ -1,11 +1,11 @@
 == home
 24c3c9|  ZetaChat  10 unread                                                                         ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
 78753f|                                                                                                                                                      
-d22d4c|              ▄                                                                                                                                       
-822682|       ▄▄   ▀▀    Good evening, Nila                                                                                                                  
-b0363c|    ▄    ▀        10 unread in 3 chats.                                                                                                               
-f14062|   ▀                                                                                                                                                  
-23bb5d|     ▀▀                                                                                                                                               
+81de6e|   ▛▀▀▀▛▀▜▀▀▜                                                                                                                                         
+cb53d3|   ▙▄▄▄▄▟▘▄▗▟   Good evening, Nila                                                                                                                    
+14cc2a|     ▛▜▙▜▙▟     10 unread in 3 chats.                                                                                                                 
+bafb8a|   ▛▘▀▗▛▀▀▀▀▜                                                                                                                                         
+e8a5c6|   ▙▄▄▙▄▄▄▄▄▟                                                                                                                                         
 78753f|                                                                                                                                                      
 59d236|   ▌                                                                                                                                                  
 e019d8|   ▌   ▀▘    ▝▀            1        ▀▘    ▝▀            2        ▀▘    ▝▀            3        ▀▘    ▝▀            4        ▀▘    ▝▀            5      
@@ -37,12 +37,12 @@ bf2f1e|   ▖  ▗ Heading out, back tonight                  ▖  ▗ File: lea
 78753f|                                                                                                                                                      
 78753f|                                                                                                                                                      
 78753f|                                                                                                                                                      
+78753f|                                                                                                                                                      
 971550|                                                                                                                                        Leo is nearby 
-fea75b|                                                                                                                                            ▀▀▀▀▀▀▀   
-044b53|                                                                                                                                            ▀▀▀▀▀▀▀   
-393bbf|                                                                                                                                           ▀▀▀▀▀▀▀▀▀  
-871906|                                                                                                                                           ▀▀▀▀▀▀▀▀▀  
-f1e6a5|                                                                                                                                             ▀▀ ▀▀    
+a75bc8|                                                                                                                                          ▐▟▐▚▝▚▝▌▙▌  
+9df044|                                                                                                                                          ▛▟▀    ▄▙▜  
+22cf53|                                                                                                                                          ▌▀▀▀▘▝▀▀▀▐  
+832396|                                                                                                                                           ▀ ▀  ▀ ▀   
 04efd2|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   q quit                                                                
 == chat
 c1adb9|  ZetaChat  7 unread                                                                          ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
@@ -79,12 +79,12 @@ fdb5ad|  ▙▖  ▗▟    ▛▘  ▝▜ Book club muted       Mon
 070789|              F4   Boiler is fixed now                                                                                                                
 375dab|            ▙▖  T▌                                                                                                                                    
 c3955b|            ▛▘  ▝▜ Sam Ortiz             Sun                                                                                                          
-f53a09|              SO   You: Thank you!                                                                   Leo is nearby                                    
-50fd3c|            ▙▖  T▌                                                                                        ▀▀▀▀▀▀▀                                     
-df26ce|            ▛▘  ▝▜ Hostel Lena           Fri                                                              ▀▀▀▀▀▀▀                                     
-452ed9|              HL   Two beds are free                                                                     ▀▀▀▀▀▀▀▀▀                                    
-f6130a|            ▙▖  W▌                                                                                       ▀▀▀▀▀▀▀▀▀                                    
-e9ad4b|            ▛▘  ▝▜ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄                                  
+f27384|              SO   You: Thank you!                                                                                                                    
+ba569d|            ▙▖  T▌                                                                                   Leo is nearby                                    
+342731|            ▛▘  ▝▜ Hostel Lena           Fri                                                            ▐▟▐▚▝▚▝▌▙▌                                    
+499306|              HL   Two beds are free                                                                    ▛▟▀    ▄▙▜                                    
+4958ae|            ▙▖  W▌                                                                                      ▌▀▀▀▘▝▀▀▀▐                                    
+e73ba2|            ▛▘  ▝▜ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
 0ab038|              C    Mina: Tuesday at 7?            Write a message                                                                                     
 916288|            ▙▖  W▌                                                                                                                                    
 8f9094|                                                                                                                                                      
@@ -119,18 +119,18 @@ ce1b56|            ▛▘  ▝▜ Priya N                Theme: Ledger dark
 6a5b4a|  ▛▘  ▝▜      PN   File: lease-final.pd   Theme: Ledger light                                                                                         
 e547b9|    D       ▙▖  W▌                        Theme: Frame dark                                                                                           
 4b0907|  ▙▖  ▗▟    ▛▘  ▝▜ Book club muted        Theme: Frame light                                                                                          
-5d0e56| Discord      BC   You: chapter 9 by Fr   Penguin: Pebble ✓                                                                                           
-619191|            ▙▖  W▌                        Penguin: Ziggy                                                                                              
-a772dc|            ▛▘  ▝▜ Flat 4B                Penguin: Bloc                                                                                               
-4c5a2f|              F4   Boiler is fixed now    All keys                                                          ?                                         
-3e95e5|            ▙▖  T▌                        About ZetaChat                                                                                              
-b7f18b|            ▛▘  ▝▜ Sam Ortiz              Home screen                                                  ctrl+g                                         
-8a4553|              SO   You: Thank you!        Quit                                                         ctrl+c  rby                                    
-2faec9|            ▙▖  T▌                                                                                             ▀▀                                     
-34336b|            ▛▘  ▝▜ Hostel Lena           enter chooses   esc closes                                            ▀▀                                     
-938070|              HL   Two beds are free                                                                           ▀▀▀                                    
-f6130a|            ▙▖  W▌                                                                                       ▀▀▀▀▀▀▀▀▀                                    
-e9ad4b|            ▛▘  ▝▜ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄                                  
+088950| Discord      BC   You: chapter 9 by Fr   Hide Pinch the crab                                                                                         
+c18bb3|            ▙▖  W▌                        All keys                                                          ?                                         
+74b895|            ▛▘  ▝▜ Flat 4B                About ZetaChat                                                                                              
+25a2db|              F4   Boiler is fixed now    Home screen                                                  ctrl+g                                         
+4d03b8|            ▙▖  T▌                        Quit                                                         ctrl+c                                         
+3ccf66|            ▛▘  ▝▜ Sam Ortiz                                                                                                                          
+0b24eb|              SO   You: Thank you!       enter chooses   esc closes                                                                                   
+046e3d|            ▙▖  T▌                                                                                             rby                                    
+342731|            ▛▘  ▝▜ Hostel Lena           Fri                                                            ▐▟▐▚▝▚▝▌▙▌                                    
+499306|              HL   Two beds are free                                                                    ▛▟▀    ▄▙▜                                    
+4958ae|            ▙▖  W▌                                                                                      ▌▀▀▀▘▝▀▀▀▐                                    
+e73ba2|            ▛▘  ▝▜ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
 0ab038|              C    Mina: Tuesday at 7?            Write a message                                                                                     
 916288|            ▙▖  W▌                                                                                                                                    
 8f9094|                                                                                                                                                      

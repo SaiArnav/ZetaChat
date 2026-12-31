@@ -16,12 +16,12 @@ bafbfa|
 c8fde1|      ▄▟  ▙▄                                                                    
 400115|     ▟▗▟▄▄▙▖▙  Discord              5                                           
 2aea25|     ▜▝▙▝▘▟▘▛  Not set up. Needs a                                              
-478c1b|      ▀▜  ▛▀   bot                                                Leo is nearby 
-271e54|                                                                      ▀▀▀▀▀▀▀   
-e6c13c|                                                                      ▀▀▀▀▀▀▀   
-151eba|                                                                     ▀▀▀▀▀▀▀▀▀  
-3754e9|                                                                     ▀▀▀▀▀▀▀▀▀  
-c823bc|                                                                       ▀▀ ▀▀    
+a30bf1|      ▀▜  ▛▀   bot                                                              
+9b29ef|                                                                  Leo is nearby 
+cf8b45|                                                                    ▐▟▌▗▚▗▚▐▙▌  
+73a607|                                                                    ▗▟▀    ▄▙▖  
+7908a1|                                                                    ▐▀▀▀▘▝▀▀▀▌  
+e405e1|                                                                     ▀ ▀  ▀ ▀   
 367a89|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   
 == chat
 d5bb0b| ‹ Back   ZetaChat  7 unread                            ● T▌  ● W▌  ● L▌  ○ D▌  
@@ -69,7 +69,7 @@ b6e09f| ▟T    Go to Telegram                                                  
 ce9f1d| ▜     Go to WhatsApp                                                         ┃ 
 bf01fe|▄▄▄▄   Go to Local                                                          ▄▄▄▄
 36f87b|                                                                                
-8718de|      29 entries   enter chooses   esc closes                                   
+8718de|      27 entries   enter chooses   esc closes                                   
 ca1f69|                                                                                
 e9153b|▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 53f515|  enter send   alt+enter new line   up messages   ctrl+o file                   

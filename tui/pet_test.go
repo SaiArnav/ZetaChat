@@ -19,7 +19,7 @@ var petEvents = map[string]func(p *pet, now time.Time){
 	"asleep":  func(p *pet, now time.Time) { p.lastBusy = now.Add(-time.Hour) },
 }
 
-// Every written cell without the penguin is the same with it: it only ever
+// Every written cell without the crab is the same with it: it only ever
 // stands on free cells, in every theme, size, state and frame.
 func TestPetNeverCoversText(t *testing.T) {
 	for _, size := range sizes {
@@ -43,35 +43,27 @@ func petCovers(t *testing.T, size [2]int) {
 			eachLook(func(name, mode string) {
 				a.m.setTheme(name, mode)
 				for what, ev := range petEvents {
-					for _, kind := range []string{"pebble", "ziggy", "bloc"} {
-						for _, big := range []string{"small", "large"} {
-							if big == "large" && size[1] < 45 {
-								continue // looks the same there
+					a.m.pet = newPet(a.clock)
+					a.m.applySettings()
+					ev(a.m.pet, a.clock)
+					start := a.clock
+					for f := 0; f < 8; f++ {
+						a.m.pet.on = false
+						plain := a.m.draw()
+						a.m.pet.on = true
+						with := a.m.draw()
+						border := a.m.regions().Border
+						for i, cl := range plain.cells {
+							if cl.s == " " || i/plain.W == border.Y {
+								continue
 							}
-							a.m.set.Pet.Kind, a.m.set.Pet.Size = kind, big
-							a.m.pet = newPet(a.clock)
-							a.m.applySettings()
-							ev(a.m.pet, a.clock)
-							start := a.clock
-							for f := 0; f < 8; f++ {
-								a.m.pet.on = false
-								plain := a.m.draw()
-								a.m.pet.on = true
-								with := a.m.draw()
-								border := a.m.regions().Border
-								for i, cl := range plain.cells {
-									if cl.s == " " || i/plain.W == border.Y {
-										continue
-									}
-									if with.cells[i] != cl {
-										t.Fatalf("%s %s %s %s %v frame %d: covers %q at %d,%d", name, what, kind, big, size, f, cl.s, i%plain.W, i/plain.W)
-									}
-								}
-								a.clock = a.clock.Add(170 * time.Millisecond)
+							if with.cells[i] != cl {
+								t.Fatalf("%s %s %v frame %d: covers %q at %d,%d", name, what, size, f, cl.s, i%plain.W, i/plain.W)
 							}
-							a.clock = start
 						}
+						a.clock = a.clock.Add(170 * time.Millisecond)
 					}
+					a.clock = start
 				}
 			})
 		}
@@ -91,18 +83,18 @@ func TestPetTakesNoSpace(t *testing.T) {
 		for _, z := range a.m.canvas.zones {
 			if z.ID == "pet" {
 				shown = true
-				if z.Y+z.H-1 != with.Border.Y || z.W > 9 || z.H > 5 {
-					t.Errorf("%s: penguin at %v, border row %d", name, z.Rect, with.Border.Y)
+				if z.Y+z.H-1 != with.Border.Y || z.W > 10 || z.H > 4 {
+					t.Errorf("%s: crab at %v, border row %d", name, z.Rect, with.Border.Y)
 				}
 			}
 		}
 		if !shown {
-			t.Errorf("%s: no penguin", name)
+			t.Errorf("%s: no crab", name)
 		}
 		a.m.set.Pet.On = false
 		a.m.applySettings()
 		if a.m.regions() != with {
-			t.Errorf("%s: the layout depends on the penguin", name)
+			t.Errorf("%s: the layout depends on the crab", name)
 		}
 		a.m.set.Pet.On = true
 	})
@@ -139,7 +131,7 @@ func TestPetStopsWithoutFocus(t *testing.T) {
 	now := time.Unix(1000, 0)
 	p := newPet(now)
 	if p.next(now) == 0 {
-		t.Fatal("an idle penguin moves")
+		t.Fatal("an idle crab moves")
 	}
 	p.focused = false
 	if p.next(now) != 0 {

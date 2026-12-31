@@ -1,3 +1,5 @@
+<img src="docs/images/logo.png" width="140" alt="The ZetaChat logo: two speech bubbles that form a Z, with lightning between them">
+
 # ZetaChat
 
 Telegram, WhatsApp, a Discord bot and offline chat with people nearby, in one terminal window.
@@ -116,13 +118,15 @@ Each server is a folder of its channels and threads: `u` in the chat list goes t
 In an open photo: `+` and `-` zoom, arrows move, `0` fits, `n` and `p` next and previous, `s` or `S` save, `o` opens it
 in another program. Programs and scripts that someone sends are only ever saved, never started.
 
-In the message box: `/theme`, `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`, `/help`.
+In the message box: `/theme`, `/theme ledger light`, `/pet poke`, `/settings`, `/search word`, `/help`.
 
 Messages written while offline wait, also through a restart, and go out once when the connection is back.
 
 ## Looks
 
-Three themes, Aurora, Ledger and Frame, each dark and light, and three penguins, Pebble, Ziggy and Bloc.
+Three themes, Aurora, Ledger and Frame, each dark and light. All of them have the same layout, so nothing moves when you change it.
+Pinch the crab lives on the message box: it brings new messages, puts on sunglasses when you send one, sleeps when
+nothing happens and cries without a connection. Turn it off in the settings.
 
 ![Themes](docs/images/themes.png)
 
@@ -179,7 +183,7 @@ go vet ./... && go test ./...
 
 ```
 cmd/zetachat/   start, command line
-tui/            the interface: canvas, themes, screens, penguin
+tui/            the interface: canvas, themes, screens, crab
 adapters/       telegram (gotd/td), whatsapp (whatsmeow), discord (discordgo), local, demo
 core/           types shared by all services
 internal/       pictures in the terminal, badges, media, notifications, a terminal for tests

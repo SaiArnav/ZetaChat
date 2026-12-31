@@ -122,6 +122,19 @@ func (c *Canvas) logo(x, y int, p core.Platform, size Rect, t *Theme) {
 	})
 }
 
+// mark is ZetaChat's own.
+func (c *Canvas) mark(r Rect, t *Theme) {
+	c.disc(r, "mark", "", 0, t, func(w, h int, _, _ color.RGBA, _ bool) *image.RGBA {
+		im := badge.Mark(w, h)
+		if c.mono { // its shape in one colour
+			for i := 0; i < len(im.Pix); i += 4 {
+				copy(im.Pix[i:], []uint8{im.Pix[i+3], im.Pix[i+3], im.Pix[i+3]})
+			}
+		}
+		return im
+	})
+}
+
 // sign is the smallest one, in place of the name.
 func (c *Canvas) sign(x, y int, p core.Platform, t *Theme) { c.logo(x, y, p, logoMini, t) }
 

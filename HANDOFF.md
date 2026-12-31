@@ -17,8 +17,9 @@ Labels as below. The next open box is where to go on.
 - [x] `ctrl+b` closes and opens the chats, `ctrl+p` the details, remembered; the
   message box has 3 rows and grows to 8
 - [x] Small round signs in place of `wa tg lan dc`
-- [ ] The crab in place of the penguins
-- [ ] The ZetaChat mark (preview to the owner first)
+- [x] Pinch the crab (`tui/crab.go`) in place of the penguins, a sharp picture
+  where the terminal shows them
+- [x] The ZetaChat mark (`internal/badge/mark.go`), preview sent to the owner
 - [ ] The Sukuna theme
 - [ ] Settings in sections; name, about, photo and privacy at the services
 - [ ] Look at every screen in every theme, long random test, review of the diff
@@ -207,9 +208,9 @@ What stays out, and why:
 
 ### Settings (stage 3)
 
-The first start asks for a look and a penguin (Pebble is preselected), once. Later: `,` for settings,
+The first start asks for a look, once. Later: `,` for settings,
 `?` for all keys, ctrl+k for commands, or `/theme ledger light`, `/pet ziggy`, `/settings`, `/search word`,
-`/help` in the message box. The theme and penguin pickers show each choice live; esc puts the old one back.
+`/help` in the message box. The theme picker shows each choice live; esc puts the old one back.
 Everything is kept in `~/.zetachat/settings.json`. Keys can be changed there, not yet in the app.
 
 ## Session files and git

@@ -71,7 +71,7 @@ func (g *glass) check(what string) {
 	for _, p := range g.s.Placed() {
 		own := inner
 		switch p.Pane {
-		case "messages":
+		case "messages", "pet":
 			own = r.Body
 		case "list":
 			own = r.List

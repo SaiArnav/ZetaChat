@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,8 +59,7 @@ func TestSlashCommands(t *testing.T) {
 	n := len(a.m.open.msgs)
 	say := func(s string) { a.typeText(s); a.keys("enter") }
 	say("/theme frame light")
-	say("/pet bloc")
-	if s := onDisk(t, p); s.Theme != "frame" || s.Mode != "light" || s.Pet.Kind != "bloc" {
+	if s := onDisk(t, p); s.Theme != "frame" || s.Mode != "light" {
 		t.Fatalf("%+v", s)
 	}
 	say("/theme purple")
@@ -117,10 +117,8 @@ func TestFirstRunAsksOnce(t *testing.T) {
 	a.m.Init()
 	a.mustShow("Choose a look", "Aurora dark")
 	a.keys("down", "down", "enter")
-	a.mustShow("Choose your penguin", "Pebble")
-	a.keys("down", "enter")
 	s := onDisk(t, p)
-	if a.m.pop != nil || !s.Welcomed || s.Theme != "ledger" || s.Pet.Kind != "ziggy" {
+	if a.m.pop != nil || !s.Welcomed || s.Theme != "ledger" || !s.Pet.On {
 		t.Fatalf("%+v", s)
 	}
 	a.m.set = s
@@ -133,7 +131,7 @@ func TestFirstRunAsksOnce(t *testing.T) {
 	p = withFile(t, b)
 	b.m.Init()
 	b.keys("esc", "esc")
-	if s := onDisk(t, p); b.m.pop != nil || !s.Welcomed || s.Theme != "aurora" || s.Pet.Kind != "pebble" || !s.Pet.On {
+	if s := onDisk(t, p); b.m.pop != nil || !s.Welcomed || s.Theme != "aurora" || !s.Pet.On {
 		t.Fatalf("%+v", s)
 	}
 }
@@ -168,39 +166,25 @@ func TestPaletteAndHelp(t *testing.T) {
 	}
 }
 
-// The penguin has to be in view while one is chosen.
-func TestPenguinPickerShowsPenguin(t *testing.T) {
-	eachLook(func(name, mode string) { penguinShows(t, name, mode) })
+// The crab is at home in every look and size, and in a chat with room for it.
+func TestCrabIsThere(t *testing.T) {
+	eachLook(func(name, mode string) { crabThere(t, name, mode) })
 }
 
-func penguinShows(t *testing.T, name, mode string) {
+func crabThere(t *testing.T, name, mode string) {
 	for _, size := range sizes[:3] {
-		for _, home := range []bool{true, false} {
-			a := newApp(t, size[0], size[1], allPlatforms...)
-			a.m.setTheme(name, mode)
-			if !home {
-				a.open(wa, "trek")
-			}
+		a := newApp(t, size[0], size[1], allPlatforms...)
+		a.m.setTheme(name, mode)
+		there := func() bool {
 			_ = a.screen()
-			var pet, box Rect
-			for _, z := range a.m.canvas.zones {
-				if z.ID == "pet" {
-					pet = z.Rect
-				}
-			}
-			a.m.openPets(nil)
-			_ = a.screen()
-			for _, z := range a.m.canvas.zones {
-				if z.ID == "popup" {
-					box = z.Rect
-				}
-			}
-			if home && pet.H == 0 {
-				t.Errorf("%s %v: no penguin at home", name, size)
-			}
-			if pet.H > 0 && box.Y+box.H > pet.Y && pet.Y+pet.H > box.Y && box.X+box.W > pet.X && pet.X+pet.W > box.X {
-				t.Errorf("%v home=%v: %v covers %v", size, home, box, pet)
-			}
+			return slices.ContainsFunc(a.m.canvas.zones, func(z Zone) bool { return z.ID == "pet" })
+		}
+		if !there() {
+			t.Errorf("%s %v: no crab at home", name, size)
+		}
+		a.open(wa, "trek")
+		if size[1] > 24 && !there() {
+			t.Errorf("%s %v: no crab in the chat", name, size)
 		}
 	}
 }
@@ -214,7 +198,7 @@ func TestPickersFit(t *testing.T) {
 				if !home {
 					a.open(wa, "trek")
 				}
-				for _, open := range []func() tea.Cmd{func() tea.Cmd { return a.m.openThemes(nil) }, func() tea.Cmd { return a.m.openPets(nil) }, a.m.openSettings, a.m.openHelp} {
+				for _, open := range []func() tea.Cmd{func() tea.Cmd { return a.m.openThemes(nil) }, a.m.openSettings, a.m.openHelp} {
 					open()
 					for range 8 {
 						if n := len(rows(a.m.draw())); n != size[1] {

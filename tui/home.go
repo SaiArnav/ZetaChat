@@ -107,8 +107,6 @@ func (m *Model) homeView() homeView {
 	return v
 }
 
-var petNames = map[string]string{"pebble": "Pebble", "ziggy": "Ziggy", "bloc": "Bloc"}
-
 func byTime(cs []core.Chat) {
 	for i := range cs {
 		cs[i].Pinned = false // a copy: only the order here ignores pins

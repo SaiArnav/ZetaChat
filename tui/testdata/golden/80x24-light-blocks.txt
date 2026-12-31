@@ -16,12 +16,12 @@ bab39f|      ▟▖  ▗▄                                ▄▖  ▗▄
 184fc2|      ▀▘  ▝▀                                                                    
 d4b878|     ▘▗▟▄▄▙▖▝  Discord              5                                           
 92fc7f|     ▖▝▙▝▘▟▘▗  Not set up. Needs a                                              
-f272a9|      ▄▖  ▗▄   bot                                                Leo is nearby 
-d2f74c|                                                                      ▀▀▀▀▀▀▀   
-3f3262|                                                                      ▀▀▀▀▀▀▀   
-932c7f|                                                                     ▀▀▀▀▀▀▀▀▀  
-bdf01a|                                                                     ▀▀▀▀▀▀▀▀▀  
-daf0f9|                                                                       ▀▀ ▀▀    
+e2ca00|      ▄▖  ▗▄   bot                                                              
+942b8e|                                                                  Leo is nearby 
+1e13d8|                                                                    ▐▟▐▚▝▚▝▌▙▌  
+5a6dfb|                                                                    ▛▟▀    ▄▙▜  
+c9b3be|                                                                    ▌▀▀▀▘▝▀▀▀▐  
+39561d|                                                                     ▀ ▀  ▀ ▀   
 2da84d|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   
 == chat
 965e25| ‹ Back   ZetaChat  7 unread                            ● T▌  ● W▌  ● L▌  ○ D▌  
@@ -69,7 +69,7 @@ d5b448| ▘T    Go to Telegram                                                  
 ae0db7| ▖     Go to WhatsApp                                                         ┃ 
 41145f|▄▄▄▄   Go to Local                                                          ▄▄▄▄
 d22505|                                                                                
-95c8d2|      29 entries   enter chooses   esc closes                                   
+95c8d2|      27 entries   enter chooses   esc closes                                   
 a9c5c6|                                                                                
 ad4076|▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 8c6db0|  enter send   alt+enter new line   up messages   ctrl+o file                   

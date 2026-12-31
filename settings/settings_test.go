@@ -47,7 +47,7 @@ func TestNonsenseValuesAreRepaired(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	_ = os.WriteFile(p, []byte(`{"theme":"neon","accent":"x","pet":{"on":true,"size":"huge"},"accounts":{"whatsapp":-3},"notify":{"quiet_from":"25:99"}}`), 0o600)
 	s, err := Load(p)
-	if err != nil || s.Theme != "aurora" || s.Pet.Size != "auto" || s.Accounts["whatsapp"] != 0 || s.Notify.QuietFrom != "" {
+	if err != nil || s.Theme != "aurora" || !s.Pet.On || s.Accounts["whatsapp"] != 0 || s.Notify.QuietFrom != "" {
 		t.Fatalf("%+v %v", s, err)
 	}
 }
@@ -89,7 +89,7 @@ func TestUnknownThemeKeepsOtherSettings(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "settings.json")
 	_ = os.WriteFile(p, []byte(`{"theme":"gone","mode":"light","pet":{"on":true,"kind":"cat"},"local_name":"Nila"}`), 0o600)
 	s, err := Load(p)
-	if err != nil || s.Theme != "aurora" || s.Mode != "light" || s.Pet.Kind != "pebble" || s.LocalName != "Nila" {
+	if err != nil || s.Theme != "aurora" || s.Mode != "light" || !s.Pet.On || s.LocalName != "Nila" {
 		t.Fatalf("%+v %v", s, err)
 	}
 }

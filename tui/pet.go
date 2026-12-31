@@ -35,11 +35,10 @@ const (
 	walkEvery   = 25 * time.Second
 )
 
-// pet is the penguin. Where it is and what it shows depends only on the
+// pet is Pinch the crab. Where it is and what it shows depends only on the
 // events and times it was given, so any frame can be checked in a test.
 type pet struct {
-	home    bool // on the home screen, where it stands in the snow
-	kind    string
+	home    bool // on the home screen, where it only blinks
 	on      bool
 	bubbles bool
 	still   bool // reduced motion
@@ -64,14 +63,14 @@ type pet struct {
 
 func newPet(now time.Time) *pet {
 	return &pet{
-		kind: "pebble", on: true, bubbles: true, focused: true,
+		on: true, bubbles: true, focused: true,
 		since: now, lastBusy: now, clock: now, nextWalk: now.Add(walkEvery),
 		bounce: harmonica.NewSpring(petStep.Seconds(), 11, 0.32),
 		walk:   harmonica.NewSpring(petStep.Seconds(), 1.8, 1),
 	}
 }
 
-// event tells the penguin what happened. say is its bubble, "" for none.
+// event tells the crab what happened. say is its bubble, "" for none.
 func (p *pet) event(s petState, say string, now time.Time) {
 	p.advance(now)
 	if s != petOffline {
@@ -200,193 +199,100 @@ func (p *pet) next(now time.Time) time.Duration {
 	return wait
 }
 
-// pose is one frame: the body, a shift in pixels, and what it carries.
-type pose struct {
-	body   sprite
-	feet   string // "" when they do not touch the border
-	dx, up int
-	mail   bool
-	zzz    string
-}
-
-func (p *pet) pose(art perchedArt, now time.Time) pose {
+func (p *pet) pose(now time.Time) pose {
 	n := int(now.Sub(p.since) / (time.Second / 6))
 	if p.still {
 		n = 0
 	}
-	stand := "." + "OO.OO" + "."
-	left, right := ".OO....", "....OO."
-	if len(art.awake[0]) > 7 {
-		stand, left, right = ".OOO..OOO.", ".OOO......", "......OOO."
-	}
-	f := pose{body: art.awake, feet: stand, up: int(math.Round(math.Abs(p.hop)))}
+	const stand, left, right = ".D.D..D.D.", ".D....D...", "...D....D."
+	f := pose{parts: []part{eyesOpen, mouthSmile}, legs: stand, up: int(math.Round(2 * math.Abs(p.hop)))}
 	switch p.state {
 	case petIdle:
 		switch t := n % 24; {
 		case p.still:
 		case t == 11 || t == 12:
-			f.body = art.blink
-		case t/3%2 == 1:
-			f.body = bob(art.awake)
+			f.parts[0] = eyesShut
+		case !p.home && t/3%2 == 1:
+			f.left, f.right = 1, 1
 		}
 	case petTyping:
-		f.feet = left
-		f.dx = -1
+		f.legs, f.left = left, 2
 		if n%2 == 1 {
-			f.feet, f.dx = right, 1
+			f.legs, f.left, f.right = right, 0, 2
 		}
+	case petPeer:
+		f.parts = []part{eyesOpen, mouthOpen, blush}
+		f.right = n % 2 // it waves
 	case petMessage:
-		f.mail = true
+		f.parts = []part{eyesOpen, blush, letter}
 	case petAsleep:
-		f.body, f.zzz = art.asleep, "z"
+		f.parts, f.left, f.right, f.zzz = []part{eyesShut, mouthCalm}, 2, 2, "z"
 		if n/6%2 == 1 {
 			f.zzz = "zZ"
 		}
 	case petOffline:
-		if n%2 == 1 && !p.still {
-			f.dx = 1
-		}
+		tear := part{12, 5 + n%3, sprite{"T", "T"}}
+		f.parts, f.left, f.right = []part{eyesSad, mouthSad, tear}, 2, 2
 	case petSent:
-		f.body, f.feet = art.slide, ""
+		f.parts = []part{shades, mouthSmile}
 	case petPoke:
-		f.body = art.squeak
+		f.parts = []part{eyesWide, mouthOpen}
 	}
 	if p.walking() && p.state == petIdle {
-		f.body, f.feet = art.awake, left
+		f.legs, f.left, f.right = left, 0, 1
 		if int(math.Abs(p.back))%2 == 1 {
-			f.feet = right
+			f.legs, f.left, f.right = right, 1, 0
 		}
-	}
-	if p.still {
-		f.dx = 0
-	}
-	if f.up > 0 {
-		f.feet = "" // drawn as part of the body in the air
-		f.body = append(append(sprite{}, f.body...), stand)
-		f.up--
 	}
 	return f
 }
 
-// bob is the same penguin one belly row shorter.
-func bob(s sprite) sprite {
-	n := len(s) - 2
-	return append(append(sprite{}, s[:n]...), s[n+1:]...)
-}
-
-func (p *pet) colours(t *Theme) map[byte]Color {
-	w := rgb(0xffffff)
-	return map[byte]Color{'K': t.Ink, 'E': t.Ink, 'W': w, 'O': rgb(0xff9a2e), 'R': t.Accent, 'S': mix(t.Accent, w, 0.55),
-		'M': w, 'V': brand("all"), 'I': t.Ice}
-}
-
-// outlined puts a one pixel ice-blue edge around a sprite (not below it).
-func outlined(s sprite, below bool) sprite {
-	h, w := len(s)+1, len(s[0])+2
-	if below {
-		h++
-	}
-	solid := func(x, y int) bool {
-		return y >= 0 && y < len(s) && x >= 0 && x < len(s[0]) && s[y][x] != '.'
-	}
-	out := make(sprite, h)
-	for y := range out {
-		b := make([]byte, w)
-		for x := range b {
-			sx, sy := x-1, y-1
-			switch {
-			case solid(sx, sy):
-				b[x] = s[sy][sx]
-			case solid(sx-1, sy) || solid(sx+1, sy) || solid(sx, sy+1) || below && solid(sx, sy-1):
-				b[x] = 'I'
-			default:
-				b[x] = '.'
-			}
-		}
-		out[y] = string(b)
-	}
-	return out
-}
-
-// drawPerched puts the penguin on the border row of the composer. body is
-// the message area above it. It only ever stands on cells that are free, and
+// drawPerched puts the crab on the border row of the composer. body is the
+// message area above it. It only ever stands on cells that are free, and
 // takes no room of its own.
-func (p *pet) drawPerched(c *Canvas, body, border Rect, large bool, t *Theme, now time.Time) {
+func (p *pet) drawPerched(c *Canvas, body, border Rect, t *Theme, now time.Time) {
 	if !p.on {
 		return
 	}
 	p.advance(now)
-	art := penguinPerched[p.kind]
-	if large {
-		art = penguinPerchedLarge[p.kind]
-	}
-	if art.awake == nil {
-		art = penguinPerched["pebble"]
-	}
 	if c.mono {
 		p.drawText(c, body, border, t)
 		return
 	}
-	f := p.pose(art, now)
-	pic := outlined(f.body, f.up > 0)
-	w := len(pic[0])
-	rows := (len(pic) + f.up + 1) / 2
-	need := w + 2
-	if f.mail {
-		need += 5
-	}
-	x, ok := p.place(c, body, border, need, rows)
+	f := p.pose(now)
+	// Its legs reach half a row, two pixels, into the border.
+	rows := func() int { return (crabH + f.up + 3) / 4 }
+	x, ok := p.place(c, body, border, crabCells+2, rows())
 	for !ok && f.up > 0 { // low ceiling: a smaller hop
 		f.up--
-		rows = (len(pic) + f.up + 1) / 2
-		x, ok = p.place(c, body, border, need, rows)
+		x, ok = p.place(c, body, border, crabCells+2, rows())
 	}
-	if !ok && f.mail {
-		f.mail = false
-		need -= 5
-		x, ok = p.place(c, body, border, need, rows)
+	r := Rect{x + 1, border.Y - rows(), crabCells, rows()}
+	off := max(0, f.up-2)
+	for h := 2; !ok && h > 0; h-- { // no room for all of it: peek over the border
+		x, ok = p.place(c, body, border, crabCells+2, h)
+		r, off = Rect{x + 1, border.Y - h, crabCells, h}, 4*h-crabH
 	}
-	if !ok { // no room for all of it: peek over the border
-		f = pose{body: art.awake[:3]}
-		pic, rows = outlined(f.body, false), 2
-		if x, ok = p.place(c, body, border, w+2, rows); !ok {
-			return
-		}
+	if !ok {
+		return
 	}
-	x += 1 + f.dx
-	if p.state == petSent && !p.still {
-		x -= int(6 * now.Sub(p.since).Seconds())
-		x = max(x, body.X)
-		if !free(c, Rect{x, border.Y - rows, w, rows}, t) {
-			return
-		}
-	}
-	pal := p.colours(t)
-	top := border.Y*2 - f.up - len(pic)
-	draw := func(x, top int, s sprite) {
-		for py, row := range s {
-			for px := range row {
-				if col := pal[row[px]]; col != 0 {
-					c.pixel(x+px, top+py, col)
-				}
+	c.crab(r, f, off, t)
+	if f.up == 0 && off == 0 {
+		for i := range f.legs {
+			if f.legs[i] != '.' {
+				q := crabColours['D']
+				c.pixel(r.X+i, border.Y*2, rgb(uint32(q.R)<<16|uint32(q.G)<<8|uint32(q.B)))
 			}
 		}
 	}
-	draw(x, top, pic)
-	if f.mail {
-		draw(x+w-1, top+3, outlined(mailIcon, true))
+	c.zone(Rect{r.X, r.Y, r.W, r.H + 1}, "pet", 0)
+	if f.zzz != "" && free(c, Rect{r.X + r.W, r.Y, 2, 1}, t) {
+		c.text(r.X+r.W, r.Y, f.zzz, fg(t.Muted))
 	}
-	if f.feet != "" {
-		draw(x+1, border.Y*2, sprite{f.feet})
-	}
-	c.zone(Rect{x, border.Y - rows, w, rows + 1}, "pet", 0)
-	if f.zzz != "" && free(c, Rect{x + w, border.Y - rows, 2, 1}, t) {
-		c.text(x+w, border.Y-rows, f.zzz, fg(t.Muted))
-	}
-	p.bubble(c, body, x, border.Y-rows, w, t)
+	p.bubble(c, body, r.X, r.Y, r.W, t)
 }
 
-// bubble goes above the penguin, or beside its head when there is no room.
+// bubble goes above the crab, or beside its head when there is no room.
 func (p *pet) bubble(c *Canvas, body Rect, x, y, w int, t *Theme) {
 	if p.say == "" {
 		return
@@ -408,9 +314,9 @@ func (p *pet) bubble(c *Canvas, body Rect, x, y, w int, t *Theme) {
 }
 
 func (p *pet) drawText(c *Canvas, body, border Rect, t *Theme) {
-	art, ok := penguinText[p.state]
+	art, ok := crabText[p.state]
 	if !ok {
-		art = penguinText[petIdle]
+		art = crabText[petIdle]
 	}
 	x, ok := p.place(c, body, border, len(art[0])+2, len(art))
 	if !ok {
@@ -424,7 +330,7 @@ func (p *pet) drawText(c *Canvas, body, border Rect, t *Theme) {
 }
 
 // place finds w free columns above the border: as far from the right end as
-// the penguin has walked, or else the nearest that are free.
+// the crab has walked, or else the nearest that are free.
 func (p *pet) place(c *Canvas, body, border Rect, w, rows int) (int, bool) {
 	if border.Y-rows < body.Y {
 		return 0, false

@@ -395,9 +395,9 @@ func drawHome(c *Canvas, r Rect, v homeView) {
 	n, ch := homeCards(r.W, r.H)
 	wide := n > 2
 	if r.H >= 26 {
-		c.zeta(x, y, t)
-		c.text(x+15, y+1, v.greeting, fg(t.Text).bold())
-		c.textIn(x+15, y+2, r.W-20, v.summary, fg(t.Muted))
+		c.mark(Rect{x, y, 10, 5}, t)
+		c.text(x+13, y+1, v.greeting, fg(t.Text).bold())
+		c.textIn(x+13, y+2, r.W-18, v.summary, fg(t.Muted))
 		y += 6
 	} else {
 		c.text(x, r.Y, v.greeting, fg(t.Text).bold())

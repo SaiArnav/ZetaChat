@@ -29,10 +29,10 @@ type popup struct {
 	hover func(i int)            // the selection moved
 	leave func()                 // closed without a choice
 	low   bool                   // at the bottom, to keep the screen in view
-	high  bool                   // with low: at the top instead
 	foot  string
 	sub   string              // a note above the choices
 	key   func(s string) bool // sees keys first
+	mark  bool                // ZetaChat's mark above everything
 	grid  bool                // choices are single emoji, in columns
 	tabs  []string            // groups of the choices, with tab
 	tab   int
@@ -165,6 +165,10 @@ func (m *Model) drawPopup(c *Canvas) {
 		note = append(wrap(p.sub, w-4), "")
 		head += len(note)
 	}
+	const markH = 6
+	if p.mark = p.mark && c.H >= 24; p.mark {
+		head += markH + 1
+	}
 	room := c.H - 4 - head - 2
 	if p.low {
 		room = min(room, 6)
@@ -176,9 +180,6 @@ func (m *Model) drawPopup(c *Canvas) {
 	box := c.all().center(w, p.rows+head+2)
 	if p.low {
 		box.Y = c.H - 1 - box.H
-		if p.high {
-			box.Y = 1
-		}
 	} else if box.Y > 3 {
 		box.Y = 3
 	}
@@ -188,6 +189,10 @@ func (m *Model) drawPopup(c *Canvas) {
 	in := box.inset(2, 1)
 	y := in.Y
 	st := func(col Color) Style { return Style{FG: col, BG: t.Raised} }
+	if p.mark {
+		c.mark(Rect{in.X + (in.W-2*markH)/2, y, 2 * markH, markH}, t)
+		y += markH + 1
+	}
 	if p.place != "" {
 		s, cur := p.query.text, p.query.cur
 		for width(s[:cur]) > in.W-2 { // keep the cursor in view

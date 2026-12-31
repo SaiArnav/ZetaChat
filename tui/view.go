@@ -45,7 +45,7 @@ func (m *Model) regions() Regions {
 	return layout(m.w, m.h, m.composerRows(max(10, w-1)), m.open != nil, m.shut())
 }
 
-// petVisible: is there a penguin on screen that can move?
+// petVisible: is there a crab on screen that can move?
 func (m *Model) petVisible() bool {
 	if m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
 		return false
@@ -92,7 +92,7 @@ func (m *Model) drawScreen() *Canvas {
 		drawHome(c, r, m.homeView())
 		if m.petVisible() {
 			body, ground := r.splitBottom(1)
-			m.pet.drawPerched(c, body, ground, false, t, m.now())
+			m.pet.drawPerched(c, body, ground, t, m.now())
 		}
 		m.drawHeader(c)
 		m.drawFooter(c)
@@ -149,8 +149,8 @@ func (m *Model) drawScreen() *Canvas {
 		m.drawInfo(c, g.Info)
 	}
 	if m.open != nil && m.petVisible() {
-		large := m.set.Pet.Size == "large" && m.h >= 45
-		m.pet.drawPerched(c, g.Body, g.Border, large, t, m.now())
+		c.pane = "pet"
+		m.pet.drawPerched(c, g.Body, g.Border, t, m.now())
 	}
 	m.drawFooter(c)
 	return c

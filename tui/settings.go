@@ -57,64 +57,12 @@ func (m *Model) openThemes(then func()) tea.Cmd {
 	return nil
 }
 
-var petNotes = map[string]string{"pebble": "calm, likes to be useful", "ziggy": "cheeky, all flippers", "bloc": "square, sleepy, loyal"}
-
-func (m *Model) openPets(then func()) tea.Cmd {
-	was := m.set.Pet
-	kinds := append(slices.Clone(settings.Pets), "")
-	try := func(k string) {
-		m.set.Pet.On = k != ""
-		if k != "" {
-			m.set.Pet.Kind = k
-		}
-		m.applySettings()
-	}
-	next := func() {
-		if then != nil {
-			then()
-		}
-	}
-	now := was.Kind
-	if !was.On {
-		now = ""
-	}
-	p := &popup{title: "Penguin", low: true, high: true, sel: slices.Index(kinds, now), hover: func(i int) { try(kinds[i]) }, leave: func() {
-		m.set.Pet = was
-		m.applySettings()
-		next()
-	}}
-	p.list = func(string) []choice {
-		var cs []choice
-		for _, k := range kinds {
-			c := choice{label: petNames[k], note: petNotes[k], on: k == now, run: func() tea.Cmd {
-				try(k)
-				m.saveSettings()
-				if k != "" {
-					m.pet.event(petPoke, "hello!", m.now())
-				}
-				next()
-				return nil
-			}}
-			if k == "" {
-				c.label = "No penguin"
-			}
-			cs = append(cs, c)
-		}
-		return cs
-	}
-	m.show(p)
-	return nil
-}
-
-// welcome asks once for the look and the penguin. Esc keeps what is there.
+// welcome asks once for the look. Esc keeps what is there.
 func (m *Model) welcome() {
 	m.openThemes(func() {
-		m.openPets(func() {
-			m.set.Welcomed = true
-			m.saveSettings()
-			m.say(false, "Press %s for commands and ? for all keys", m.key("commands"))
-		})
-		m.pop.title = "Welcome to ZetaChat. Choose your penguin"
+		m.set.Welcomed = true
+		m.saveSettings()
+		m.say(false, "Press %s for commands and ? for all keys", m.key("commands"))
 	})
 	m.pop.title = "Welcome to ZetaChat. Choose a look"
 }
@@ -154,10 +102,6 @@ func (m *Model) openSettings() tea.Cmd {
 		if quiet == "" {
 			quietNote = "never"
 		}
-		pet := "none"
-		if s.Pet.On {
-			pet = petNames[s.Pet.Kind]
-		}
 		var own []choice
 		if o, ok := m.plats[core.PlatformLocal].(core.AvatarOwner); ok {
 			note := "none"
@@ -169,9 +113,8 @@ func (m *Model) openSettings() tea.Cmd {
 		return append([]choice{
 			{label: "Theme", note: titleCase(s.Theme) + " " + s.Mode, run: func() tea.Cmd { return m.openThemes(back) }},
 			line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
-			{label: "Penguin", note: pet, run: func() tea.Cmd { return m.openPets(back) }},
-			line("Penguin size", s.Pet.Size, func() { s.Pet.Size = cycle(settings.Sizes, s.Pet.Size, 1) }),
-			toggle("Penguin speaks", &s.Pet.Bubbles),
+			toggle("Pinch the crab", &s.Pet.On),
+			toggle("Pinch speaks", &s.Pet.Bubbles),
 			toggle("Reduced motion", &s.ReducedMotion),
 			toggle("Photos inside chats", &s.Photos),
 			toggle("Notifications", &s.Notify.On),
@@ -198,7 +141,7 @@ func (m *Model) openHelp() tea.Cmd {
 				cs = append(cs, choice{label: a.what, note: a.where + "   " + m.key(a.id)})
 			}
 		}
-		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help, /about", "In the message box"}, {"pick a message", "Writing   up"}, {"poke the penguin", "click it"}} {
+		for _, x := range [][2]string{{"/theme, /pet, /search, /settings, /help, /about", "In the message box"}, {"pick a message", "Writing   up"}, {"poke Pinch the crab", "click it"}} {
 			if matches(x[0], q) {
 				cs = append(cs, choice{label: x[0], note: x[1]})
 			}
@@ -211,7 +154,7 @@ func (m *Model) openHelp() tea.Cmd {
 const legal = "Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. All trademarks belong to their owners."
 
 func (m *Model) openAbout() tea.Cmd {
-	m.show(&popup{title: "About ZetaChat", foot: "esc closes", list: func(string) []choice {
+	m.show(&popup{title: "About ZetaChat", mark: true, foot: "esc closes", list: func(string) []choice {
 		var cs []choice
 		if m.opt.Version != "" {
 			cs = append(cs, choice{label: "Version " + m.opt.Version})
@@ -250,20 +193,15 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		}
 		m.setTheme(l.theme, l.mode)
 	case "/pet":
-		if len(f) == 1 {
-			return m.openPets(nil), true
-		}
-		switch w := f[1]; {
+		switch w := strings.Join(f[1:], " "); {
 		case w == "poke":
 			m.pet.event(petPoke, "squeak!", m.now())
 		case w == "feed":
 			m.pet.event(petPoke, "yum!", m.now())
 		case w == "on" || w == "off":
 			m.set.Pet.On = w == "on"
-		case slices.Contains(settings.Pets, w):
-			m.set.Pet.On, m.set.Pet.Kind = true, w
 		default:
-			m.say(true, "Try /pet with pebble, ziggy, bloc, on, off, poke or feed")
+			m.say(true, "Try /pet with on, off, poke or feed")
 			return nil, true
 		}
 		m.applySettings()

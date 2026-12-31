@@ -193,8 +193,3 @@ func plural(n int, one, many string) string {
 	}
 	return fmt.Sprintf("%d %s", n, many)
 }
-
-// zeta draws the ZetaChat mark, 12 columns by 5 or 6 rows.
-func (c *Canvas) zeta(x, y int, t *Theme) {
-	c.sprite(x, y, logoZeta, map[byte]Color{'A': t.Accent, 'L': mix(t.Accent, t.Bg, 0.35)})
-}

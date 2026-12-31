@@ -1,6 +1,9 @@
 package tui
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestSpritesAreRectangles(t *testing.T) {
 	check := func(name string, s sprite) {
@@ -14,33 +17,28 @@ func TestSpritesAreRectangles(t *testing.T) {
 			}
 		}
 	}
-	check("zeta", logoZeta)
-	check("mail", mailIcon)
-	for _, k := range []string{"pebble", "ziggy", "bloc"} {
-		for size, set := range map[string]map[string]perchedArt{"small": penguinPerched, "large": penguinPerchedLarge} {
-			a := set[k]
-			for pose, s := range map[string]sprite{"awake": a.awake, "blink": a.blink, "squeak": a.squeak, "asleep": a.asleep, "slide": a.slide} {
-				check(size+" "+k+" "+pose, s)
-			}
+	check("shell", crabShell)
+	for i, p := range []part{{0, 2, clawLeft}, {crabW - 5, 2, clawRight}, eyesOpen, eyesShut, eyesWide, eyesSad, shades, mouthSmile, mouthSad, mouthOpen, mouthCalm, blush, letter} {
+		check(fmt.Sprint("part ", i), p.s)
+		if p.x+len(p.s[0]) > crabW || p.y+len(p.s) > crabH {
+			t.Errorf("part %d does not fit", i)
 		}
 	}
-	for s, a := range penguinText {
+	for s, a := range crabText {
 		for _, l := range a {
 			if width(l) != width(a[0]) {
-				t.Errorf("text penguin %d is ragged", s)
+				t.Errorf("text crab %d is ragged", s)
 			}
 		}
 	}
 }
 
-// The penguin must stand out from the theme, in both modes.
-func TestPenguinStandsOut(t *testing.T) {
+// The crab has its own colours, and they must stand out from each theme.
+func TestCrabStandsOut(t *testing.T) {
 	eachTheme(func(th *Theme) {
-		if contrast(th.Ice, th.Bg) < 1.8 {
-			t.Errorf("%s %s: the outline disappears", th.Name, th.Mode)
-		}
-		if contrast(th.Ice, th.Ink) < 4 {
-			t.Errorf("%s %s: the outline is too close to the back", th.Name, th.Mode)
+		q := crabColours['O']
+		if n := contrast(rgb(uint32(q.R)<<16|uint32(q.G)<<8|uint32(q.B)), th.Bg); n < 2.5 {
+			t.Errorf("%s %s: %.1f", th.Name, th.Mode, n)
 		}
 	})
 }

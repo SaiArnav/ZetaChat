@@ -172,8 +172,8 @@ func TestShots(t *testing.T) {
 	}
 }
 
-// TestPetFrames writes every penguin in every state, as drawn on the
-// composer's edge, frame by frame.
+// TestPetFrames writes the crab in every state, as drawn on the composer's
+// edge, as blocks and as the pictures.
 func TestPetFrames(t *testing.T) {
 	dir := os.Getenv("ZETA_SHOTS")
 	if dir == "" {
@@ -181,30 +181,23 @@ func TestPetFrames(t *testing.T) {
 	}
 	f := loadFonts(t)
 	states := []string{"idle", "typing", "message", "peer", "sent", "offline", "poke", "asleep"}
-	const W, H = 26, 8
+	const W, H = 26, 7
 	eachLook(func(theme, mode string) {
 		th := newTheme(theme, mode, "auto")
-		c := newCanvas(W*4+2, (H+1)*2*3, th.Bg)
-		for k, kind := range []string{"pebble", "ziggy", "bloc"} {
-			for i, st := range states {
-				ox, oy := i%4*W+1, (k*2+i/4)*(H+1)
-				border := Rect{ox, oy + H - 1, W - 1, 1}
-				if th.Border == BorderNone {
-					c.hline(border.X, border.Y, border.W, "▄", Style{FG: th.Raised})
-				} else {
-					c.hline(border.X, border.Y, border.W, "─", fg(th.Faint))
-				}
-				c.text(ox, oy+H, st, fg(th.Muted))
-				start := time.Unix(1000, 0)
-				p := newPet(start)
-				p.kind = kind
-				petEvents[st](p, start)
-				d := 250 * time.Millisecond
-				if st == "typing" {
-					d = 170 * time.Millisecond
-				}
-				p.drawPerched(c, Rect{ox, oy, W - 1, H - 1}, border, false, th, start.Add(d))
+		c := newCanvas(W*4+2, (H+1)*2, th.Bg)
+		for i, st := range states {
+			ox, oy := i%4*W+1, i/4*(H+1)
+			border := Rect{ox, oy + H - 1, W - 1, 1}
+			if th.Border == BorderNone {
+				c.hline(border.X, border.Y, border.W, "▄", Style{FG: th.Raised})
+			} else {
+				c.hline(border.X, border.Y, border.W, "─", fg(th.Faint))
 			}
+			c.text(ox, oy+H, st, fg(th.Muted))
+			start := time.Unix(1000, 0)
+			p := newPet(start)
+			petEvents[st](p, start)
+			p.drawPerched(c, Rect{ox, oy, W - 1, H - 1}, border, th, start.Add(250*time.Millisecond))
 		}
 		savePNG(t, filepath.Join(dir, "pets-"+theme+"-"+mode+".png"), picture(c, f))
 	})
@@ -323,8 +316,6 @@ func TestSettingsShots(t *testing.T) {
 		}
 		a.m.welcome()
 		shot("welcome")
-		a.keys("esc")
-		shot("penguin")
 		a.keys("esc", ",")
 		shot("settings")
 		a.keys("esc", "?")
