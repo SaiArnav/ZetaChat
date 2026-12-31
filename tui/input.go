@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -355,7 +356,31 @@ func (m *Model) composerKey(k tea.KeyMsg, s string) tea.Cmd {
 func (m *Model) typed() tea.Cmd {
 	m.pet.event(petTyping, "", m.now())
 	m.charge()
-	return m.sendTyping(m.edit.text != "")
+	m.typedAt = m.now()
+	tell := m.sendTyping(m.edit.text != "")
+	if m.draftDue {
+		return tell
+	}
+	m.draftDue = true
+	return tea.Batch(tell, draftIn(draftPause))
+}
+
+// What is typed is stored at the first pause, for a window that gets closed.
+const draftPause = time.Second
+
+type draftMsg struct{}
+
+func draftIn(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(time.Time) tea.Msg { return draftMsg{} })
+}
+
+func (m *Model) onDraft() tea.Cmd {
+	if left := draftPause - m.now().Sub(m.typedAt); left > 0 {
+		return draftIn(left)
+	}
+	m.draftDue = false
+	m.saveDraft()
+	return nil
 }
 
 func (m *Model) pageRows() int { return max(3, m.h/2) }

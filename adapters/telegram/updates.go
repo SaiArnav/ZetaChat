@@ -16,11 +16,19 @@ import (
 func (a *Adapter) onUpdate(_ context.Context, u tg.UpdatesClass) error {
 	switch u := u.(type) {
 	case *tg.UpdateShortMessage:
-		a.push(&tg.Message{Out: u.Out, ID: u.ID, PeerID: &tg.PeerUser{UserID: u.UserID}, Date: u.Date,
-			Message: u.Message, Mentioned: u.Mentioned, ReplyTo: u.ReplyTo, Entities: u.Entities})
+		m := &tg.Message{Out: u.Out, ID: u.ID, PeerID: &tg.PeerUser{UserID: u.UserID}, Date: u.Date,
+			Message: u.Message, Mentioned: u.Mentioned, ReplyTo: u.ReplyTo, Entities: u.Entities, TTLPeriod: u.TTLPeriod}
+		if f, ok := u.GetFwdFrom(); ok {
+			m.SetFwdFrom(f)
+		}
+		a.push(m)
 	case *tg.UpdateShortChatMessage:
-		a.push(&tg.Message{Out: u.Out, ID: u.ID, PeerID: &tg.PeerChat{ChatID: u.ChatID}, FromID: &tg.PeerUser{UserID: u.FromID},
-			Date: u.Date, Message: u.Message, Mentioned: u.Mentioned, ReplyTo: u.ReplyTo, Entities: u.Entities})
+		m := &tg.Message{Out: u.Out, ID: u.ID, PeerID: &tg.PeerChat{ChatID: u.ChatID}, FromID: &tg.PeerUser{UserID: u.FromID},
+			Date: u.Date, Message: u.Message, Mentioned: u.Mentioned, ReplyTo: u.ReplyTo, Entities: u.Entities, TTLPeriod: u.TTLPeriod}
+		if f, ok := u.GetFwdFrom(); ok {
+			m.SetFwdFrom(f)
+		}
+		a.push(m)
 	case *tg.UpdateShort:
 		a.one(u.Update)
 	case *tg.UpdatesTooLong:

@@ -559,3 +559,18 @@ func TestMessageHeightMatchesDrawing(t *testing.T) {
 
 // The computer that runs the tests may ask for few animations.
 func init() { settings.CalmSystem = func() bool { return false } }
+
+// Closing the terminal window kills ZetaChat: what was just typed is still there.
+func TestDraftSurvivesBeingKilled(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.open(core.PlatformTelegram, "asha")
+	a.typeText("half a thought")
+	if a.send(draftMsg{}); len(a.m.drafts) > 0 {
+		t.Fatal("stored between two keys")
+	}
+	a.clock = a.clock.Add(2 * time.Second)
+	a.send(draftMsg{})
+	if d, _ := a.m.store.Drafts(); d[chatKey{Platform: core.PlatformTelegram, ChatID: "asha"}].Text != "half a thought" {
+		t.Fatalf("not stored: %v", d)
+	}
+}

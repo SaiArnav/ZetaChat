@@ -141,6 +141,8 @@ type Model struct {
 	watching   bool
 	facesTried time.Time // when missing profile photos were last asked for
 	sending    *sends
+	typedAt    time.Time
+	draftDue   bool   // a timer will store the draft
 	delivering bool   // the outbox is sending files
 	saveDir    string // where the last "save in a folder" went
 	rec        *recording

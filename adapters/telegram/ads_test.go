@@ -69,3 +69,25 @@ func TestSelfDestructingMedia(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// Telegram sends plain texts in a short form; what it says must not get lost.
+func TestShortMessagesKeepTheirMarks(t *testing.T) {
+	a := online(t, &fakeServer{})
+	one := &tg.UpdateShortMessage{ID: 1, UserID: 5, Message: "x", Date: 1000}
+	one.SetTTLPeriod(60)
+	one.SetFwdFrom(tg.MessageFwdHeader{Date: 1})
+	many := &tg.UpdateShortChatMessage{ID: 2, FromID: 5, ChatID: 7, Message: "x", Date: 1000}
+	many.SetTTLPeriod(60)
+	many.SetFwdFrom(tg.MessageFwdHeader{Date: 1})
+	for _, u := range []tg.UpdatesClass{one, many} {
+		_ = a.onUpdate(context.Background(), u)
+		select {
+		case m := <-a.Updates():
+			if !m.Forwarded || !m.Expires.Equal(time.Unix(1060, 0)) {
+				t.Errorf("%T: %+v", u, m)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%T: nothing came", u)
+		}
+	}
+}

@@ -127,6 +127,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.listenPrompts(msg.plat, m.plats[msg.plat])
 	case foundMsg:
 		m.onFound(msg)
+	case draftMsg:
+		return m.onDraft()
 	case unlinkedMsg:
 		m.onUnlinked(msg)
 	case transferMsg:
