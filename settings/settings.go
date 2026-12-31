@@ -79,7 +79,7 @@ var (
 
 // CalmSystem says whether the system is set to show few animations. Where the
 // user has not chosen here, that counts.
-var CalmSystem = func() bool { return false }
+var CalmSystem = calm
 
 func Default() *Settings {
 	s := &Settings{

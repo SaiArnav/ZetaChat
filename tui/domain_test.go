@@ -119,6 +119,33 @@ func TestSceneWaitsForTyping(t *testing.T) {
 	}
 }
 
+// Left alone, the scene slows down: a window that is only open costs little.
+func TestSceneSlowsDown(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.m.setTheme(cursed, "dark")
+	a.m.touch()
+	for _, x := range []struct{ after, step time.Duration }{{busyFor, sceneStep}, {quietAfter - time.Second, sceneStep}, {quietAfter, quietStep}} {
+		a.clock = a.m.stage.busyAt.Add(x.after)
+		if d := a.m.nextStage(); d != x.step {
+			t.Errorf("after %v: %v", x.after, d)
+		}
+	}
+}
+
+// Also in the smallest window the figure is in the chat while someone types.
+func TestFigureInASmallChat(t *testing.T) {
+	a := newApp(t, 80, 24, allPlatforms...)
+	a.m.setTheme(limitless, "dark")
+	a.open(wa, "mum")
+	a.typeText("hello")
+	for _, z := range a.m.draw().zones {
+		if z.ID == "pet" {
+			return
+		}
+	}
+	t.Fatal("nobody is there")
+}
+
 // The domain opens while someone types and closes when they stop or send.
 func TestTypingOpensTheDomain(t *testing.T) {
 	eachDomain(t, func(t *testing.T, name string, size [2]int) {

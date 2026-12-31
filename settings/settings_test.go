@@ -93,3 +93,18 @@ func TestUnknownThemeKeepsOtherSettings(t *testing.T) {
 		t.Fatalf("%+v %v", s, err)
 	}
 }
+
+func TestAnimationFollowsTheSystemUntilItIsChosen(t *testing.T) {
+	CalmSystem = func() bool { return true }
+	t.Cleanup(func() { CalmSystem = calm })
+	p := filepath.Join(t.TempDir(), "s.json")
+	for text, want := range map[string]string{"": "reduced", `{"theme":"ember"}`: "reduced", `{"animation":"full"}`: "full", `{"reduced_motion":true}`: "off", `{"animation":"wild"}`: "full"} {
+		_ = os.Remove(p)
+		if text != "" {
+			_ = os.WriteFile(p, []byte(text), 0o600)
+		}
+		if s, err := Load(p); err != nil || s.Animation != want {
+			t.Errorf("%q: %q, want %q (%v)", text, s.Animation, want, err)
+		}
+	}
+}

@@ -54,7 +54,7 @@ func (m *Model) petVisible() bool {
 	if m.home {
 		return true
 	}
-	return m.open != nil && (shapeFor(m.w) != Single || m.h >= 30)
+	return m.open != nil && (shapeFor(m.w) != Single || m.h >= 30 || m.theme.Domain != nil)
 }
 
 // draw paints the screen, and on top of it whatever is open over it.

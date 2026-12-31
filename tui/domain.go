@@ -28,6 +28,8 @@ const (
 	sceneStep  = 250 * time.Millisecond // 4 frames a second at most
 	flickStep  = 400 * time.Millisecond // of the fire around the figure
 	busyFor    = 600 * time.Millisecond // the scene waits this long after a key
+	quietAfter = 20 * time.Second       // nobody there: a frame a second is enough
+	quietStep  = time.Second
 	settleFor  = 1500 * time.Millisecond
 	fallStep   = 120 * time.Millisecond
 	effectFor  = 480 * time.Millisecond
@@ -119,6 +121,9 @@ func (m *Model) nextStage() time.Duration {
 	}
 	if m.busy() {
 		return m.stage.busyAt.Add(busyFor).Sub(now)
+	}
+	if now.Sub(m.stage.busyAt) >= quietAfter {
+		return quietStep
 	}
 	return sceneStep
 }
