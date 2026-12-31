@@ -262,7 +262,7 @@ func isWeakName(name, phone string) bool {
 	if name == "" || name == phone || strings.HasPrefix(name, "+") {
 		return true
 	}
-	if isGroupPlaceholder(name) {
+	if isGroupPlaceholder(name) || name == noPersonName {
 		return true
 	}
 	for _, r := range name {
@@ -286,7 +286,7 @@ func (a *Adapter) resolveIdentity(jid, alt types.JID, pushHint string) identity 
 	alt = alt.ToNonAD()
 	if jid.Server == types.GroupServer || jid.Server == types.NewsletterServer ||
 		jid.Server == types.BroadcastServer {
-		return identity{name: pickName("", pushHint, "", "group-"+jid.User)}
+		return identity{name: pickName("", pushHint, "", noGroupName)}
 	}
 
 	var pn, lid types.JID
@@ -371,7 +371,11 @@ func (a *Adapter) resolveIdentity(jid, alt types.JID, pushHint string) identity 
 	if pushHint != "" {
 		push = pushHint // freshest push/display name wins over stored
 	}
-	name := pickName(saved, push, phone, jid.User)
+	last := jid.User
+	if jid.Server == types.HiddenUserServer {
+		last = noPersonName
+	}
+	name := pickName(saved, push, phone, last)
 	if isWeakName(name, phone) && business != "" {
 		name = business
 	}
@@ -556,7 +560,7 @@ func (a *Adapter) ingestMessage(msg core.Message, info types.MessageInfo) {
 		existing := a.chats[msg.ChatID].Name
 		a.mu.Unlock()
 		if existing == "" || isGroupPlaceholder(existing) {
-			name = "group-" + chatJID.User
+			name = noGroupName
 			a.fetchGroupName(chatJID)
 		}
 	} else {
@@ -719,7 +723,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 				name = conv.GetDisplayName()
 			}
 			if name == "" {
-				name = "group-" + jid.User
+				name = noGroupName
 			}
 		} else {
 			chatIdentity = a.resolveIdentity(jid, alt, conv.GetDisplayName())
@@ -771,7 +775,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 				pJID, err := parseJID(participant)
 				if err != nil || pJID.IsEmpty() {
 					m.Sender = core.User{Platform: a.plat,
-						DisplayName: pickName("", web.GetPushName(), "", "unknown")}
+						DisplayName: pickName("", web.GetPushName(), "", noPersonName)}
 					break
 				}
 				pJID = pJID.ToNonAD()

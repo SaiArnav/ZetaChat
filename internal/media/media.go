@@ -228,7 +228,7 @@ func Decode(path string) (image.Image, error) {
 		return nil, err
 	}
 	defer f.Close()
-	cfg, _, err := image.DecodeConfig(f)
+	cfg, kind, err := image.DecodeConfig(f)
 	if err != nil {
 		return nil, err
 	}
@@ -236,6 +236,9 @@ func Decode(path string) (image.Image, error) {
 		return nil, image.ErrFormat
 	}
 	im, format, err := image.Decode(rewind(f))
+	if err != nil && kind == "webp" {
+		return firstFrame(rewind(f))
+	}
 	if err == nil && format == "jpeg" {
 		im = upright(im, headOrientation(rewind(f)))
 	}

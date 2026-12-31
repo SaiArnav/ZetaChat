@@ -259,6 +259,9 @@ func (a *Adapter) loadCached() {
 	defer a.mu.Unlock()
 	for _, c := range chats {
 		if _, ok := a.chats[c.ID]; !ok {
+			if isGroupPlaceholder(c.Name) {
+				c.Name = noGroupName
+			}
 			a.chats[c.ID] = c
 		}
 	}
@@ -517,7 +520,7 @@ func (a *Adapter) refreshChats() {
 			for _, g := range groups {
 				name := g.Name
 				if name == "" {
-					name = "group-" + g.JID.User
+					name = noGroupName
 				}
 				id := chatIDPrefix + g.JID.ToNonAD().String()
 				a.mu.Lock()
@@ -559,8 +562,16 @@ func (a *Adapter) refreshChats() {
 	a.emit(core.Event{Kind: core.EventReload})
 }
 
+// What is shown until WhatsApp tells a name. Its own numbers for groups and for
+// people who hide theirs mean nothing to a reader.
+const (
+	noGroupName  = "Unnamed group"
+	noPersonName = "Unknown person"
+)
+
+// isGroupPlaceholder also knows "group-<number>", which older versions stored.
 func isGroupPlaceholder(name string) bool {
-	return len(name) > 6 && name[:6] == "group-"
+	return name == noGroupName || len(name) > 6 && name[:6] == "group-"
 }
 
 // Chat returns one chat as it is now; its unread count is the true one.

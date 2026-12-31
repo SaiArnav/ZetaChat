@@ -105,8 +105,8 @@ func TestResolveLIDToPhone(t *testing.T) {
 		t.Errorf("lid via alt: got %+v", got)
 	}
 
-	// Unresolved LID: no fake "+number" — bare ID, empty phone.
-	if got := a2.resolveIdentity(lid, types.JID{}, ""); got.name != "123456789012345" || got.phone != "" {
+	// Unresolved LID: no fake "+number", and no bare ID either.
+	if got := a2.resolveIdentity(lid, types.JID{}, ""); got.name != noPersonName || got.phone != "" {
 		t.Errorf("unresolved lid: got %+v", got)
 	}
 }
@@ -318,6 +318,41 @@ func TestSortChatsByActivity(t *testing.T) {
 	for i, name := range want {
 		if chats[i].Name != name {
 			t.Fatalf("order = %v, want %v", chats, want)
+		}
+	}
+}
+
+// WhatsApp's own numbers for groups and hidden people mean nothing to anyone.
+func TestNoInternalNumberIsEverAName(t *testing.T) {
+	st, err := storage.Open(filepath.Join(t.TempDir(), "z.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	group, hidden := jid("120363000000000001@g.us"), jid("200000000000001@lid")
+	old := core.Chat{ID: chatIDPrefix + "120363000000000002@g.us", Platform: core.PlatformWhatsApp, IsGroup: true, Name: "group-120363000000000002", UpdatedAt: time.Now()}
+	if err := st.SaveChats([]core.Chat{old}); err != nil {
+		t.Fatal(err)
+	}
+	a := New(filepath.Join(t.TempDir(), "whatsapp.db"))
+	a.cache, a.names = st, fakeNameStore{}
+	if n := a.resolveIdentity(group, types.JID{}, "").name; n != noGroupName || !isWeakName(n, "") {
+		t.Errorf("group: %q", n)
+	}
+	if n := a.resolveIdentity(hidden, types.JID{}, "").name; n != noPersonName || !isWeakName(n, "") {
+		t.Errorf("person: %q", n)
+	}
+	a.loadCached()
+	if c := a.chats[old.ID]; c.Name != noGroupName || !isGroupPlaceholder(c.Name) {
+		t.Errorf("stored by an older version: %+v", c)
+	}
+}
+
+func TestEveryKindOfPollShowsItsAnswers(t *testing.T) {
+	p := &waE2E.PollCreationMessage{Name: proto.String("Where?"), Options: []*waE2E.PollCreationMessage_Option{{OptionName: proto.String("Beach")}, {OptionName: proto.String("Hills")}}}
+	for i, m := range []*waE2E.Message{{PollCreationMessage: p}, {PollCreationMessageV2: p}, {PollCreationMessageV3: p}, {PollCreationMessageV5: p}, {PollCreationMessageV6: p}} {
+		if s, _ := extractContent(m); s != "Poll: Where?\n  - Beach\n  - Hills" {
+			t.Errorf("%d: %q", i, s)
 		}
 	}
 }

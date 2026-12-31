@@ -309,7 +309,7 @@ func eachGlyph(s string, f func(g string, w int) bool) {
 	for it := graphemes.FromString(s); it.Next(); {
 		g := it.Value()
 		r, _ := utf8.DecodeRuneInString(g)
-		if r == '\t' {
+		if r == '\t' || r == '\n' || r == '\r' {
 			g = " "
 		} else if !unicode.IsPrint(r) && r != '\u200d' && !newEmoji(r) || r == 0xfffd || unicode.In(r, unicode.Bidi_Control, unicode.Mn, unicode.Me) {
 			continue // also a mark without its letter: it would land on the one before

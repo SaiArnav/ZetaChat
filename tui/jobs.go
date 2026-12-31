@@ -52,6 +52,7 @@ type (
 		err     error
 	}
 	tickMsg      struct{ gen int }
+	lookMsg      struct{} // something on the screen has run out
 	heartbeatMsg struct{}
 	errMsg       struct {
 		what string
@@ -261,6 +262,13 @@ func (m *Model) sendTyping(on bool) tea.Cmd {
 	}
 	id := m.open.chat.ID
 	return func() tea.Msg { _ = a.SendTyping(id, on); return nil }
+}
+
+// later sends a message after a while. Tests make it quicker.
+var later = after
+
+func after(d time.Duration, m tea.Msg) tea.Cmd {
+	return tea.Tick(d, func(time.Time) tea.Msg { return m })
 }
 
 func heartbeat() tea.Cmd {

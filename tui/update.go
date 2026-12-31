@@ -23,9 +23,13 @@ func (m *Model) Init() tea.Cmd {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	until := m.toastUntil
 	cmd := m.update(msg)
 	if m.quitting {
 		return m, tea.Quit
+	}
+	if d := m.toastUntil.Sub(m.now()); d > 0 && m.toastUntil != until {
+		cmd = tea.Batch(cmd, later(d+50*time.Millisecond, lookMsg{}))
 	}
 	return m, tea.Batch(cmd, m.animate(), m.title())
 }
@@ -242,7 +246,7 @@ func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
 		}
 		if ev.On {
 			m.typing[k][ev.User.DisplayName] = m.now().Add(8 * time.Second)
-			return tea.Tick(8*time.Second+50*time.Millisecond, func(time.Time) tea.Msg { return nil })
+			return later(8*time.Second+50*time.Millisecond, lookMsg{})
 		}
 		delete(m.typing[k], ev.User.DisplayName)
 	case core.EventPresence:

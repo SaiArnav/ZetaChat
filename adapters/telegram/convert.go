@@ -21,7 +21,11 @@ func otherMedia(m tg.MessageMediaClass) string {
 	case *tg.MessageMediaVenue:
 		return "Location: " + m.Title
 	case *tg.MessageMediaPoll:
-		return "Poll: " + m.Poll.Question.Text
+		s := "Poll: " + m.Poll.Question.Text
+		for _, o := range m.Poll.Answers {
+			s += "\n  - " + o.GetText().Text
+		}
+		return s
 	case *tg.MessageMediaContact:
 		return "Contact: " + strings.TrimSpace(m.FirstName+" "+m.LastName) + " " + m.PhoneNumber
 	case *tg.MessageMediaDice:

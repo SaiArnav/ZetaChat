@@ -349,3 +349,11 @@ func TestGIFIsNamed(t *testing.T) {
 		t.Fatalf("%+v", atts)
 	}
 }
+
+func TestPollShowsItsAnswers(t *testing.T) {
+	m := &tg.MessageMediaPoll{Poll: tg.Poll{Question: tg.TextWithEntities{Text: "Where?"}, Answers: []tg.PollAnswerClass{
+		&tg.PollAnswer{Text: tg.TextWithEntities{Text: "Beach"}}, &tg.PollAnswer{Text: tg.TextWithEntities{Text: "Hills"}}}}}
+	if s := otherMedia(m); s != "Poll: Where?\n  - Beach\n  - Hills" {
+		t.Errorf("%q", s)
+	}
+}
