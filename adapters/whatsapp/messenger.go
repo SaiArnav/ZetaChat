@@ -740,7 +740,7 @@ func (a *Adapter) absorbHistory(e *events.HistorySync) {
 				continue
 			}
 			content := unwrap(web.GetMessage())
-			text, atts := extractContent(content)
+			text, atts := extractContent(web.GetMessage())
 			if text == "" && len(atts) == 0 {
 				continue
 			}

@@ -167,7 +167,8 @@ func migrate(db *sql.DB) error {
 			"attachments": `ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT ''`,
 			"status":      `ALTER TABLE messages ADD COLUMN status TEXT NOT NULL DEFAULT 'sent'`,
 			// extra: JSON of messageExtra (reply, reactions, flags).
-			"extra": `ALTER TABLE messages ADD COLUMN extra TEXT NOT NULL DEFAULT ''`,
+			"expires": `ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0`,
+			"extra":   `ALTER TABLE messages ADD COLUMN extra TEXT NOT NULL DEFAULT ''`,
 		},
 		"outbox": {
 			"mentions": `ALTER TABLE outbox ADD COLUMN mentions TEXT NOT NULL DEFAULT ''`,
@@ -185,7 +186,8 @@ func migrate(db *sql.DB) error {
 			}
 		}
 	}
-	return nil
+	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_messages_expires ON messages (expires) WHERE expires > 0`)
+	return err
 }
 
 func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
@@ -248,7 +250,7 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 		updated := c.UpdatedAt
 		var lastText, lastSender string
 		var lastOut int
-		if c.LastMessage != nil {
+		if c.LastMessage != nil && !c.LastMessage.Gone(time.Now()) {
 			if updated.IsZero() {
 				updated = c.LastMessage.Timestamp
 			}
@@ -276,8 +278,8 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 	defer tx.Rollback()
 
 	stmt, err := tx.Prepare(`INSERT INTO messages
-		(id, platform, chat_id, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		(id, platform, chat_id, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra, expires)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(platform, chat_id, id) DO UPDATE SET
 			sender_id = CASE WHEN excluded.sender_id = '' THEN messages.sender_id ELSE excluded.sender_id END,
 			sender_name = CASE WHEN excluded.sender_name = '' THEN messages.sender_name ELSE excluded.sender_name END,
@@ -290,6 +292,7 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 				-- (a service may only remember where it was before)
 				WHEN CASE WHEN json_valid(messages.attachments) THEN json_extract(messages.attachments, '$[0].URL') END <> '' THEN messages.attachments
 				ELSE excluded.attachments END,
+			expires = CASE WHEN excluded.expires = 0 THEN messages.expires ELSE excluded.expires END,
 			extra = CASE WHEN excluded.extra = '' THEN messages.extra ELSE excluded.extra END,
 			status = CASE WHEN instr('sent delivered read hidden', excluded.status) >= instr('sent delivered read hidden', messages.status)
 				THEN excluded.status ELSE messages.status END`)
@@ -308,7 +311,7 @@ func (s *Store) SaveMessages(messages []core.Message) error {
 		if _, err := stmt.Exec(
 			m.ID, string(m.Platform), m.ChatID,
 			m.Sender.ID, m.Sender.DisplayName, m.Sender.Handle,
-			m.Text, unixOrZero(m.Timestamp), boolInt(m.Out), atts, statusOrSent(m.Status), encodeExtra(m),
+			m.Text, unixOrZero(m.Timestamp), boolInt(m.Out), atts, statusOrSent(m.Status), encodeExtra(m), unixOrZero(m.Expires),
 		); err != nil {
 			return err
 		}
@@ -386,7 +389,7 @@ func (s *Store) CachedMessages(chatID string) ([]core.Message, error) {
 // chat IDs on different platforms never mix. Empty platform matches any
 // (legacy callers); the returned messages always carry their real platform.
 func (s *Store) CachedMessagesFor(platform core.Platform, chatID string) ([]core.Message, error) {
-	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra
+	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra, expires
 		FROM messages WHERE chat_id = ? AND (? = '' OR platform = ?) AND `+visible+`
 		ORDER BY ts ASC, rowid ASC`, chatID, string(platform), string(platform))
 	if err != nil {
@@ -405,7 +408,7 @@ func (s *Store) SearchMessages(platform core.Platform, query string, limit int) 
 		limit = 500
 	}
 	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
-	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra, chat_id
+	rows, err := s.db.Query(`SELECT id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra, expires, chat_id
 		FROM messages WHERE (? = '' OR platform = ?) AND text LIKE ? ESCAPE '\' AND `+visible+`
 		ORDER BY ts DESC, rowid DESC LIMIT ?`,
 		string(platform), string(platform), "%"+esc+"%", limit)
@@ -428,13 +431,14 @@ func scanMessages(rows *sql.Rows, chatID string) ([]core.Message, error) {
 			senderName string
 			handle     string
 			ts         int64
+			expires    int64
 			isOut      int
 			atts       string
 			status     string
 			extra      string
 			rowChatID  string
 		)
-		dest := []interface{}{&m.ID, &plat, &senderID, &senderName, &handle, &m.Text, &ts, &isOut, &atts, &status, &extra}
+		dest := []interface{}{&m.ID, &plat, &senderID, &senderName, &handle, &m.Text, &ts, &isOut, &atts, &status, &extra, &expires}
 		if chatID == "" {
 			dest = append(dest, &rowChatID)
 		}
@@ -449,6 +453,9 @@ func scanMessages(rows *sql.Rows, chatID string) ([]core.Message, error) {
 		m.Sender = core.User{ID: senderID, Platform: m.Platform, DisplayName: senderName, Handle: handle}
 		if ts > 0 {
 			m.Timestamp = time.Unix(ts, 0).UTC()
+		}
+		if expires > 0 {
+			m.Expires = time.Unix(expires, 0).UTC()
 		}
 		m.Out = isOut != 0
 		m.Status = core.MessageStatus(status)

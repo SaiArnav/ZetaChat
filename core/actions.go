@@ -152,3 +152,23 @@ type ServerHistory interface {
 	HistorySource
 	Around(ctx context.Context, chatID, id string) ([]Message, error)
 }
+
+// Ad is a sponsored message. Telegram's terms ask every app that shows
+// channels to show them too.
+type Ad struct {
+	ID          string
+	Title       string
+	Text        string
+	Button      string
+	URL         string
+	Sponsor     string // who pays for it, if the service says so
+	Recommended bool   // to be called that instead of "Sponsored"
+}
+
+// AdSource is a service with sponsored messages.
+type AdSource interface {
+	// Ad returns the one for a chat, nil if there is none.
+	Ad(ctx context.Context, chatID string) (*Ad, error)
+	AdSeen(chatID, id string) error
+	AdOpened(chatID, id string) error
+}

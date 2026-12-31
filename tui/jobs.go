@@ -2,7 +2,11 @@ package tui
 
 import (
 	"errors"
+	"log"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -46,7 +50,8 @@ type (
 		name string
 		st   connState
 	}
-	sentMsg struct {
+	expiredMsg struct{}
+	sentMsg    struct {
 		results []outbox.Result
 		items   []storage.OutboxItem
 		err     error
@@ -171,7 +176,7 @@ func (m *Model) fetchHistory(k chatKey) tea.Cmd {
 	if a == nil || !m.conn[k.Platform].on {
 		return nil
 	}
-	return func() tea.Msg {
+	return tea.Batch(m.fetchAd(k), func() tea.Msg {
 		msgs, err := a.Messages(k.ChatID)
 		if err == nil {
 			if _, ok := a.(core.ServerHistory); ok {
@@ -181,7 +186,7 @@ func (m *Model) fetchHistory(k chatKey) tea.Cmd {
 			}
 		}
 		return historyMsg{k, err}
-	}
+	})
 }
 
 // watch asks for the extra facts the header shows.
@@ -233,6 +238,31 @@ func (m *Model) markRead() tea.Cmd {
 	}
 }
 
+// dropExpired removes disappearing messages whose time is up, with their files.
+func (m *Model) dropExpired() tea.Cmd {
+	return func() tea.Msg {
+		gone, err := m.store.DropExpired(m.now())
+		if err != nil {
+			log.Printf("disappearing messages: %v", err)
+		}
+		if len(gone) == 0 {
+			return nil
+		}
+		dir := m.store.MediaDir() + string(filepath.Separator)
+		for _, q := range gone {
+			for _, at := range q.Attachments {
+				for _, p := range []string{at.URL, m.mediaPath(core.Message{Platform: q.Platform, ChatID: q.ChatID, ID: q.ID, Attachments: []core.Attachment{at}})} {
+					if strings.HasPrefix(p, dir) { // never a file of the user's own
+						_ = os.Remove(p)
+						_ = os.Remove(filepath.Join(dir, "previews", filepath.Base(p)+".jpg"))
+					}
+				}
+			}
+		}
+		return expiredMsg{}
+	}
+}
+
 // deliver sends what is due.
 func (m *Model) deliver() tea.Cmd {
 	w := m.worker
@@ -249,7 +279,7 @@ func (m *Model) deliver() tea.Cmd {
 }
 
 func (m *Model) sendTyping(on bool) tea.Cmd {
-	if m.open == nil || !m.set.Privacy.Typing || !m.conn[m.open.chat.Platform].on {
+	if m.open == nil || !m.set.Privacy.Typing && m.open.chat.Platform.Base() != core.PlatformTelegram || !m.conn[m.open.chat.Platform].on {
 		return nil
 	}
 	a, ok := m.plats[m.open.chat.Platform].(core.TypingSender)

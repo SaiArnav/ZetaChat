@@ -79,7 +79,7 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 		return nil
 	}
 	a := q.Attachments[0]
-	if !isPicture(a) && a.Kind != core.KindVideo {
+	if a.Once || !isPicture(a) && a.Kind != core.KindVideo {
 		return nil
 	}
 	src, _ := m.plats[q.Platform].(core.Previewer)

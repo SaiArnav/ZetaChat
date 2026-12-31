@@ -80,3 +80,25 @@ func TestDisappearingChatsStayThatWay(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestViewOnceAndExpiry(t *testing.T) {
+	img := func() *waE2E.Message {
+		return &waE2E.Message{ImageMessage: &waE2E.ImageMessage{Mimetype: proto.String("image/jpeg")}}
+	}
+	if _, as := extractContent(img()); len(as) != 1 || as[0].Once || as[0].Ref == "" {
+		t.Fatalf("%+v", as)
+	}
+	flagged := img()
+	flagged.ImageMessage.ViewOnce = proto.Bool(true)
+	for i, m := range []*waE2E.Message{flagged, {ViewOnceMessage: &waE2E.FutureProofMessage{Message: img()}}, {ViewOnceMessageV2: &waE2E.FutureProofMessage{Message: img()}}} {
+		if _, as := extractContent(m); len(as) != 1 || !as[0].Once || as[0].Ref != "" {
+			t.Fatalf("%d: %+v", i, as)
+		}
+	}
+	a := &Adapter{}
+	m := core.Message{Timestamp: time.Unix(1000, 0)}
+	a.addContext(&m, &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String("x"), ContextInfo: &waE2E.ContextInfo{Expiration: proto.Uint32(60)}}})
+	if !m.Expires.Equal(time.Unix(1060, 0)) {
+		t.Fatalf("%v", m.Expires)
+	}
+}

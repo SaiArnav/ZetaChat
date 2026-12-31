@@ -97,6 +97,9 @@ func (a *Adapter) mapMessage(cls tg.MessageClass) (core.Message, bool) {
 		Edited: tm.EditDate != 0 && !tm.EditHide, MentionsMe: tm.Mentioned,
 		Reactions: reactions(tm.Reactions),
 	}
+	if tm.TTLPeriod > 0 {
+		m.Expires = m.Timestamp.Add(time.Duration(tm.TTLPeriod) * time.Second)
+	}
 	if m.Text == "" && len(m.Attachments) == 0 {
 		m.Text = otherMedia(tm.Media)
 	}
@@ -151,6 +154,17 @@ func reactions(r tg.MessageReactions) []core.Reaction {
 }
 
 func attachments(m tg.MessageMediaClass) []core.Attachment {
+	as := attached(m)
+	if t, ok := m.(interface{ GetTTLSeconds() (int, bool) }); ok {
+		_, once := t.GetTTLSeconds()
+		for i := range as {
+			as[i].Once = once
+		}
+	}
+	return as
+}
+
+func attached(m tg.MessageMediaClass) []core.Attachment {
 	switch m := m.(type) {
 	case *tg.MessageMediaPhoto:
 		at := core.Attachment{FileName: "photo.jpg", MimeType: "image/jpeg", Kind: core.KindPhoto}

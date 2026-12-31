@@ -70,6 +70,7 @@ type Attachment struct {
 	Width     int
 	Height    int
 	Seconds   int
+	Once      bool // may be opened only once, so it is neither shown nor saved here
 	Animated  bool // a video without sound that plays by itself, a GIF
 	// Ref is what the adapter needs to download the file later.
 	Ref string
@@ -129,6 +130,9 @@ type Message struct {
 	// Status is the outgoing delivery state (queued clock, ticks, failed).
 	Status MessageStatus
 
+	// Expires is when a disappearing message must be gone, zero = never.
+	Expires time.Time
+
 	ReplyTo    *Quote
 	Reactions  []Reaction
 	Mentions   []Mention
@@ -137,6 +141,9 @@ type Message struct {
 	Forwarded  bool
 	MentionsMe bool
 }
+
+// Gone says whether a disappearing message's time is up.
+func (m Message) Gone(now time.Time) bool { return !m.Expires.IsZero() && !m.Expires.After(now) }
 
 // Rank orders delivery states so an older receipt never undoes a newer one.
 func (s MessageStatus) Rank() int {

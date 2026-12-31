@@ -52,9 +52,10 @@ type Adapter struct {
 	linkCtx    context.Context
 
 	peers         map[string]peerInfo // core chatID -> telegram peer
-	users         map[int64]string    // userID -> display name
-	basicG        map[int64]string    // chatID -> title (basic groups)
-	channels      map[int64]string    // channelID -> title
+	ads           map[string]adEntry
+	users         map[int64]string // userID -> display name
+	basicG        map[int64]string // chatID -> title (basic groups)
+	channels      map[int64]string // channelID -> title
 	chats         map[string]core.Chat
 	readOut       map[string]int // chatID -> last own message the other side has read
 	seen          map[int64]presence

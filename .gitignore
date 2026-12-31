@@ -33,3 +33,7 @@ Thumbs.db
 
 # Agent scratch
 .superpowers/
+
+# files that were put aside because they could not be read
+*.damaged-*
+*.broken

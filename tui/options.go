@@ -183,7 +183,7 @@ func (m *Model) services(title string, privacy bool, back func()) tea.Cmd {
 	m.page(title, back, func() []choice {
 		var cs []choice
 		if privacy {
-			cs = append(cs, m.toggle("Others see that I read messages", &s.Privacy.ReadReceipts), m.toggle("Others see that I am typing", &s.Privacy.Typing))
+			cs = append(cs, m.toggle("Others see that I read messages", &s.Privacy.ReadReceipts), m.toggle("Others see that I am typing (Telegram: always)", &s.Privacy.Typing))
 		}
 		for _, p := range platformsInOrder {
 			_, ok := m.plats[p].(core.SelfEditor)

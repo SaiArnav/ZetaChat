@@ -526,6 +526,8 @@ func (m *Model) click(z Zone) tea.Cmd {
 			m.pick(z.Arg)
 			m.open.reveal = false
 		}
+	case "ad":
+		return m.openAd()
 	case "compose":
 		if m.open != nil {
 			m.open.picked, m.focus = -1, focusComposer

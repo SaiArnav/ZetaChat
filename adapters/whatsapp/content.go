@@ -160,6 +160,17 @@ func unwrap(m *waE2E.Message) *waE2E.Message {
 // extractContent returns display text (or caption) and attachments. Empty
 // results mean protocol traffic with nothing to show.
 func extractContent(m *waE2E.Message) (string, []core.Attachment) {
+	text, atts := contentOf(m)
+	if in := unwrap(m); m.GetViewOnceMessage() != nil || m.GetViewOnceMessageV2() != nil || m.GetViewOnceMessageV2Extension() != nil ||
+		in.GetImageMessage().GetViewOnce() || in.GetVideoMessage().GetViewOnce() || in.GetAudioMessage().GetViewOnce() {
+		for i := range atts {
+			atts[i].Once, atts[i].Ref = true, "" // it stays where it can be opened once
+		}
+	}
+	return text, atts
+}
+
+func contentOf(m *waE2E.Message) (string, []core.Attachment) {
 	m = unwrap(m)
 	if m == nil {
 		return "", nil
@@ -277,6 +288,9 @@ func (a *Adapter) addContext(m *core.Message, content *waE2E.Message) {
 		return
 	}
 	m.Forwarded = ci.GetIsForwarded()
+	if n := ci.GetExpiration(); n > 0 && !m.Timestamp.IsZero() {
+		m.Expires = m.Timestamp.Add(time.Duration(n) * time.Second)
+	}
 	if ci.GetStanzaID() != "" {
 		text, atts := extractContent(ci.GetQuotedMessage())
 		q := &core.Quote{ID: chatIDPrefix + ci.GetStanzaID(), Text: (core.Message{Text: text, Attachments: atts}).Preview()}
@@ -378,6 +392,9 @@ func (a *Adapter) send(client *whatsmeow.Client, jid types.JID, msg *waE2E.Messa
 	out.Timestamp = resp.Timestamp.UTC()
 	if resp.Timestamp.IsZero() {
 		out.Timestamp = time.Now().UTC()
+	}
+	if n := a.timer(out.ChatID); n > 0 {
+		out.Expires = out.Timestamp.Add(time.Duration(n) * time.Second)
 	}
 	a.ingestMessage(out, types.MessageInfo{MessageSource: types.MessageSource{
 		Chat: jid.ToNonAD(), IsFromMe: true, IsGroup: jid.Server == types.GroupServer}})

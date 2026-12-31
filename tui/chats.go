@@ -52,7 +52,7 @@ func (v rowView) preview() (string, Color) {
 		return "Draft: " + strings.Join(strings.Fields(v.draft), " "), v.t.Warn
 	}
 	m := v.chat.LastMessage
-	if m == nil {
+	if m == nil || m.Gone(v.now) {
 		return "", v.t.Muted
 	}
 	s := m.Preview()

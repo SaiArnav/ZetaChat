@@ -101,6 +101,9 @@ func mediaTitle(a core.Attachment) string {
 
 func mediaInfo(a core.Attachment) string {
 	var p []string
+	if a.Once {
+		p = append(p, "opens once, on your phone")
+	}
 	if a.Seconds > 0 {
 		p = append(p, fmt.Sprintf("%d:%02d", a.Seconds/60, a.Seconds%60))
 	}
@@ -244,6 +247,7 @@ type item struct {
 	news int  // unread messages below
 	hole bool // messages are missing here
 	msg  *msgView
+	ad   *core.Ad
 	id   string
 	idx  int
 }
@@ -288,6 +292,9 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		}
 		prev = m
 	}
+	if cv.ad != nil {
+		out = append(out, item{ad: cv.ad})
+	}
 	return out
 }
 
@@ -302,6 +309,9 @@ func (cv *conversation) move(m *core.Message) *transfer {
 }
 
 func (cv *conversation) height(w int, it item) int {
+	if it.ad != nil {
+		return drawAd(nil, Rect{0, 0, w, 1 << 20}, it.ad, nil)
+	}
 	if it.msg == nil {
 		return 1
 	}
@@ -366,6 +376,10 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 			it := its[i]
 			row := Rect{r.X, y, w, hs[i]}
 			switch {
+			case it.ad != nil:
+				drawAd(c, row, it.ad, t)
+				c.zone(row, "ad", 0)
+				cv.adShown = cv.adShown || y >= r.Y && y+hs[i] <= r.Y+r.H // all of it
 			case it.day != "":
 				c.middle(row, y, it.day, fg(t.Muted))
 			case it.hole:

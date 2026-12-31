@@ -48,6 +48,9 @@ func (m *Model) commands() []choice {
 		add("Attach a file", m.key("attach"), m.openFiles)
 		add("Insert an emoji", m.key("emoji"), m.insertEmoji)
 		add("Record a voice message", m.key("record"), m.startRecording)
+		if m.open.ad != nil {
+			add("Open the sponsored message", "", m.openAd)
+		}
 		if c := m.chat(m.openKey()); c != nil {
 			out = append(out, m.chatCommands(*c)...)
 		}

@@ -26,9 +26,10 @@ CREATE TABLE IF NOT EXISTS ui_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 // visible hides messages deleted for this account only, and anything older
 // than the last "clear history", even when a sync delivers them again.
 const visible = `messages.status <> 'hidden' AND messages.ts > COALESCE((SELECT cleared_at FROM chats c
-	WHERE c.platform = messages.platform AND c.id = messages.chat_id), 0) - (messages.ts = 0)`
+	WHERE c.platform = messages.platform AND c.id = messages.chat_id), 0) - (messages.ts = 0)
+	AND (messages.expires = 0 OR messages.expires > unixepoch())`
 
-const messageCols = `id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra`
+const messageCols = `id, platform, sender_id, sender_name, sender_handle, text, ts, is_out, attachments, status, extra, expires`
 
 type messageExtra struct {
 	Reply     *core.Quote     `json:"reply,omitempty"`
@@ -190,6 +191,44 @@ func (s *Store) HideMessage(platform core.Platform, chatID, id string) error {
 	_, err := s.db.Exec(`UPDATE messages SET status = 'hidden', text = '', attachments = '', extra = ''
 		WHERE platform = ? AND chat_id = ? AND id = ?`, string(platform), chatID, id)
 	return err
+}
+
+// DropExpired deletes the disappearing messages whose time is up and returns
+// them, so that their files can go too. The chat list then shows what is left.
+func (s *Store) DropExpired(now time.Time) ([]core.Message, error) {
+	rows, err := s.db.Query(`SELECT `+messageCols+`, chat_id FROM messages WHERE expires > 0 AND expires <= ?`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	gone, err := scanMessages(rows, "")
+	rows.Close()
+	if err != nil || len(gone) == 0 {
+		return nil, err
+	}
+	if _, err := s.db.Exec(`DELETE FROM messages WHERE expires > 0 AND expires <= ?`, now.Unix()); err != nil {
+		return nil, err
+	}
+	done := map[DraftKey]bool{}
+	for _, m := range gone {
+		k := DraftKey{m.Platform, m.ChatID}
+		if done[k] {
+			continue
+		}
+		done[k] = true
+		var last core.Message
+		if ms, err := s.RecentMessages(k.Platform, k.ChatID, 1); err == nil && len(ms) == 1 {
+			last = ms[0]
+		}
+		text := ""
+		if last.ID != "" {
+			text = last.Preview()
+		}
+		if _, err := s.db.Exec(`UPDATE chats SET last_text = ?, last_sender = ?, last_out = ? WHERE platform = ? AND id = ?`,
+			text, last.Sender.DisplayName, boolInt(last.Out), string(k.Platform), k.ChatID); err != nil {
+			return gone, err
+		}
+	}
+	return gone, nil
 }
 
 // ClearChat deletes a chat's history up to and including t.

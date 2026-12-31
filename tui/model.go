@@ -85,7 +85,10 @@ type conversation struct {
 	reveal     bool
 	newFrom    string
 	newCount   int
-	newShort   int // unread messages that are not here yet
+	ad         *core.Ad // what the service wants shown below the messages
+	adShown    bool     // all of it has been on the screen
+	adTold     bool     // and the service knows
+	newShort   int      // unread messages that are not here yet
 }
 
 type Model struct {

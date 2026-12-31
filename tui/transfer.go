@@ -132,6 +132,10 @@ func (m *Model) stored(a core.Attachment) string {
 // dir if there is one.
 func (m *Model) fetchMedia(q core.Message, dir string) tea.Cmd {
 	a, name, key := q.Attachments[0], fileName(q), mediaKey(q)
+	if a.Once {
+		m.say(false, "This opens only once: see it on your phone")
+		return nil
+	}
 	if t := m.transfers[key]; t != nil && t.failed == "" {
 		m.say(false, "%s is on its way", name)
 		return nil

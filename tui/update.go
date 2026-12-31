@@ -19,12 +19,16 @@ func (m *Model) Init() tea.Cmd {
 		a := a
 		cmds = append(cmds, func() tea.Msg { a.Connect(m.ctx); return nil })
 	}
-	return tea.Batch(append(cmds, heartbeat(), m.listenPics(), m.animate())...)
+	return tea.Batch(append(cmds, heartbeat(), m.dropExpired(), m.listenPics(), m.animate())...)
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	until := m.toastUntil
+	told := m.tellAd()
 	cmd := m.update(msg)
+	if told != nil {
+		cmd = tea.Batch(told, cmd)
+	}
 	if m.quitting {
 		return m, tea.Quit
 	}
@@ -61,9 +65,15 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.faceNews.retry()
 		}
 		if m.waiting() > 0 {
-			return tea.Batch(heartbeat(), m.deliver())
+			return tea.Batch(heartbeat(), m.dropExpired(), m.deliver())
 		}
-		return heartbeat()
+		return tea.Batch(heartbeat(), m.dropExpired())
+	case expiredMsg:
+		m.reload()
+	case adMsg:
+		if m.open != nil && msg.key == m.openKey() {
+			m.open.ad = msg.ad
+		}
 	case tea.KeyMsg:
 		m.touch()
 		return m.onKey(msg)
