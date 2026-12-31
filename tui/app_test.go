@@ -188,10 +188,12 @@ func (a *app) screen() string { return strings.Join(rows(a.m.draw()), "\n") }
 
 func (a *app) mustShow(want ...string) {
 	a.t.Helper()
-	s := a.screen()
 	for _, w := range want {
-		if !strings.Contains(s, w) {
-			a.t.Fatalf("%q is not on the screen:\n%s", w, s)
+		// Under the race detector a file can take longer than run waited.
+		for end := time.Now().Add(3 * time.Second); !strings.Contains(a.screen(), w); time.Sleep(10 * time.Millisecond) {
+			if a.lateResults(); time.Now().After(end) {
+				a.t.Fatalf("%q is not on the screen:\n%s", w, a.screen())
+			}
 		}
 	}
 }

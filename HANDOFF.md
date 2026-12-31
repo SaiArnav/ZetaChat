@@ -7,7 +7,7 @@ All work goes straight to `main`: small commits, tests first, no force-push, no 
 Labels: Verified live = seen with a real account; Tested with fakes = tests
 and a real terminal with pretend services; Known broken.
 
-### 1. The stuck picture
+### 1. The stuck picture (`4774c36`)
 
 - [x] Root cause, tested with fakes: Bubble Tea measured some rows as narrower
   than Windows Terminal does (`1️⃣` with a newer emoji such as `🫩` in one
@@ -23,7 +23,7 @@ and a real terminal with pretend services; Known broken.
 - [x] Widths of new emoji, joined Hindi letters and their vowel signs.
 - [ ] Look at it live on Windows.
 
-### 2. Round logos
+### 2. Round logos (`7d51713`)
 
 - [x] `internal/badge` draws them (own vector shapes, four times supersampled,
   clear corners); `tui/logo.go` places them: 12x6 cells on home cards and
@@ -38,7 +38,7 @@ and a real terminal with pretend services; Known broken.
 
 ### 3. Hard testing
 
-All tested with fakes; commits `9ff7f2d`, `8863ef6` and later ones that start with "3".
+All tested with fakes; commits `9ff7f2d`, `8863ef6`, `4bb7f53`, `6b5a83d` and the one after it.
 
 - [x] Names instead of internal numbers, polls with answers, moving stickers as
   a still picture, typing and notices end on time, line breaks in names.
@@ -48,6 +48,8 @@ All tested with fakes; commits `9ff7f2d`, `8863ef6` and later ones that start wi
 - [x] `tui/stress_test.go`: late pictures in any order, bursts, 10,000 events and
   200 window sizes. `tui/golden_test.go`: 12 golden screens. `tui/audit_test.go`:
   the rest of the list. CI: race detector on Linux, skipped tests are listed.
+- [ ] Look at it live on Windows: stickers, photos, the reason with a Telegram
+  photo that does not open.
 - [ ] Known: stickers do not move, they show their first visible frame. Arabic
   and Hebrew are put in order by the terminal, not by ZetaChat.
 
