@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"io"
@@ -155,6 +156,7 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 		g.m.plats[wa] = &faces{Adapter: g.demo[wa], ver: map[string]string{"mum": "1", "trek": "2", "priya": "3"}, calls: map[string]int{}}
 		g.open(wa, "trek")
 		pics := []string{photo(t, 400, 300), photo(t, 200, 700), photo(t, 512, 512)}
+		reel := twoColours(t)
 		acts := []struct {
 			name string
 			do   func(i int)
@@ -210,6 +212,18 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 			{"the chats aside", func(int) { g.keys("ctrl+b") }},
 			{"the details aside", func(int) { g.keys("ctrl+p") }},
 			{"a while later", func(int) { g.clock = g.clock.Add(time.Duration(r.Intn(2000)) * time.Millisecond) }},
+			{"the scene goes on", func(int) { g.pass(time.Duration(1+r.Intn(4)) * sceneStep) }},
+			{"a moving sticker", func(i int) {
+				_ = g.m.store.SaveMessages([]core.Message{{ID: fmt.Sprint("s", i), Platform: wa, ChatID: "trek", Timestamp: g.clock, Attachments: []core.Attachment{{Kind: core.KindSticker, FileName: "a.gif", URL: reel}}}})
+				if g.m.open != nil {
+					g.m.reload()
+				}
+			}},
+			{"type fast", func(int) { g.typeText("abcdefgh") }},
+			{"another window", func(int) { g.send(tea.BlurMsg{}) }},
+			{"back", func(int) { g.send(tea.FocusMsg{}) }},
+			{"offline", func(int) { g.send(eventMsg{wa, core.Event{Platform: wa, Kind: core.EventConn}}) }},
+			{"online", func(int) { g.send(eventMsg{wa, core.Event{Platform: wa, Kind: core.EventConn, On: true}}) }},
 			{"wait for pictures", func(int) { time.Sleep(15 * time.Millisecond) }},
 		}
 		var done []string
@@ -261,5 +275,17 @@ func TestPhotoBesideAPopupStaysWhole(t *testing.T) {
 	}
 	if n := strings.Count(rows[2], "\x1b_X"); n != 4 {
 		t.Fatalf("%d parts: %q", n, rows[2])
+	}
+}
+
+// The clipboard goes through the one writer of the terminal. Beside it, its
+// bytes could land in the middle of a picture.
+func TestCopyGoesThroughTheScreen(t *testing.T) {
+	var b bytes.Buffer
+	a := newApp(t, 80, 24, allPlatforms...)
+	a.m.useScreen(graphics.New(&b, graphics.None, 10, 20))
+	a.run(a.m.copyText("hello"))
+	if !strings.Contains(b.String(), "\x1b]52;c;aGVsbG8=") {
+		t.Fatalf("%q", b.String())
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
@@ -299,6 +301,20 @@ func printJSON(v interface{}) {
 	_ = enc.Encode(v)
 }
 
+// line is text from others for a terminal: one line, and nothing in it that
+// the terminal would take as an order or that swaps the letters around.
+func line(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t' || r == '\r':
+			return ' '
+		case r == utf8.RuneError || !unicode.IsPrint(r) && r != '\u200d' || unicode.Is(unicode.Bidi_Control, r):
+			return -1
+		}
+		return r
+	}, s)
+}
+
 func cliChats(adapter *telegram.Adapter, args []string) error {
 	rest, jsonOut := flagsJSON(args)
 	_ = rest
@@ -315,7 +331,7 @@ func cliChats(adapter *telegram.Adapter, args []string) error {
 		if c.UnreadCount > 0 {
 			unread = fmt.Sprintf("  [%d unread]", c.UnreadCount)
 		}
-		fmt.Printf("%-8s %s%s\n", c.ID, c.Name, unread)
+		fmt.Printf("%-8s %s%s\n", c.ID, line(c.Name), unread)
 	}
 	return nil
 }
@@ -343,7 +359,7 @@ func cliOpen(adapter *telegram.Adapter, args []string) error {
 		if m.Out {
 			mark = "❯"
 		}
-		fmt.Printf("%s %-20s %s\n", mark, m.Sender.DisplayName, m.Text)
+		fmt.Printf("%s %-20s %s\n", mark, line(m.Sender.DisplayName), line(m.Text))
 	}
 	return nil
 }
@@ -366,7 +382,7 @@ func cliSearch(adapter *telegram.Adapter, args []string) error {
 		return nil
 	}
 	for _, m := range msgs {
-		fmt.Printf("%-20s %s\n", m.Sender.DisplayName, m.Text)
+		fmt.Printf("%-20s %s\n", line(m.Sender.DisplayName), line(m.Text))
 	}
 	return nil
 }
@@ -481,15 +497,15 @@ func cliOutbox(args []string) error {
 		if it.Status == core.StatusFailed {
 			mark = "!"
 		}
-		fmt.Printf("%s %-8s %-24s %s", mark, it.Platform, it.ChatID, it.Text)
+		fmt.Printf("%s %-8s %-24s %s", mark, it.Platform, it.ChatID, line(it.Text))
 		if it.Attachment != "" {
-			fmt.Printf(" [file: %s]", filepath.Base(it.Attachment))
+			fmt.Printf(" [file: %s]", line(filepath.Base(it.Attachment)))
 		}
 		if it.Attempts > 0 {
 			fmt.Printf(" (attempts %d)", it.Attempts)
 		}
 		if it.LastError != "" {
-			fmt.Printf(" — %s", it.LastError)
+			fmt.Printf(" — %s", line(it.LastError))
 		}
 		fmt.Println()
 	}

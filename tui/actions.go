@@ -129,7 +129,8 @@ func (m *Model) copyText(s string) tea.Cmd {
 		m.opt.Copy(s)
 		return nil
 	}
-	return func() tea.Msg { termenv.Copy(s); return nil }
+	termenv.NewOutput(m.opt.Screen).Copy(s)
+	return nil
 }
 
 var quickReactions = []string{"👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉"}
