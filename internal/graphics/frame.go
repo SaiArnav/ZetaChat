@@ -255,23 +255,6 @@ func parts(row string) []part {
 	return ps
 }
 
-// unsure finds characters that terminals draw with different widths: they
-// can reach into the part beside them, so then the whole row is drawn.
-var unsure = regexp.MustCompile(`\x1b\[\d+G`)
-
-// same reports whether only the parts that differ need drawing.
-func same(old, now []part) bool {
-	if len(old) != len(now) {
-		return false
-	}
-	for i := range now {
-		if old[i].x != now[i].x || old[i].s != now[i].s && (unsure.MatchString(old[i].s) || unsure.MatchString(now[i].s)) {
-			return false
-		}
-	}
-	return true
-}
-
 func (s *Screen) draw(height int) []byte {
 	var out bytes.Buffer
 	drop := s.drop
@@ -280,6 +263,7 @@ func (s *Screen) draw(height int) []byte {
 	all := s.glass == nil || f.Scene != s.scene
 	var now []Placement
 	drawn := false
+	style := "" // what the terminal writes in now, "" = unknown
 	// The window may be smaller already than when the frame was made. A sixel
 	// for a row that is gone would scroll the page.
 	rows := f.Rows
@@ -289,10 +273,14 @@ func (s *Screen) draw(height int) []byte {
 	for y, row := range rows {
 		ps := parts(row)
 		var old []part
+		var how []change
 		few := false // only some parts
 		if !all && y < len(s.glass) {
+			if s.glass[y] == row && y > 0 && !strings.Contains(row, tagStart) {
+				continue
+			}
 			old = parts(s.glass[y])
-			few = same(old, ps)
+			how, few = s.compare(old, ps, y)
 		}
 		if !few {
 			fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K", y+1)
@@ -300,7 +288,12 @@ func (s *Screen) draw(height int) []byte {
 		for i, p := range ps {
 			text, pics := s.split(p.s, y)
 			now = append(now, pics...)
-			if few && old[i] == p {
+			if few && how[i].kind == cellsDiffer {
+				drawn = true
+				style = how[i].send(&out, y, style)
+				continue
+			}
+			if few && how[i].kind == equal {
 				// The first row is cheap and is what the owner saw covered: it is
 				// drawn with every change, so nothing foreign can stay on it.
 				if y > 0 || len(pics) > 0 {
@@ -309,6 +302,7 @@ func (s *Screen) draw(height int) []byte {
 			} else {
 				drawn = true
 			}
+			style = ""
 			fmt.Fprintf(&out, "\x1b[%d;%dH", y+1, p.x+1)
 			if few && strings.Contains(old[i].s, tagStart) {
 				// A strip can reach half a cell further than its columns.
@@ -336,7 +330,7 @@ func (s *Screen) draw(height int) []byte {
 		return []byte(drop)
 	}
 	// The terminal shows the frame at once, so erasing cannot be seen.
-	return slices.Concat([]byte(drop+"\x1b[?2026h\x1b[?7l"), out.Bytes(), []byte("\x1b[?7h\x1b[?2026l"))
+	return slices.Concat([]byte(drop+"\x1b[?2026h\x1b[?7l"), out.Bytes(), []byte("\x1b[0m\x1b[?7h\x1b[?2026l"))
 }
 
 // split takes the tags out of a row. Behind a tag comes what covers its strip.

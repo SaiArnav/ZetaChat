@@ -128,13 +128,13 @@ func TestOnlyThePartThatChangedIsSent(t *testing.T) {
 		return out.String()
 	}
 	show("chat", "| info")
-	if got := show("chat", "/ info"); strings.Contains(got, "\x1bP") || strings.Contains(got, "list") || !strings.Contains(got, "/ info") {
+	if got := show("chat", "/ info"); strings.Contains(got, "\x1bP") || strings.Contains(got, "list") || strings.Contains(got, "info") || !strings.Contains(got, "/") {
 		t.Errorf("sent %.200q", got)
 	}
 	if strings.TrimRight(v.Text()[1], " ") != "list      chat      / info" || v.Cells[1][14].Pic == "" {
 		t.Errorf("%q", v.Text()[1])
 	}
-	if got := show("CHAT", "/ info"); !strings.Contains(got, "\x1bP") || strings.Contains(got, "info") {
+	if got := show("CHAT", "/ info"); strings.Contains(got, "\x1bP") || !strings.Contains(got, "CHAT") || strings.Contains(got, "info") {
 		t.Errorf("sent %.200q", got)
 	}
 	// 🫩 is one column for some terminals: it may have pushed the rest.

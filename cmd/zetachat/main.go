@@ -117,7 +117,7 @@ func runUI(demoMode bool) error {
 			model.Warn(w)
 		}
 	}
-	_, err = tea.NewProgram(model.OnGlass(), tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(30)).Run()
+	_, err = tea.NewProgram(model.OnGlass(), tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(60)).Run()
 	return err
 }
 

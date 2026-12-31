@@ -137,6 +137,7 @@ type Screen struct {
 	scene  string   // of what is on the glass
 	glass  []string // the rows on the glass, nil = unknown
 	placed []Placement
+	was    []glyph // kept to save work
 }
 
 func New(out io.Writer, p Protocol, cellW, cellH int) *Screen {

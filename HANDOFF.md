@@ -2,7 +2,23 @@
 
 All work goes straight to `main`: small commits, tests first, no force-push, no pull request.
 
-## One layout, the cursed theme, a crab, settings like on a phone (current)
+## Bugs, speed, two domains, security, the official route (current)
+
+Design: `docs/superpowers/specs/2026-12-31-domains-and-speed-design.md`.
+The next open box is where to go on.
+
+- [x] Baseline at 150x45, and only changed cells are sent (`internal/graphics/cells.go`)
+- [ ] Names in full, exact error of a photo, leftovers of the last review
+- [ ] Moving stickers: WebP, GIF, PNG, Lottie, WebM
+- [ ] Animation full/reduced/off, still while typing and scrolling
+- [ ] Sukuna: background, figure, typing opens the domain, own photo
+- [ ] Gojo: the same
+- [ ] Bug hunt: every screen, theme, size; bursts, offline, restart
+- [ ] Security audit
+- [ ] Official route: research, documents, wording in the app
+- [ ] Numbers after, review of the whole diff, race, CI
+
+## One layout, the cursed theme, a crab, settings like on a phone
 
 Design: `docs/superpowers/specs/2026-12-31-one-layout-cursed-theme-design.md`.
 Labels as below. The next open box is where to go on.
