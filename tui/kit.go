@@ -282,7 +282,7 @@ func (p *pet) scene(c *Canvas, r Rect, at int, t *Theme, now time.Time) {
 	if proto := p.graphicsProto(); proto != "" && c.graphicsOK {
 		c.graphic(rect, pic, proto, Rect{r.X, rect.Y, r.W, ph}, t.Snow)
 	} else {
-		c.blit(rect, pic)
+		c.crabSprite(rect, p.state == petAsleep)
 	}
 	c.zone(rect, "pet", 0)
 	say := p.say

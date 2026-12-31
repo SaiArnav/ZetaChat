@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	xdraw "golang.org/x/image/draw"
 )
 
 // A pet drawn as a real image over its cells, for terminals that support
@@ -22,89 +24,67 @@ type graphic struct {
 	bg    Color // background for the blanking
 }
 
-// blit draws img into rect as anti-aliased quadrant cells: each cell is
-// 2x2 sub-pixels in its two dominant colours, area-averaged from the
-// smooth image. This is the fallback where no graphics protocol exists.
+// blit is main branch's quads method: downscale the picture with
+// ApproxBiLinear to 2x2 pixels per cell over the cell background,
+// then split each cell's four pixels into light/dark groups (a cell
+// has only two colours) and draw the quadrant glyph. Blocks are the
+// normal rendering; they always sit under any real image.
 func (c *Canvas) blit(r Rect, img *image.RGBA) {
-	b := img.Bounds()
-	sample := func(cx, cy int) (Color, float64) {
-		x0, x1 := b.Min.X+cx*b.Dx()/(r.W*2), b.Min.X+(cx+1)*b.Dx()/(r.W*2)
-		y0, y1 := b.Min.Y+cy*b.Dy()/(r.H*2), b.Min.Y+(cy+1)*b.Dy()/(r.H*2)
-		var sr, sg, sb, sa, n float64
-		for y := y0; y < y1; y++ {
-			for x := x0; x < x1; x++ {
-				p := img.RGBAAt(x, y)
-				a := float64(p.A) / 255
-				sr, sg, sb, sa, n = sr+float64(p.R)*a, sg+float64(p.G)*a, sb+float64(p.B)*a, sa+a, n+1
-			}
-		}
-		if n == 0 || sa/n < 0.3 {
-			return 0, 0
-		}
-		return rgb(uint32(sr/sa)<<16 | uint32(sg/sa)<<8 | uint32(sb/sa)), sa / n
+	small := image.NewRGBA(image.Rect(0, 0, 2*r.W, 2*r.H))
+	// Background of the rect's top-left cell, as main's disc does.
+	bg := Color(0)
+	if p := c.at(r.X, r.Y); p != nil {
+		bg = p.st.BG
 	}
-	// Quadrant glyphs by bits: top-left, top-right, bottom-left, bottom-right.
-	glyphs := [16]string{" ", "▘", "▝", "▀", "▖", "▌", "▞", "▛", "▗", "▚", "▐", "▜", "▄", "▙", "▟", "█"}
+	br, bgc, bb := bg.parts()
+	for i := 0; i < len(small.Pix); i += 4 {
+		small.Pix[i], small.Pix[i+1], small.Pix[i+2], small.Pix[i+3] = uint8(br), uint8(bgc), uint8(bb), 255
+	}
+	// Composite over the background first (main's under()), then scale
+	// with Src: scaling a transparent image with Over fringes the edges.
+	full := image.NewRGBA(img.Bounds())
+	for i := 0; i < len(full.Pix); i += 4 {
+		full.Pix[i], full.Pix[i+1], full.Pix[i+2], full.Pix[i+3] = uint8(br), uint8(bgc), uint8(bb), 255
+	}
+	xdraw.Draw(full, full.Rect, img, img.Bounds().Min, xdraw.Over)
+	xdraw.ApproxBiLinear.Scale(small, small.Rect, full, full.Rect, xdraw.Src, nil)
+	glyphs := [16]string{" ", "\u2598", "\u259d", "\u2580", "\u2596", "\u258c", "\u259e", "\u259b", "\u2597", "\u259a", "\u2590", "\u259c", "\u2584", "\u2599", "\u259f", "\u2588"}
+	luma := func(px [3]int) int { return px[0]*299 + px[1]*587 + px[2]*114 }
 	for cy := 0; cy < r.H; cy++ {
 		for cx := 0; cx < r.W; cx++ {
-			cellBg := Color(0)
-			if p := c.at(r.X+cx, r.Y+cy); p != nil {
-				cellBg = p.st.BG
-			}
-			var sub [4]Color
-			for i, d := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
-				col, a := sample(cx*2+d[0], cy*2+d[1])
-				if col != 0 && cellBg != 0 {
-					col = mix(cellBg, col, a)
-				}
-				if col == 0 {
-					col = cellBg
-				}
-				sub[i] = col
-			}
-			// The two dominant colours (quantised so near shades merge).
-			counts := map[Color]int{}
-			for _, col := range sub {
-				counts[col]++
-			}
-			// Deterministic: most frequent, ties by colour value.
-			cols := make([]Color, 0, len(counts))
-			for col := range counts {
-				cols = append(cols, col)
-			}
-			sort.Slice(cols, func(i, j int) bool {
-				if counts[cols[i]] != counts[cols[j]] {
-					return counts[cols[i]] > counts[cols[j]]
-				}
-				return cols[i] < cols[j]
-			})
-			first := cols[0]
-			var second Color
-			if len(cols) > 1 {
-				second = cols[1]
-			}
-			if second == 0 {
-				if first != cellBg {
-					c.put(r.X+cx, r.Y+cy, " ", 1, Style{BG: first})
-				}
+			if c.at(r.X+cx, r.Y+cy) == nil {
 				continue
 			}
-			near := func(a, b Color) int {
-				ar, ag, ab := a.parts()
-				br, bg, bb := b.parts()
-				return abs(ar-br) + abs(ag-bg) + abs(ab-bb)
+			var px [4][3]int
+			lo, hi := 1<<30, -1
+			for i := range px {
+				q := small.RGBAAt(2*cx+i%2, 2*cy+i/2)
+				px[i] = [3]int{int(q.R), int(q.G), int(q.B)}
+				l := luma(px[i])
+				lo, hi = min(lo, l), max(hi, l)
 			}
-			bits := 0
-			for i, col := range sub {
-				if near(col, first) <= near(col, second) {
-					bits |= 1 << i
+			mask, n := 0, [2]int{}
+			var sum [2][3]int
+			for i, q := range px {
+				g := 0
+				if hi-lo > 4000 && 2*luma(q) > hi+lo {
+					g = 1
+					mask |= 1 << i
+				}
+				n[g]++
+				for k := range q {
+					sum[g][k] += q[k]
 				}
 			}
-			if bits == 15 {
-				c.put(r.X+cx, r.Y+cy, " ", 1, Style{BG: first})
-			} else if bits != 0 {
-				c.put(r.X+cx, r.Y+cy, glyphs[bits], 1, Style{FG: first, BG: second})
+			avg := func(g int) Color {
+				d := max(1, n[g])
+				return rgb(uint32(sum[g][0]/d)<<16 | uint32(sum[g][1]/d)<<8 | uint32(sum[g][2]/d))
 			}
+			st := Style{BG: avg(0)}
+			if mask != 0 {
+				st.FG = avg(1)
+			}
+			c.put(r.X+cx, r.Y+cy, glyphs[mask], 1, st)
 		}
 	}
 }

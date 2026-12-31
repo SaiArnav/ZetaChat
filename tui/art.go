@@ -72,3 +72,30 @@ var crabText = map[petState][]string{
 	petAsleep:  {"    zZ  ", " (-  -) ", ` /|  |\ `},
 	petSent:    {"        ", " (o  o)>", ` /|  |\ `},
 }
+
+// Hand-drawn crab sprites for normal cell rendering (main-branch
+// method: art designed at cell size, two pixels per cell in height,
+// not a big image downscaled). O body, e eyes, d legs, K outline/claws.
+var crabCells = map[[2]int]sprite{
+	{7, 3}: {"K.....K", ".OOOOO.", "OeOOOeO", "OOOOOOO", ".OOOOO.", "d.d.d.d"},
+	{8, 4}: {"K......K", ".KOOOOOK.", "OOOOOOOO", "OeOOOOeO", "OOOOOOOO", ".OOOOOO.", ".dddddd.", "d.d..d.d"},
+	{5, 2}: {"K...K", ".OOO.", "OeOeO", "d.d.d"},
+	{9, 4}: {"K.......K", ".KOOOOOK.", "OOOOOOOOO", "OeOOOOOeO", "OOOOOOOOO", ".OOOOOOO.", ".ddddddd.", "d.d...d.d"},
+}
+
+func (c *Canvas) crabSprite(rect Rect, asleep bool) {
+	s, ok := crabCells[[2]int{rect.W, rect.H}]
+	if !ok {
+		s = crabCells[[2]int{7, 3}]
+	}
+	pal := map[byte]Color{'O': rgb(0xe87440), 'e': rgb(0x2b1412), 'd': rgb(0xcc542c), 'K': rgb(0x2b1412)}
+	if asleep {
+		pal['e'] = rgb(0xe87440)
+	}
+	c.pixels(rect.X, rect.Y, len(s[0]), len(s), func(px, py int) Color {
+		if px >= len(s[py]) {
+			return 0
+		}
+		return pal[s[py][px]]
+	})
+}

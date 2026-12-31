@@ -18,6 +18,7 @@ import (
 // ConPTY's fixed 10x20 geometry.
 func TestGraphicsStreamNoScroll(t *testing.T) {
 	t.Setenv("WT_SESSION", "stream-test")
+	t.Setenv("ZETACHAT_RENDER", "sixel") // opt-in only; normal Windows rendering is cells
 	defer SetCellPixelSize(10, 20)
 	SetCellPixelSize(10, 20)
 	for _, size := range [][2]int{{160, 45}, {120, 35}, {80, 24}} {

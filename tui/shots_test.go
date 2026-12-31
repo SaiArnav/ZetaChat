@@ -168,8 +168,8 @@ func savePNG(t *testing.T, path string, img image.Image) {
 }
 
 func TestShots(t *testing.T) {
-	// Simulate Windows Terminal: Sixel graphics on, as Arnav sees it.
-	// (ZETA_SHOTS_CELLS=1 renders the no-graphics fallback instead.)
+	// Normal rendering: crisp half-block cells, as Arnav sees it on
+	// Windows (Sixel opt-in only).
 	if os.Getenv("ZETA_SHOTS_CELLS") == "" {
 		t.Setenv("WT_SESSION", "shots")
 	}

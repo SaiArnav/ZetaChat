@@ -34,10 +34,9 @@ go build -o zetachat ./cmd/zetachat
 
 Windows: double-click `ZetaChat.bat`. It builds `ZetaChat.exe` the first time and starts it.
 If Windows Terminal is installed, the launcher reopens itself inside it —
-that is where the pet renders as a real image (Sixel, Windows Terminal
-1.22 or newer; check with `wt --version`). PowerShell or cmd *inside*
-Windows Terminal gets the pop pet too; the old console window falls back
-to smooth cell rendering. Set `ZETACHAT_NO_WT=1` to stay in the current
+rendering is normal crisp half-block cells everywhere on Windows
+(stable in Windows Terminal and the old console alike); Sixel is opt-in
+only with `ZETACHAT_RENDER=sixel`. Set `ZETACHAT_NO_WT=1` to stay in the current
 console. In a terminal:
 
 ```bash
@@ -114,9 +113,9 @@ Clawd the crab, ported from
 it, droops offline, sleeps when you are away, and now and then puts on
 sunglasses and nods,
 spins, or stretches. Settings has its size, how often it acts, and its
-rendering: `auto` draws a real image in terminals with Kitty graphics or
-Sixel (Kitty, Ghostty, WezTerm, iTerm2, recent Windows Terminal) and smooth
-anti-aliased cells everywhere else.
+rendering: `auto` is normal crisp half-block cells (stable on
+Windows); Kitty/Ghostty draw a real image, and Sixel is opt-in with
+`ZETACHAT_RENDER=sixel`.
 
 ![Themes](docs/images/themes.png)
 

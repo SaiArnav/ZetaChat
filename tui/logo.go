@@ -57,31 +57,28 @@ func rrect(x0, y0, x1, y1, r float64, col Color) shape {
 	}
 }
 
+// logoShapes: main-branch badge method — a brand disc with a SIMPLE
+// bold glyph (detail 0), designed to stay recognisable as quadrant
+// blocks, not a detailed logo outline downscaled into mush.
 func logoShapes(p core.Platform, t *Theme) []shape {
 	b, w := t.platformLogo(p), rgb(0xffffff)
-	s := mix(b, w, 0.55)
 	switch baseOrAll(p) {
-	case core.PlatformTelegram: // the actual Telegram logo outline
-		svg := parseSVGPath(telegramPath, rgb(0x26a5e4))
-		return []shape{disc(12, 12, 11.6, w), func(x, y float64) (Color, bool) { return svg.col, svg.contains(x, y) }}
-	case core.PlatformWhatsApp: // the actual WhatsApp logo outline
-		svg := parseSVGPath(whatsappPath, rgb(0x25d366))
-		return []shape{func(x, y float64) (Color, bool) { return svg.col, svg.contains(x, y) }}
-	case core.PlatformLocal: // house with a signal, on amber
-		return []shape{
-			rrect(1.5, 1.5, 22.5, 22.5, 5, b),
+	case core.PlatformTelegram:
+		return []shape{disc(12, 12, 11.5, rgb(0x229ed9)),
+			poly(w, [2]float64{19.5, 5.5}, [2]float64{4, 11}, [2]float64{9, 13}, [2]float64{10.5, 19}, [2]float64{13, 14.5}, [2]float64{16.5, 17.5})}
+	case core.PlatformWhatsApp:
+		return []shape{disc(12, 12, 11.5, rgb(0x25d366)),
+			disc(12.5, 11.5, 6.5, w),
+			poly(w, [2]float64{7, 15}, [2]float64{5.5, 19.5}, [2]float64{10, 17.5}),
+			seg(9.8, 8.8, 15.2, 14.2, 2.6, rgb(0x25d366))}
+	case core.PlatformLocal:
+		return []shape{disc(12, 12, 11.5, b),
 			poly(w, [2]float64{12, 5}, [2]float64{19, 12}, [2]float64{16.8, 12}, [2]float64{16.8, 18.5}, [2]float64{7.2, 18.5}, [2]float64{7.2, 12}, [2]float64{5, 12}),
-			disc(12, 14.8, 1.7, b),
-			ring(12, 14.8, 3.6, 1.3, b),
-		}
-	default: // Inbox: envelope on purple
-		return []shape{
-			rrect(1.5, 1.5, 22.5, 22.5, 5, b),
-			rrect(4.5, 7, 19.5, 17.5, 1.6, w),
-			poly(s, [2]float64{4.5, 7.5}, [2]float64{19.5, 7.5}, [2]float64{12, 14}),
-			seg(4.8, 7.8, 12, 14, 1.1, b),
-			seg(19.2, 7.8, 12, 14, 1.1, b),
-		}
+			disc(12, 15, 1.8, b)}
+	default: // Inbox envelope
+		return []shape{disc(12, 12, 11.5, b),
+			rrect(4.5, 7.5, 19.5, 17, 1.5, w),
+			seg(5, 8, 12, 13.5, 1.8, b), seg(19, 8, 12, 13.5, 1.8, b)}
 	}
 }
 

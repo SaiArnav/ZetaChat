@@ -361,19 +361,12 @@ func (m *Model) drawFooter(c *Canvas) {
 	}
 	c.hints(Rect{2, y, c.W - 4, 1}, t, hs)
 	proto, reason := GraphicsMode(m.set.Pet.Render)
-	mode := "cells fallback"
+	mode := "cells\u00b7normal"
 	if proto != "" {
 		mode = "graphics:" + proto
-		for _, tag := range []string{"windows-default", "ancestor", "launcher", "env", "forced"} {
-			if strings.Contains(reason, tag) {
-				mode += "·" + tag
-				break
-			}
+		if strings.Contains(reason, "opt-in") {
+			mode += "\u00b7opt-in"
 		}
-	} else if strings.Contains(reason, "conhost") {
-		mode += "·conhost"
-	} else if strings.Contains(reason, "opt-out") {
-		mode += "·opt-out"
 	}
 	mode += " · " + BuildStamp
 	if n := width(mode); c.W-n-2 > 42 {

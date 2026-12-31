@@ -278,7 +278,7 @@ func (p *pet) drawPerched(c *Canvas, body, border Rect, large bool, t *Theme, no
 	if proto := p.graphicsProto(); proto != "" && c.graphicsOK {
 		c.graphic(rect, img, proto, Rect{border.X, border.Y - h, border.W, h}, t.Bg)
 	} else {
-		c.blit(rect, img)
+		c.crabSprite(rect, p.state == petAsleep)
 	}
 	c.zone(Rect{x, border.Y - h, w, h + 1}, "pet", 0)
 	if p.state == petAsleep {

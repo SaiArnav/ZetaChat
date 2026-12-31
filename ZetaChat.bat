@@ -3,10 +3,9 @@ rem ZetaChat one-click launcher for Windows.
 rem Double-click this file: it runs ZetaChat.exe if present, otherwise
 rem builds it first when Go is installed.
 rem
-rem The pet pops as a real image (Sixel) inside Windows Terminal. The old
-rem console window (conhost, plain PowerShell/cmd) has no Sixel, so when
-rem Windows Terminal is installed and we are not already in it, relaunch
-rem there once. ZETACHAT_NO_WT=1 disables this; ZETACHAT_IN_WT guards loops.
+rem Normal crisp half-block cell rendering everywhere on Windows
+rem (Sixel opt-in only: ZETACHAT_RENDER=sixel). When Windows Terminal
+rem is installed and we are not already in it, relaunch there once. ZETACHAT_NO_WT=1 disables this; ZETACHAT_IN_WT guards loops.
 setlocal
 cd /d "%~dp0"
 title ZetaChat
