@@ -11,6 +11,8 @@ setlocal
 cd /d "%~dp0"
 title ZetaChat
 
+if defined WT_SESSION set "ZETACHAT_IN_WT=1"
+if defined WT_PROFILE_ID set "ZETACHAT_IN_WT=1"
 if not defined WT_SESSION if not defined ZETACHAT_IN_WT if not defined ZETACHAT_NO_WT (
     where wt.exe >nul 2>nul
     if %errorlevel%==0 (

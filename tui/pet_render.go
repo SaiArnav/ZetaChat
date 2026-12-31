@@ -224,43 +224,52 @@ func (p *pet) renderImage(w, h int, t *Theme, now time.Time) *image.RGBA {
 	return img
 }
 
-// detectGraphics decides the image protocol from the saved setting and
-// the terminal environment. Windows Terminal signals (WT_SESSION /
-// WT_PROFILE_ID, set for every WT session) force Sixel even if an older
-// settings file saved "cells" — that stale value silently gave the
-// blurry quadrant fallback in WT 1.25. ZETACHAT_RENDER=cells is the
-// explicit opt-out. Returns proto ("kitty"/"sixel"/"") and a reason.
-func detectGraphics(render string, env func(string) string) (string, string) {
+// detectGraphics decides the image protocol. Order: explicit opt-out,
+// env signals, launcher signal, ancestor process names (Windows:
+// WindowsTerminal/OpenConsole in the parent chain is definitive even
+// when WT_SESSION never reached the exe), other terminals, forced
+// setting. DA1 query deliberately skipped: Bubble Tea owns stdin, a
+// query/response race can hang or eat keys.
+func detectGraphics(render string, env func(string) string, ancestors []string) (string, string) {
 	if env("ZETACHAT_RENDER") == "cells" {
 		return "", "cells (ZETACHAT_RENDER=cells)"
 	}
-	wt := env("WT_SESSION") != "" || env("WT_PROFILE_ID") != ""
+	anc := ""
+	for _, a := range ancestors {
+		anc += strings.ToLower(a) + ";"
+	}
+	wtAncestor := strings.Contains(anc, "windowsterminal.exe") || strings.Contains(anc, "openconsole.exe") || strings.Contains(anc, "wt.exe")
 	switch {
 	case env("KITTY_WINDOW_ID") != "" || strings.Contains(env("TERM"), "kitty") ||
-		strings.Contains(env("TERM"), "ghostty") || env("TERM_PROGRAM") == "ghostty":
+		strings.Contains(env("TERM"), "ghostty") || env("TERM_PROGRAM") == "ghostty" ||
+		strings.Contains(anc, "kitty") || strings.Contains(anc, "ghostty"):
 		return "kitty", "graphics:kitty"
-	case wt:
-		return "sixel", "graphics:sixel (Windows Terminal)"
+	case env("WT_SESSION") != "" || env("WT_PROFILE_ID") != "":
+		return "sixel", "graphics:sixel (Windows Terminal, env)"
+	case env("ZETACHAT_IN_WT") == "1":
+		return "sixel", "graphics:sixel (Windows Terminal, launcher)"
+	case wtAncestor:
+		return "sixel", "graphics:sixel (Windows Terminal, ancestor)"
 	case env("TERM_PROGRAM") == "WezTerm" || env("TERM_PROGRAM") == "iTerm.app" ||
-		strings.Contains(env("TERM"), "sixel"):
+		strings.Contains(env("TERM"), "sixel") || strings.Contains(anc, "wezterm"):
 		return "sixel", "graphics:sixel"
 	}
 	if render == "graphics" {
 		return "sixel", "graphics:sixel (forced in settings)"
 	}
 	if render == "cells" {
-		return "", "cells fallback (saved setting, no graphics terminal detected)"
+		return "", "cells fallback (saved setting, none detected)"
 	}
-	return "", "cells fallback (no graphics terminal detected)"
+	return "", "cells fallback (none detected)"
 }
 
 func (p *pet) graphicsProto() string {
-	proto, _ := detectGraphics(p.render, os.Getenv)
+	proto, _ := detectGraphics(p.render, os.Getenv, ancestorNames())
 	return proto
 }
 
 // GraphicsMode is the effective rendering mode + reason, for the
 // settings screen, footer indicator and startup log line.
 func GraphicsMode(render string) (string, string) {
-	return detectGraphics(render, os.Getenv)
+	return detectGraphics(render, os.Getenv, ancestorNames())
 }
