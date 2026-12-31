@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,11 +22,14 @@ import (
 
 // fakeServer answers raw API calls in place of Telegram.
 type fakeServer struct {
+	mu     sync.Mutex // files come in several parts at once
 	calls  []bin.Encoder
 	answer func(req bin.Encoder) (bin.Encoder, error)
 }
 
 func (f *fakeServer) Invoke(_ context.Context, in bin.Encoder, out bin.Decoder) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, in)
 	var res bin.Encoder
 	if f.answer != nil {

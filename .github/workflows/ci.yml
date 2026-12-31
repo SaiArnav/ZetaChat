@@ -26,6 +26,14 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # Two tests make a sound and a video with it. Without it they are listed as skipped.
+      - name: ffmpeg
+        continue-on-error: true
+        shell: bash
+        run: |
+          if command -v ffmpeg; then exit 0; fi
+          if [ "$RUNNER_OS" = Windows ]; then choco install ffmpeg -y --no-progress; else sudo apt-get update -q && sudo apt-get install -yq ffmpeg; fi
+
       # Lists what was skipped and why, so that nothing is left out in silence.
       - name: Test
         shell: bash
