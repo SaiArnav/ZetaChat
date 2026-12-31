@@ -76,6 +76,7 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	_ = os.Chmod(filepath.Join(cfg.DataDir, ".env"), 0o600) // it may have been written by hand
 	env := findDotEnv()
 	mergeEnv(env)
 
@@ -84,6 +85,9 @@ func Load() (*Config, error) {
 		cfg.Warning = err.Error() + " is not a number, so Telegram is not set up"
 	}
 	appHash := envStr("TELEGRAM_API_HASH", "APP_HASH")
+	for _, k := range []string{"TELEGRAM_API_HASH", "APP_HASH"} { // programs that ZetaChat starts need not see it
+		os.Unsetenv(k)
+	}
 
 	switch strings.ToLower(envStr("WHATSAPP_ENABLED")) {
 	case "0", "false", "no", "off":

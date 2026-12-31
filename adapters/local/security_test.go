@@ -2,12 +2,15 @@ package local
 
 import (
 	"encoding/base64"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -87,5 +90,72 @@ func TestEverySessionHasItsOwnKey(t *testing.T) {
 	}
 	if string(seal()) == string(seal()) {
 		t.Fatal("two sessions used the same key")
+	}
+}
+
+// Anyone on the network can connect. The size of a message is read before it
+// is known who sent it, so it must not decide how much memory is taken.
+func TestFrameSizeTakesNoMemory(t *testing.T) {
+	a := startNode(t, "a")
+	b := startNode(t, "b")
+	c1, c2 := net.Pipe()
+	go b.serveConn(c1)
+	_, gcm, _, err := a.handshake(c2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = gcm
+	r, w := io.Pipe()
+	go func() { _, _ = w.Write([]byte{1, 0x7f, 0xff, 0xff, 'x'}); w.Close() }() // says 25 MB
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := readFrame(r, gcm); err == nil {
+		t.Fatal("half a message was taken")
+	}
+	runtime.ReadMemStats(&after)
+	if n := after.TotalAlloc - before.TotalAlloc; n > 4<<20 {
+		t.Fatalf("%d MB for one byte", n>>20)
+	}
+	c2.Close()
+}
+
+func TestStrangersCannotTakeEveryConnection(t *testing.T) {
+	a := startNode(t, "a")
+	at := a.tcpLn.Addr().(*net.TCPAddr).Port
+	var held []net.Conn
+	defer func() {
+		for _, c := range held {
+			c.Close()
+		}
+	}()
+	for range maxConns + 20 {
+		c, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(at)))
+		if err != nil {
+			break
+		}
+		held = append(held, c)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if n := a.serving.Load(); n > maxConns {
+		t.Fatalf("%d connections are served", n)
+	}
+}
+
+// The key is who one is for the others. A damaged file is kept, and a crash
+// while it is written cannot damage it.
+func TestDamagedIdentityIsKept(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "local-identity.json")
+	_ = os.WriteFile(p, []byte(`{"id":"half`), 0o600)
+	a := New(Options{DataDir: dir, DisplayName: "x"})
+	if err := a.loadIdentity(); err != nil {
+		t.Fatal(err)
+	}
+	if old, _ := filepath.Glob(p + ".damaged-*"); len(old) != 1 {
+		t.Fatalf("put aside: %v", old)
+	}
+	b := New(Options{DataDir: dir, DisplayName: "x"})
+	if err := b.loadIdentity(); err != nil || b.id != a.id {
+		t.Fatalf("another one the next time: %v", err)
 	}
 }

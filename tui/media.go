@@ -100,6 +100,7 @@ func copyInto(dir, name, from string) (string, error) {
 			_ = os.Remove(to)
 			return "", err
 		}
+		markForeign(to)
 		return to, nil
 	}
 	return "", errors.New("too many files with this name")
@@ -115,6 +116,7 @@ func (m *Model) onMedia(r mediaMsg) tea.Cmd {
 		m.view = newViewer(r)
 	case r.open:
 		m.say(false, "Opening %s", r.name)
+		markForeign(r.path)
 		return m.openOutside(r.path)
 	}
 	return nil

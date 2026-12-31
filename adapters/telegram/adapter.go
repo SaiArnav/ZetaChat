@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -162,8 +163,12 @@ func (a *Adapter) run(ctx context.Context) error {
 	if err := storage.PrivateFile(a.sessionPath); err != nil {
 		return fmt.Errorf("Telegram session file: %w", err)
 	}
-	if st, err := os.Stat(a.sessionPath); err == nil && st.Size() == 0 {
+	if b, err := os.ReadFile(a.sessionPath); err == nil && len(b) == 0 {
 		_ = os.Remove(a.sessionPath) // gotd treats an empty file as a corrupt session
+	} else if err == nil && !json.Valid(b) { // it can only be linked again
+		if _, err := storage.PutAside(a.sessionPath); err != nil {
+			return fmt.Errorf("Telegram session file: %w", err)
+		}
 	}
 	client := telegram.NewClient(a.appID, a.appHash, telegram.Options{
 		// Explicit nop: library logs must never reach the TUI terminal.

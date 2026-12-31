@@ -63,10 +63,21 @@ func (a *Adapter) loadDevice() (*store.Device, error) {
 		if err := storage.PrivateFile(a.storePath); err != nil {
 			return nil, fmt.Errorf("WhatsApp session file: %w", err)
 		}
-		var err error
-		container, err = sqlstore.New(a.context(), "sqlite",
-			storage.FileURI(a.storePath)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
-			newFileLogger(logOut, "store", "ERROR"))
+		open := func() (err error) {
+			container, err = sqlstore.New(a.context(), "sqlite",
+				storage.FileURI(a.storePath)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+				newFileLogger(logOut, "store", "ERROR"))
+			return err
+		}
+		err := open()
+		if storage.IsDamaged(err) { // it can only be linked again
+			if _, err = storage.PutAside(a.storePath); err == nil {
+				err = storage.PrivateFile(a.storePath)
+			}
+			if err == nil {
+				err = open()
+			}
+		}
 		if err != nil {
 			return nil, fmt.Errorf("WhatsApp session file: %w", err)
 		}

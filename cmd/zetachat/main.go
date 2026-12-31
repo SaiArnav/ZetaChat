@@ -114,13 +114,20 @@ func runUI(demoMode bool) error {
 		opt.NewDiscord = func(token string) core.LiveMessenger { return newDiscord(token, cfg, store) }
 	}
 	model := tui.New(opt)
-	for _, w := range []string{cfg.Warning, errText(setErr)} {
+	for _, w := range []string{cfg.Warning, errText(setErr), damaged(store.Damaged)} {
 		if w != "" {
 			model.Warn(w)
 		}
 	}
 	_, err = tea.NewProgram(model.OnGlass(), tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(60)).Run()
 	return err
+}
+
+func damaged(old string) string {
+	if old == "" {
+		return ""
+	}
+	return "The saved chats were damaged, so ZetaChat reads them again from the services. The old file is " + filepath.Base(old)
 }
 
 func errText(err error) string {

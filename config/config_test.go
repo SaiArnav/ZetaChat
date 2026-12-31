@@ -124,3 +124,24 @@ func TestDiscordTokenIsKeptAndForgotten(t *testing.T) {
 		t.Error("it would be back at the next start")
 	}
 }
+
+func TestSecretsStayWithZetaChat(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("TELEGRAM_API_ID", "7")
+	t.Setenv("TELEGRAM_API_HASH", "0123456789abcdef0123456789abcdef")
+	dir := filepath.Join(home, ".zetachat")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("A=b\n"), 0o644)
+	c, err := Load()
+	if err != nil || c.AppHash == "" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if os.Getenv("TELEGRAM_API_HASH") != "" {
+		t.Error("other programs get the hash")
+	}
+	if st, err := os.Stat(filepath.Join(dir, ".env")); err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Errorf("%v %v", st, err)
+	}
+}

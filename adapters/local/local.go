@@ -8,6 +8,7 @@ package local
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -44,6 +45,7 @@ const (
 	maxFrame     = 24 << 20 // 24 MiB encrypted frame cap (files included)
 	maxFile      = 1 << 30
 	maxInline    = 16 << 20 // what a ZetaChat without parts takes
+	maxConns     = 64       // served at the same time
 	maxPeers     = 500      // forged announcements must not grow the list forever
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
@@ -116,6 +118,7 @@ type Adapter struct {
 	runErr     error
 	events     chan core.Event
 	noReceipts atomic.Bool
+	serving    atomic.Int32
 	discErr    string // last problem shown to the user, "" when fine
 }
 
@@ -310,8 +313,12 @@ func (a *Adapter) loadIdentity() error {
 	}
 	path := filepath.Join(dir, "local-identity.json")
 	var idn identity
-	if data, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(data, &idn)
+	was, err := os.ReadFile(path)
+	if err == nil && len(was) > 0 && json.Unmarshal(was, &idn) != nil {
+		idn = identity{}
+		if _, err := storage.PutAside(path); err != nil {
+			return err
+		}
 	}
 	if idn.Priv != "" {
 		raw, err := base64.StdEncoding.DecodeString(idn.Priv)
@@ -347,8 +354,13 @@ func (a *Adapter) loadIdentity() error {
 	a.name = cleanName(name)
 	idn.Name = a.name
 	data, _ := json.MarshalIndent(idn, "", "  ")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return err
+	if !bytes.Equal(data, was) {
+		if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
+			return err
+		}
+		if err := os.Rename(path+".tmp", path); err != nil {
+			return err
+		}
 	}
 	return os.Chmod(path, 0o600)
 }
@@ -617,9 +629,13 @@ func readFrame(r io.Reader, gcm cipher.AEAD) ([]byte, error) {
 	if n > maxFrame {
 		return nil, errors.New("local: frame too large")
 	}
-	buf := make([]byte, n)
-	if _, err := io.ReadFull(r, buf); err != nil {
+	// The memory grows with what really arrives.
+	buf, err := io.ReadAll(io.LimitReader(r, int64(n)))
+	if err != nil {
 		return nil, err
+	}
+	if len(buf) < int(n) {
+		return nil, io.ErrUnexpectedEOF
 	}
 	if len(buf) < gcm.NonceSize() {
 		return nil, errors.New("local: short frame")
@@ -685,7 +701,15 @@ func (a *Adapter) acceptLoop(ln net.Listener) {
 		if err != nil {
 			return
 		}
-		go a.serveConn(conn)
+		if a.serving.Add(1) > maxConns {
+			a.serving.Add(-1)
+			conn.Close()
+			continue
+		}
+		go func() {
+			defer a.serving.Add(-1)
+			a.serveConn(conn)
+		}()
 	}
 }
 

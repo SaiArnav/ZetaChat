@@ -3,12 +3,14 @@ package storage
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -45,6 +47,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages (platform, chat_id, ts)
 type Store struct {
 	db   *sql.DB
 	path string
+
+	// Damaged is where a file that could not be read was put aside, "" if all
+	// was well.
+	Damaged string
 }
 
 // Dir returns the directory holding the cache DB (outbox attachment
@@ -62,8 +68,47 @@ func FileURI(path string) string {
 	return "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
 }
 
-// Open opens (and if needed, initializes) the SQLite database at path.
+// IsDamaged: the file is there, but it is no database, or no longer.
+func IsDamaged(err error) bool {
+	var e *sqlite.Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	c := e.Code() & 0xff
+	return c == sqlite3.SQLITE_NOTADB || c == sqlite3.SQLITE_CORRUPT
+}
+
+// PutAside gives a file that cannot be read another name, so a new one can
+// take its place. Nothing is deleted.
+func PutAside(path string) (string, error) {
+	to := path + ".damaged-" + time.Now().Format("20060102-150405.000")
+	for _, end := range []string{"-wal", "-shm"} { // they belong to the old one
+		if err := os.Rename(path+end, to+end); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	_ = os.Chmod(path, 0o600)
+	return to, os.Rename(path, to)
+}
+
+// Open opens (and if needed, initializes) the SQLite database at path. A
+// damaged one is put aside.
 func Open(path string) (*Store, error) {
+	s, err := open(path)
+	if !IsDamaged(err) {
+		return s, err
+	}
+	old, e := PutAside(path)
+	if e != nil {
+		return nil, errors.Join(err, e)
+	}
+	if s, err = open(path); err == nil {
+		s.Damaged = old
+	}
+	return s, err
+}
+
+func open(path string) (*Store, error) {
 	if err := PrivateFile(path); err != nil {
 		return nil, err
 	}
