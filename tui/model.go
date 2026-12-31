@@ -363,6 +363,11 @@ func (m *Model) chatStatus(c core.Chat) (s string, good bool) {
 }
 
 func (m *Model) say(bad bool, format string, a ...any) {
+	for i := range a {
+		if err, ok := a[i].(error); ok {
+			a[i] = plain(err)
+		}
+	}
 	m.toast, m.toastBad, m.toastUntil = fmt.Sprintf(format, a...), bad, m.now().Add(5*time.Second)
 }
 

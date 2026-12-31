@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"math/rand"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -174,6 +176,17 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 			{"react", func(int) { g.keys("up", "r") }},
 			{"escape", func(int) { g.keys("esc") }},
 			{"palette", func(int) { g.keys("ctrl+k") }},
+			{"settings", func(int) { g.run(g.m.openSettings()) }},
+			{"about", func(int) { g.run(g.m.openAbout()) }},
+			{"emoji", func(int) { g.keys("ctrl+t") }},
+			{"search", func(int) { g.keys("ctrl+f"); g.typeText("a") }},
+			{"home", func(int) { g.m.goHome() }},
+			{"burst", func(int) {
+				for i := range 20 {
+					g.demo[wa].Say("trek", "Mina", texts[i%len(texts)])
+				}
+				g.settle()
+			}},
 			{"trek", func(int) { g.open(wa, "trek") }},
 			{"priya", func(int) { g.open(wa, "priya") }},
 			{"a telegram chat", func(int) { g.open(core.PlatformTelegram, "asha") }},
@@ -208,9 +221,13 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 			g.places(last)
 		}
 	}
+	seeds := int64(4)
+	if n, err := strconv.Atoi(os.Getenv("ZETA_SEEDS")); err == nil {
+		seeds = int64(n)
+	}
 	for _, proto := range []graphics.Protocol{graphics.Sixel, graphics.Kitty, graphics.ITerm2, graphics.None} {
 		for _, sum := range []bool{false, true} {
-			for seed := range int64(4) {
+			for seed := range seeds {
 				t.Run(fmt.Sprintf("%v/%v/%d", proto, sum, seed), func(t *testing.T) {
 					t.Parallel()
 					play(t, proto, sum, seed)

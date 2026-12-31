@@ -104,7 +104,7 @@ func (m *Model) showLink(p core.Platform) tea.Cmd {
 	if p.Base() == core.PlatformDiscord { // only another token helps
 		m.link.setup = true
 		if err := m.conn[p].err; isNotLinked(err) && err != core.ErrNeedsLink {
-			m.link.err = err.Error()
+			m.link.err = plain(err)
 		}
 		return nil
 	}
@@ -171,7 +171,7 @@ func (m *Model) onCode(msg codeMsg) tea.Cmd {
 	}
 	g, err := qrGrid(msg.code)
 	if err != nil {
-		v.err = "The code could not be drawn: " + err.Error()
+		v.err = "The code could not be drawn: " + plain(err)
 		return nil
 	}
 	v.grid, v.codeAt, v.scanned, v.err = g, m.now(), false, ""
@@ -193,9 +193,9 @@ func (m *Model) linkConn(st connState) {
 			m.say(false, "%s is linked", platformTitle(v.plat))
 		}
 	case v.plat.Base() == core.PlatformDiscord && isNotLinked(st.err):
-		*v = linkView{plat: v.plat, setup: true, err: st.err.Error()}
+		*v = linkView{plat: v.plat, setup: true, err: plain(st.err)}
 	case st.err != nil && !isNotLinked(st.err):
-		v.err, v.grid, v.scanned, v.prompt, v.busy = st.err.Error(), nil, false, nil, false
+		v.err, v.grid, v.scanned, v.prompt, v.busy = plain(st.err), nil, false, nil, false
 	}
 }
 
@@ -281,7 +281,7 @@ func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
 		if disc {
 			token, err := config.CheckDiscord(v.keys[0].text)
 			if err != nil {
-				v.err = err.Error()
+				v.err = plain(err)
 				return nil
 			}
 			return m.useDiscord(token)
@@ -306,7 +306,7 @@ func (m *Model) telegramKeys() tea.Cmd {
 	}
 	id, hash := strings.TrimSpace(v.keys[0].text), strings.ToLower(strings.TrimSpace(v.keys[1].text))
 	if err := config.CheckTelegram(id, hash); err != nil {
-		v.err = err.Error()
+		v.err = plain(err)
 		return nil
 	}
 	n, _ := strconv.Atoi(id)
@@ -318,7 +318,7 @@ func (m *Model) telegramKeys() tea.Cmd {
 func (m *Model) useTelegram(id int, hash string) tea.Cmd {
 	if c := m.opt.Config; c != nil {
 		if err := c.SaveTelegram(id, hash); err != nil {
-			m.link.err = "The keys could not be saved: " + err.Error()
+			m.link.err = "The keys could not be saved: " + plain(err)
 			return nil
 		}
 	}
@@ -328,7 +328,7 @@ func (m *Model) useTelegram(id int, hash string) tea.Cmd {
 func (m *Model) useDiscord(token string) tea.Cmd {
 	if c := m.opt.Config; c != nil {
 		if err := c.SaveDiscord(token); err != nil {
-			m.link.err = "The token could not be saved: " + err.Error()
+			m.link.err = "The token could not be saved: " + plain(err)
 			return nil
 		}
 	}

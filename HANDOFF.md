@@ -38,7 +38,18 @@ and a real terminal with pretend services; Known broken.
 
 ### 3. Hard testing
 
-- [ ] Not started, except the random test above.
+All tested with fakes; commits `9ff7f2d`, `8863ef6` and later ones that start with "3".
+
+- [x] Names instead of internal numbers, polls with answers, moving stickers as
+  a still picture, typing and notices end on time, line breaks in names.
+- [x] The place while reading further up, transparent stickers on their bubble.
+- [x] Errors in plain words everywhere; downloads that take too long, and files
+  that arrive but cannot be shown, are in the log too (`download:`).
+- [x] `tui/stress_test.go`: late pictures in any order, bursts, 10,000 events and
+  200 window sizes. `tui/golden_test.go`: 12 golden screens. `tui/audit_test.go`:
+  the rest of the list. CI: race detector on Linux, skipped tests are listed.
+- [ ] Known: stickers do not move, they show their first visible frame. Arabic
+  and Hebrew are put in order by the terminal, not by ZetaChat.
 
 ## Checklist (resume here)
 
@@ -74,9 +85,10 @@ known; the message on screen now stays with the photo and the log (`~/.zetachat/
 
 ### How pictures work
 
-`internal/graphics` asks the terminal what it can show before Bubble Tea starts, then sits between
-Bubble Tea and the terminal. Pictures are cut into strips of one text row; a line carries a tag per
-strip and the writer swaps tags for picture data. `tui/pics.go` prepares pictures in the background,
+`internal/graphics` asks the terminal what it can show before Bubble Tea starts. It is the only thing
+that draws: Bubble Tea only gets the number of a frame, `Screen` compares that frame with what is on
+the glass and writes the rows that differ. Pictures are cut into strips of one text row; a line carries
+a tag per strip, with the part of the screen that owns it. `tui/pics.go` prepares pictures in the background,
 `Canvas.place` puts them on screen. Blocks are always drawn underneath, so a picture that is not
 ready or half covered falls back row by row. Inside tmux, screen and zellij only blocks are used.
 `ZETACHAT_GRAPHICS=sixel|kitty|iterm2|blocks` overrules the detection; the log says what was chosen.

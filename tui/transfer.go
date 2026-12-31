@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"io"
 	"log"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -162,12 +165,10 @@ func (m *Model) fetchMedia(q core.Message, dir string) tea.Cmd {
 			}
 			if err != nil {
 				_ = os.Remove(t.part)
-				if ctx.Err() == nil {
-					log.Printf("download: %s %s: %s", q.Platform.Base(), a.Kind, logText(err))
-				} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					err = errors.New("it took too long")
+				if errors.Is(ctx.Err(), context.Canceled) {
+					err = context.Canceled // stopped by the user
 				} else {
-					err = context.Canceled
+					log.Printf("download: %s %s: %s", q.Platform.Base(), a.Kind, logText(err))
 				}
 				return fetchMsg{key: key, err: err}
 			}
@@ -198,6 +199,8 @@ func deliverFile(q core.Message, path, name, dir, downloads string) tea.Msg {
 	if isPicture(q.Attachments[0]) {
 		if im, err := media.Decode(path); err == nil {
 			return mediaMsg{path: path, name: name, img: im, msg: q}
+		} else {
+			log.Printf("download: %s %s arrived, but cannot be shown here: %s", q.Platform.Base(), q.Attachments[0].Kind, logText(err))
 		}
 	}
 	if !slices.Contains(canOpen, strings.ToLower(filepath.Ext(name))) {
@@ -236,7 +239,7 @@ func (m *Model) onFetched(r fetchMsg) tea.Cmd {
 		return nil
 	case r.err != nil:
 		if t != nil {
-			t.failed = "Not here: " + r.err.Error() + ". " + m.key("open") + " tries again"
+			t.failed = "Not here: " + plain(r.err) + ". " + m.key("open") + " tries again"
 			m.transfers[r.key] = t
 		}
 		m.say(true, "The download failed: %v", r.err)
@@ -253,6 +256,31 @@ func (m *Model) stopTransfer(q core.Message) tea.Cmd {
 }
 
 var addressRe = regexp.MustCompile(`https?://[^\s"]+`)
+
+// plain says what went wrong without the words of a program library. What our
+// own services say is plain already; the log keeps the original.
+func plain(err error) string {
+	var dns *net.DNSError
+	var op *net.OpError
+	var slow net.Error
+	switch {
+	case errors.Is(err, image.ErrFormat):
+		return "the file is damaged or of a kind that cannot be shown"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &slow) && slow.Timeout():
+		return "it took too long"
+	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
+		return "the connection broke off"
+	case errors.As(err, &dns):
+		return "no connection to the internet"
+	case errors.As(err, &op):
+		return "the other side cannot be reached"
+	case errors.Is(err, os.ErrPermission):
+		return "this computer does not allow it"
+	case errors.Is(err, os.ErrNotExist):
+		return "the file is no longer there"
+	}
+	return err.Error()
+}
 
 // logText is an error with everything behind it, but without what does not
 // belong in a log: addresses that open a file, and the user's folder.
