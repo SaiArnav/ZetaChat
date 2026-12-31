@@ -97,9 +97,9 @@ func TestFireIsCheap(t *testing.T) {
 			g.open(wa, "trek")
 		}
 		g.wait("the pictures", func() bool { g.show(); return len(g.s.Placed()) > 8 })
-		for range 20 {
+		for range 5 { // one picture can ask for the next
 			g.show()
-			time.Sleep(5 * time.Millisecond)
+			g.m.loading.Wait()
 		}
 		most := 0
 		for range 10 {
