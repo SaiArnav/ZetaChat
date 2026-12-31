@@ -19,6 +19,7 @@ import (
 // app drives the real model with the sample services. Its clock only moves
 // when a test says so.
 type app struct {
+	heard int            // how many late answers about sending came
 	late  []chan tea.Msg // commands that had no result in time
 	t     *testing.T
 	m     *Model
@@ -94,6 +95,9 @@ func (a *app) lateResults() (some bool) {
 		case msg := <-c:
 			switch msg.(type) {
 			case chatsMsg, foldersMsg, olderMsg, aroundMsg, foundMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg:
+				if _, ok := msg.(sentMsg); ok {
+					a.heard++
+				}
 				some = true
 				a.dispatch(msg)
 			}
@@ -127,6 +131,29 @@ func (a *app) dispatch(msg tea.Msg) {
 }
 
 func (a *app) settle() {
+	a.settleOnce()
+	if !a.onTheWay() {
+		return
+	}
+	heard := a.heard
+	for end := time.Now().Add(5 * time.Second); (a.onTheWay() || a.heard == heard) && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		a.settleOnce()
+	}
+}
+
+// onTheWay says whether a message is being sent, which a slow computer has
+// not finished when run stops waiting.
+func (a *app) onTheWay() bool {
+	if len(a.late) == 0 {
+		return false
+	}
+	items, _ := a.m.store.ListOutbox()
+	due, _ := a.m.store.DueOutbox(a.clock)
+	return slices.ContainsFunc(items, func(it storage.OutboxItem) bool { return it.Status == core.StatusSending }) ||
+		slices.ContainsFunc(due, func(it storage.OutboxItem) bool { return a.m.conn[it.Platform].on })
+}
+
+func (a *app) settleOnce() {
 	for busy := true; busy; {
 		busy = a.lateResults()
 		for p, d := range a.demo {
