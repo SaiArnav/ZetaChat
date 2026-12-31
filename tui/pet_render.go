@@ -13,8 +13,8 @@ import (
 
 // BuildStamp identifies this build in the footer/settings/log so a
 // screenshot proves which zip is running. Override at build time:
-// -ldflags "-X github.com/SaiArnav/ZetaChat/tui.BuildStamp=crab-v4"
-var BuildStamp = "crab-v4"
+// -ldflags "-X github.com/SaiArnav/ZetaChat/tui.BuildStamp=crab-v5"
+var BuildStamp = "crab-v5"
 
 var petImgCache = map[string]*image.RGBA{}
 var petImgMu sync.Mutex
@@ -121,12 +121,12 @@ func (p *pet) grid(t *Theme, now time.Time) (sprite, map[byte]Color) {
 
 // image renders Muelle's Clawd sprite crisp (nearest-neighbour, matching
 // the approved preview) at the pixel size of a w x h cell footprint
-// (12x24 px per cell). Transparent outside the pet.
+// (queried cell pixel size). Transparent outside the pet.
 func (p *pet) image(w, h int, t *Theme, now time.Time) *image.RGBA {
 	phase := int(now.Sub(p.since) / (time.Second / 6))
 	key := p.kind + "/" + string(rune('a'+p.state)) + "/" + string(rune('a'+p.face(now))) +
 		"/" + string(rune('a'+p.actKind)) + "/" + itoa(phase) + "/" + itoa(int(math.Abs(p.hop)*2)) +
-		"/" + itoa(w) + "x" + itoa(h) + "/" + itoa(int(t.Accent)) + "/" + itoa(int(t.Ink))
+		"/" + itoa(w) + "x" + itoa(h) + "@" + func() string { cw, ch, _ := CellPixelSize(); return itoa(cw) + "x" + itoa(ch) }() + "/" + itoa(int(t.Accent)) + "/" + itoa(int(t.Ink))
 	if p.stepping(now) {
 		key += "/step"
 	}
@@ -197,7 +197,7 @@ func (p *pet) renderImage(w, h int, t *Theme, now time.Time) *image.RGBA {
 		}
 	}
 	up := math.Abs(p.hop) // hop, in old half-cell pixels
-	px, py := w*12, h*24
+	px, py := footprintPx(w, h)
 	img := image.NewRGBA(image.Rect(0, 0, px, py))
 	// Fit the sprite into the footprint, feet on the bottom.
 	scale := min(float64(px)/float64(gw), float64(py)/float64(gh))

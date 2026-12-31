@@ -2,6 +2,9 @@ package tui
 
 import (
 	"bytes"
+	"hash/fnv"
+	"sync"
+	"time"
 	"encoding/base64"
 	"fmt"
 	"image"
@@ -120,18 +123,100 @@ func (c *Canvas) graphic(r Rect, img *image.RGBA, proto string, clear Rect, bg C
 	c.graphics = append(c.graphics, graphic{r, img, proto, clear, bg})
 }
 
-// encodeGraphics appends the images after the cell frame, moving the
-// cursor over each pet's cells and back to the frame's end.
-func (c *Canvas) encodeGraphics(b *strings.Builder) {
-	for _, g := range c.graphics {
-		// Blank the pet's strip first: writing text over a Sixel/Kitty
-		// image erases it, so last frame's pet cannot ghost.
-		if g.clear.W > 0 && g.clear.H > 0 {
-			r, gg, bb := g.bg.parts()
-			for y := g.clear.Y; y < g.clear.Y+g.clear.H; y++ {
-				fmt.Fprintf(b, "\x1b[%d;%dH\x1b[48;2;%d;%d;%dm%s\x1b[0m", y+1, g.clear.X+1, r, gg, bb, strings.Repeat(" ", g.clear.W))
-			}
+// Graphics redraw cache: re-emitting every Sixel image every frame
+// made Windows Terminal scroll and stack images (crab-v4). Unchanged
+// graphics are skipped for a short window; the periodic re-emit
+// covers frames Bubble Tea throttled away and text repaints that
+// erased part of an image.
+type emittedGraphic struct {
+	hash uint64
+	at   time.Time
+	g    graphic
+}
+
+var (
+	graphicsMu      sync.Mutex
+	graphicsEmitted = map[string]emittedGraphic{}
+	graphicsCanvas  [2]int
+)
+
+func graphicHash(c *Canvas, g graphic) uint64 {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%v|%s|%v|", g.rect, g.proto, g.img.Bounds())
+	h.Write(g.img.Pix)
+	// Underlying rows: a text repaint on those rows erases image
+	// pixels, so any change there must force a redraw.
+	for y := g.rect.Y; y < g.rect.Y+g.rect.H && y < c.H; y++ {
+		for x := 0; x < c.W; x++ {
+			cl := c.cells[y*c.W+x]
+			h.Write([]byte(cl.s))
+			fmt.Fprintf(h, "%v;", cl.st)
 		}
+	}
+	return h.Sum64()
+}
+
+func blankRect(b *strings.Builder, r Rect, bg Color) {
+	if r.W <= 0 || r.H <= 0 {
+		return
+	}
+	rr, gg, bb := bg.parts()
+	for y := r.Y; y < r.Y+r.H; y++ {
+		fmt.Fprintf(b, "\x1b[%d;%dH\x1b[48;2;%d;%d;%dm%s\x1b[0m", y+1, r.X+1, rr, gg, bb, strings.Repeat(" ", r.W))
+	}
+}
+
+// encodeGraphics appends changed images after the cell frame.
+// Cursor is saved/restored so Bubble Tea's renderer still finds it
+// at the end of the last line, Sixel scrolling is disabled
+// (DECSET 80 reset) so images never scroll the screen, and no
+// newline is emitted.
+func (c *Canvas) encodeGraphics(b *strings.Builder) {
+	now := time.Now()
+	graphicsMu.Lock()
+	if graphicsCanvas != [2]int{c.W, c.H} {
+		graphicsEmitted = map[string]emittedGraphic{}
+		graphicsCanvas = [2]int{c.W, c.H}
+	}
+	current := map[string]bool{}
+	var todo []graphic
+	for _, g := range c.graphics {
+		key := fmt.Sprintf("%d,%d,%d,%d,%s", g.rect.X, g.rect.Y, g.rect.W, g.rect.H, g.proto)
+		current[key] = true
+		hash := graphicHash(c, g)
+		if prev, ok := graphicsEmitted[key]; ok && prev.hash == hash && now.Sub(prev.at) < 400*time.Millisecond {
+			continue
+		}
+		graphicsEmitted[key] = emittedGraphic{hash, now, g}
+		todo = append(todo, g)
+	}
+	var removed []graphic
+	for key, prev := range graphicsEmitted {
+		if !current[key] {
+			removed = append(removed, prev.g)
+			delete(graphicsEmitted, key)
+		}
+	}
+	graphicsMu.Unlock()
+	if len(todo) == 0 && len(removed) == 0 {
+		return
+	}
+	hasSixel := false
+	for _, g := range todo {
+		if g.proto != "kitty" {
+			hasSixel = true
+		}
+	}
+	b.WriteString("\x1b7") // save cursor (end of footer line)
+	if hasSixel {
+		b.WriteString("\x1b[?80l") // Sixel no-scroll mode
+	}
+	for _, g := range removed {
+		blankRect(b, g.clear, g.bg)
+		blankRect(b, g.rect, g.bg)
+	}
+	for _, g := range todo {
+		blankRect(b, g.clear, g.bg)
 		fmt.Fprintf(b, "\x1b[%d;%dH", g.rect.Y+1, g.rect.X+1)
 		if g.proto == "kitty" {
 			b.WriteString(kittyImage(g.img, g.rect.W, g.rect.H))
@@ -139,9 +224,10 @@ func (c *Canvas) encodeGraphics(b *strings.Builder) {
 			b.WriteString(sixelImage(g.img))
 		}
 	}
-	if len(c.graphics) > 0 {
-		fmt.Fprintf(b, "\x1b[%d;1H", c.H)
+	if hasSixel {
+		b.WriteString("\x1b[?80h")
 	}
+	b.WriteString("\x1b8") // restore cursor for the renderer
 }
 
 func kittyImage(img *image.RGBA, cols, rows int) string {
@@ -174,6 +260,10 @@ func kittyImage(img *image.RGBA, cols, rows int) string {
 // Translucent pixels are dropped.
 func sixelImage(img *image.RGBA) string {
 	b := img.Bounds()
+	effH := b.Dy() / 6 * 6
+	if effH < 6 {
+		effH = b.Dy()
+	}
 	keys := make([]uint32, b.Dx()*b.Dy())
 	seen := map[uint32]bool{}
 	for y := 0; y < b.Dy(); y++ {
@@ -221,12 +311,14 @@ func sixelImage(img *image.RGBA) string {
 	var s strings.Builder
 	// DCS ... q, raster attributes (pan/pad 1, exact pixel size), palette,
 	// sixel bands, ST. This is the form Windows Terminal 1.22+ accepts.
-	s.WriteString("\x1bPq")
-	fmt.Fprintf(&s, "\"1;1;%d;%d", b.Dx(), b.Dy())
+	// P2=1: transparent background. P2=0 (plain "ESC P q") paints
+	// opaque black behind the image — the black columns in crab-v4.
+	s.WriteString("\x1bP0;1;0q")
+	fmt.Fprintf(&s, "\"1;1;%d;%d", b.Dx(), effH)
 	for i, key := range colors {
 		fmt.Fprintf(&s, "#%d;2;%d;%d;%d", i, (key>>16&255)*100/255, (key>>8&255)*100/255, (key&255)*100/255)
 	}
-	for band := 0; band*6 < b.Dy(); band++ {
+	for band := 0; band*6 < effH; band++ {
 		for ci := range colors {
 			s.WriteByte('#')
 			s.WriteString(strconv.Itoa(ci))
@@ -248,7 +340,7 @@ func sixelImage(img *image.RGBA) string {
 				bits := 0
 				for dy := 0; dy < 6; dy++ {
 					y := band*6 + dy
-					if y < b.Dy() && idx[y*b.Dx()+x] == ci {
+					if y < effH && idx[y*b.Dx()+x] == ci {
 						bits |= 1 << dy
 					}
 				}

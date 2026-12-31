@@ -118,7 +118,7 @@ func TestPetImageAndGraphics(t *testing.T) {
 		if solid < 500 {
 			t.Fatalf("%s: only %d solid pixels", kind, solid)
 		}
-		if s := sixelImage(img); !strings.HasPrefix(s, "\x1bPq\"1;1;") || !strings.HasSuffix(s, "\x1b\\") {
+		if s := sixelImage(img); !strings.HasPrefix(s, "\x1bP0;1;0q\"1;1;") || !strings.HasSuffix(s, "\x1b\\") {
 			t.Fatalf("%s sixel malformed", kind)
 		}
 		if s := kittyImage(img, 9, 4); !strings.HasPrefix(s, "\x1b_Ga=T,f=100,c=9,r=4") {

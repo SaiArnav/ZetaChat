@@ -89,7 +89,8 @@ var logoImgCache = map[string]*image.RGBA{}
 
 // logoImage renders the logo smoothly at the pixel size of a w x h footprint.
 func logoImage(p core.Platform, w, h int, t *Theme) *image.RGBA {
-	key := string(p) + "/" + itoa(w) + "x" + itoa(h) + "/" + itoa(int(t.platformLogo(p)))
+	cw, ch, _ := CellPixelSize()
+	key := string(p) + "/" + itoa(w) + "x" + itoa(h) + "@" + itoa(cw) + "x" + itoa(ch) + "/" + itoa(int(t.platformLogo(p)))
 	petImgMu.Lock()
 	img, ok := logoImgCache[key]
 	petImgMu.Unlock()
@@ -97,7 +98,7 @@ func logoImage(p core.Platform, w, h int, t *Theme) *image.RGBA {
 		return img
 	}
 	shapes := logoShapes(p, t)
-	px, py := w*12, h*24
+	px, py := footprintPx(w, h)
 	img = image.NewRGBA(image.Rect(0, 0, px, py))
 	scale := min(float64(px), float64(py)) / 24
 	ox, oy := (float64(px)-24*scale)/2, (float64(py)-24*scale)/2
