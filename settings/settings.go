@@ -97,11 +97,15 @@ func Default() *Settings {
 // Load never fails to give usable settings. A file that cannot be read is
 // moved aside, and the error says so.
 func Load(path string) (*Settings, error) {
-	s := Default()
-	s.path = path
-	if CalmSystem() {
-		s.Animation = "reduced"
+	fresh := func() *Settings {
+		s := Default()
+		s.path = path
+		if CalmSystem() {
+			s.Animation = "reduced"
+		}
+		return s
 	}
+	s := fresh()
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -120,9 +124,7 @@ func Load(path string) (*Settings, error) {
 	}
 	if err != nil {
 		_ = os.Rename(path, path+".broken")
-		s = Default()
-		s.path = path
-		return s, fmt.Errorf("settings could not be read, so defaults are used. The old file is %s", filepath.Base(path)+".broken")
+		return fresh(), fmt.Errorf("settings could not be read, so defaults are used. The old file is %s", filepath.Base(path)+".broken")
 	}
 	s.repair()
 	return s, nil

@@ -315,7 +315,7 @@ func line(s string) string {
 		switch {
 		case r == '\n' || r == '\t' || r == '\r':
 			return ' '
-		case r == utf8.RuneError || !unicode.IsPrint(r) && r != '\u200d' || unicode.Is(unicode.Bidi_Control, r):
+		case r == utf8.RuneError || !unicode.IsPrint(r) && r != '\u200c' && r != '\u200d' || unicode.Is(unicode.Bidi_Control, r):
 			return -1
 		}
 		return r

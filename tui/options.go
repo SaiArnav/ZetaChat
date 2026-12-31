@@ -186,7 +186,7 @@ func (m *Model) askClear() {
 			m.quitting = true
 			return nil
 		}})
-	m.pop.sub = "Your accounts stay linked, and nothing is deleted at the services or on the phone. Telegram and Discord load again. Old WhatsApp chats come back only after you link it again."
+	m.pop.sub = "Your accounts stay linked, and nothing is deleted at the services or on the phone. Drafts and messages waiting to be sent stay. Telegram and Discord load again. Old WhatsApp chats come back only after you link it again."
 }
 
 const wideOpen core.Platform = "all"

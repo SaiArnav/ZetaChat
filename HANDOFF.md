@@ -27,7 +27,8 @@ The next open box is where to go on.
 - [x] Telegram's terms: sponsored messages (`adapters/telegram/ads.go`, `tui/ad.go`), media that open once,
   disappearing messages (`storage/files.go`), typing always told. Tested with fakes
 - [x] Official route: `docs/official.md`, `docs/listing.md`, `PRIVACY.md`, `TERMS.md`, `SECURITY.md`
-- [ ] Numbers after, review of the whole diff, race, CI
+- [x] Review of the whole diff (`3de267a..0a571cb`): 20 findings, all fixed with a test first
+- [ ] Numbers after, race, CI
 
 ## One layout, the cursed theme, a crab, settings like on a phone
 
@@ -104,7 +105,7 @@ All tested with fakes; commits `9ff7f2d`, `8863ef6`, `4bb7f53`, `6b5a83d` and th
   the rest of the list. CI: race detector on Linux, skipped tests are listed.
 - [ ] Look at it live on Windows: stickers, photos, the reason with a Telegram
   photo that does not open.
-- [ ] Known: stickers do not move, they show their first visible frame. Arabic
+- [ ] Known: Arabic
   and Hebrew are put in order by the terminal, not by ZetaChat.
 
 ## Checklist (resume here)
@@ -217,7 +218,7 @@ What stays out, and why:
 
 - Secret chats: the library (gotd) has no part for them, and they live on one device only. Calls: no library for a terminal.
 - Premium's own emoji are pictures without a character. As reactions they show as ✨.
-- Moving stickers (TGS, WebM) show as a still picture. Moving WebP files go out as files, since Telegram has its own format.
+- Moving stickers in WebM move only with ffmpeg. Moving WebP files go out as files, since Telegram has its own format.
 - The list holds the newest 500 chats and 100 archived ones; folders are made of those. Search and history reach everything.
 - After a long time offline Telegram may say "too much to list". Then the chats are read again: nothing is lost, but there is no
   notification for each message.

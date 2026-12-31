@@ -59,6 +59,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.tick()
 		}
 	case heartbeatMsg:
+		m.freshLast()
 		if now := m.now(); now.Sub(m.facesTried) > 5*time.Minute {
 			m.facesTried = now
 			m.faces.retry()
@@ -69,9 +70,13 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Batch(heartbeat(), m.dropExpired())
 	case expiredMsg:
+		m.freshLast()
 		m.reload()
 	case adMsg:
 		if m.open != nil && msg.key == m.openKey() {
+			if cv := m.open; cv.ad == nil || msg.ad == nil || cv.ad.ID != msg.ad.ID {
+				cv.adShown, cv.adTold = false, false
+			}
 			m.open.ad = msg.ad
 		}
 	case tea.KeyMsg:
@@ -177,6 +182,20 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 }
 
 // putChats adds or replaces chats by platform and ID.
+// freshLast puts the message before it in place of a last one whose time is up.
+func (m *Model) freshLast() {
+	for i := range m.chats {
+		c := &m.chats[i]
+		if c.LastMessage == nil || !c.LastMessage.Gone(m.now()) {
+			continue
+		}
+		c.LastMessage = nil
+		if ms, err := m.store.RecentMessages(c.Platform, c.ID, 1); err == nil && len(ms) == 1 && !ms[0].Gone(m.now()) {
+			c.LastMessage = &ms[0]
+		}
+	}
+}
+
 func (m *Model) putChats(cs ...core.Chat) {
 	for _, c := range cs {
 		if old := m.chat(m.keyOf(c)); old != nil {

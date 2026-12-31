@@ -46,7 +46,12 @@ func TestDoubtfulCharactersDrawTheRow(t *testing.T) {
 	if strings.Contains(got, "😀") || !strings.Contains(got, "\x1b[1;8H") {
 		t.Fatalf("beside it: %q", got)
 	}
-	if got = lastFrame(t, s, &out, strings.Replace(a, "😀", "😅", 1)); !strings.Contains(got, "\x1b[2K") {
+	// one that is wide although its number is low
+	plain := red + "abxycdef\x1b[0m"
+	if got = lastFrame(t, s, &out, plain, red+"ab  \x1b[3G⏰\x1b[5Gcdef\x1b[0m"); !strings.Contains(got, "\x1b[2K") {
+		t.Fatalf("a clock: %q", got)
+	}
+	if got = lastFrame(t, s, &out, a, strings.Replace(a, "😀", "😅", 1)); !strings.Contains(got, "\x1b[2K") {
 		t.Fatalf("itself: %q", got)
 	}
 }

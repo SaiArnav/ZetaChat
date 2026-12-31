@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/SaiArnav/ZetaChat/core"
@@ -159,7 +160,10 @@ func (s *Store) ApplyEvent(ev core.Event) error {
 		return err
 	}
 	var gone []core.Message
-	defer func() { s.dropFiles(gone) }()
+	defer func() {
+		s.dropFiles(gone)
+		s.relist(gone)
+	}()
 	for i := range msgs {
 		before := msgs[i]
 		if msgs[i].Status == "hidden" || !ev.Apply(&msgs[i]) {
@@ -200,7 +204,10 @@ func (s *Store) SetAttachmentPath(m core.Message, index int, path string) error 
 // marker so a later history sync cannot bring it back; its content goes.
 func (s *Store) HideMessage(platform core.Platform, chatID, id string) error {
 	if m, ok := s.Message(platform, chatID, id); ok {
-		defer s.dropFiles([]core.Message{m})
+		defer func() {
+			s.dropFiles([]core.Message{m})
+			s.relist([]core.Message{m})
+		}()
 	}
 	_, err := s.db.Exec(`UPDATE messages SET status = 'hidden', text = '', attachments = '', extra = ''
 		WHERE platform = ? AND chat_id = ? AND id = ?`, string(platform), chatID, id)
@@ -216,18 +223,56 @@ func (s *Store) DropExpired(now time.Time) ([]core.Message, error) {
 	}
 	gone, err := scanMessages(rows, "")
 	rows.Close()
-	if err != nil || len(gone) == 0 {
+	if err != nil {
+		return nil, err
+	}
+	lines, err := s.lateLines(now) // what is not in messages is known only from the list
+	if err != nil || len(gone)+len(lines) == 0 {
 		return nil, err
 	}
 	if _, err := s.db.Exec(`DELETE FROM messages WHERE expires > 0 AND expires <= ?`, now.Unix()); err != nil {
 		return nil, err
 	}
 	s.dropFiles(gone)
+	if _, err := s.db.Exec(`UPDATE chats SET last_text = '', last_sender = '', last_expires = 0
+		WHERE last_expires > 0 AND last_expires <= ?`, now.Unix()); err != nil {
+		return gone, err
+	}
+	s.relist(append(lines, gone...))
+	return gone, nil
+}
+
+// lateLines are the chats whose line in the list shows what must be gone.
+func (s *Store) lateLines(now time.Time) (ms []core.Message, err error) {
+	rows, err := s.db.Query(`SELECT platform, id FROM chats WHERE last_expires > 0 AND last_expires <= ?`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m core.Message
+		if err := rows.Scan(&m.Platform, &m.ChatID); err != nil {
+			return nil, err
+		}
+		ms = append(ms, m)
+	}
+	return ms, rows.Err()
+}
+
+// relist takes messages that are gone out of the list of chats, and leaves no
+// trace of them in the files.
+func (s *Store) relist(gone []core.Message) {
+	if len(gone) == 0 {
+		return
+	}
+	defer s.settle()
 	done := map[DraftKey]bool{}
 	for _, m := range gone {
 		k := DraftKey{m.Platform, m.ChatID}
-		if done[k] {
-			continue
+		var shown string
+		if done[k] || s.db.QueryRow(`SELECT last_text FROM chats WHERE platform = ? AND id = ?`, string(k.Platform), k.ChatID).Scan(&shown) != nil ||
+			shown != "" && shown != m.Preview() {
+			continue // it shows another one
 		}
 		done[k] = true
 		var last core.Message
@@ -238,13 +283,14 @@ func (s *Store) DropExpired(now time.Time) ([]core.Message, error) {
 		if last.ID != "" {
 			text = last.Preview()
 		}
-		if _, err := s.db.Exec(`UPDATE chats SET last_text = ?, last_sender = ?, last_out = ? WHERE platform = ? AND id = ?`,
-			text, last.Sender.DisplayName, boolInt(last.Out), string(k.Platform), k.ChatID); err != nil {
-			return gone, err
-		}
+		_, _ = s.db.Exec(`UPDATE chats SET last_text = ?, last_sender = ?, last_out = ?, last_expires = ? WHERE platform = ? AND id = ?`,
+			text, last.Sender.DisplayName, boolInt(last.Out), unixOrZero(last.Expires), string(k.Platform), k.ChatID)
 	}
-	return gone, nil
 }
+
+// settle moves what was changed into the main file and empties the journal,
+// where the old text would stay for a while.
+func (s *Store) settle() { _, _ = s.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`) }
 
 // ClearChat deletes a chat's history up to and including t.
 func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) error {
@@ -255,6 +301,7 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 	s.dropFiles(s.withFiles(`platform = ? AND chat_id = ? AND ts <= ?`, string(platform), chatID, t.Unix()))
 	_, err := s.db.Exec(`DELETE FROM messages WHERE platform = ? AND chat_id = ? AND ts <= ?`,
 		string(platform), chatID, t.Unix())
+	s.settle()
 	return err
 }
 
@@ -262,12 +309,45 @@ func (s *Store) ClearChat(platform core.Platform, chatID string, t time.Time) er
 // the user's unsent work and are kept.
 func (s *Store) ClearCache() error {
 	_, err := s.db.Exec(`DELETE FROM messages; DELETE FROM chats; DELETE FROM holes; VACUUM`)
-	return errors.Join(err, os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")), os.RemoveAll(filepath.Join(s.Dir(), "faces")))
+	s.settle()
+	return errors.Join(err, s.dropLost(), os.RemoveAll(s.MediaDir()), os.RemoveAll(filepath.Join(s.Dir(), "local-files")), os.RemoveAll(filepath.Join(s.Dir(), "faces")))
+}
+
+// dropLost deletes databases that were put aside, and copies in the outbox that
+// nothing waits for any more.
+func (s *Store) dropLost() error {
+	its, err := s.ListOutbox()
+	if err != nil {
+		return err
+	}
+	waits := map[string]bool{}
+	for _, it := range its {
+		waits[filepath.Base(it.Attachment)] = true
+	}
+	var errs []error
+	drop := func(dir string, lost func(name string) bool) {
+		es, _ := os.ReadDir(dir)
+		for _, e := range es {
+			if e.Type().IsRegular() && lost(e.Name()) {
+				errs = append(errs, os.Remove(filepath.Join(dir, e.Name())))
+			}
+		}
+	}
+	drop(s.Dir(), func(n string) bool { return strings.HasPrefix(n, filepath.Base(s.path)+".damaged-") })
+	drop(filepath.Join(s.Dir(), "outbox"), func(n string) bool { return !waits[n] })
+	return errors.Join(errs...)
 }
 
 // DropPlatform forgets one account's chats, messages, queue and drafts.
 func (s *Store) DropPlatform(p core.Platform) error {
 	s.dropFiles(s.withFiles(`platform = ?`, string(p)))
+	its, _ := s.queryOutbox(`WHERE platform = ?`, string(p))
+	for _, it := range its {
+		if it.Attachment != "" { // always a copy, see EnqueueOutbox
+			_ = os.Remove(it.Attachment)
+		}
+	}
+	defer s.settle()
 	for _, t := range []string{"messages", "chats", "outbox", "drafts", "holes"} {
 		if _, err := s.db.Exec(`DELETE FROM `+t+` WHERE platform = ?`, string(p)); err != nil {
 			return err

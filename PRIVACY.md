@@ -16,7 +16,7 @@ https://github.com/SaiArnav/ZetaChat.
 | Sign-ins for Telegram and WhatsApp, the Discord bot's token, your Telegram API keys | to stay linked | until you unlink the service |
 | Chats, messages, names, phone numbers that the service shows | to show and search them, also offline | until you delete them in the settings or when you unlink the service; what the service reports as deleted loses its text and files |
 | Photos and files that you opened or that were shown in a chat; profile photos | to show them again | the same |
-| Messages with a time limit | to show them | until their time is up; then they and their files are deleted |
+| Messages with a time limit | to show them | until their time is up; then they and their files are deleted. A WhatsApp message that someone keeps in the chat on the phone goes here all the same |
 | Photos and videos that open only once | not kept and not shown; they stay on the phone | |
 | Settings, drafts, messages that wait to be sent | | until you change or send them |
 | A log of technical events, without phone numbers, tokens or message texts | to find faults | 5 MB, then it starts again; one older file is kept |

@@ -200,9 +200,13 @@ func webpClip(b []byte, size, most int) (*Clip, error) {
 	t, p := newTaker(r.Size(), total, size, most), newPage(r)
 	each(func(f []byte) bool {
 		at := image.Rect(0, 0, 1+u24le(f[6:]), 1+u24le(f[9:])).Add(image.Pt(2*u24le(f), 2*u24le(f[3:])))
-		im, err := stillWebP(f[16:], at.Dx(), at.Dy())
-		if err != nil || !at.In(r) {
+		if !at.In(r) {
 			return true // one damaged frame does not spoil the rest
+		}
+		im, err := stillWebP(f[16:], at.Dx(), at.Dy())
+		if err != nil {
+			t.worked += at.Dx() * at.Dy()
+			return t.worked < clipPixels
 		}
 		op, after := draw.Over, keepIt
 		if f[15]&2 != 0 {

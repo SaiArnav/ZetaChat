@@ -383,8 +383,12 @@ type file struct {
 // that the user hears what is going on.
 type patient struct {
 	*tg.Client
-	silent atomic.Int32
+	threads int32
+	silent  atomic.Int32 // questions without an answer since the last one
 }
+
+// errSilent: again and again nothing came.
+var errSilent = errors.New("Telegram does not answer when asked for this file")
 
 func (p *patient) UploadGetFile(ctx context.Context, r *tg.UploadGetFileRequest) (tg.UploadFileClass, error) {
 	one, stop := context.WithTimeout(ctx, 25*time.Second)
@@ -393,8 +397,10 @@ func (p *patient) UploadGetFile(ctx context.Context, r *tg.UploadGetFileRequest)
 	if d, ok := tgerr.AsFloodWait(err); ok && d > 20*time.Second {
 		return nil, plainErr{"Telegram asks to wait " + wait(d) + " before it gives more files", errors.New(err.Error())}
 	}
-	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) && p.silent.Add(1) >= 2 {
-		return nil, errors.New("Telegram does not answer when asked for this file")
+	if err == nil {
+		p.silent.Store(0)
+	} else if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) && p.silent.Add(1) >= 2*p.threads {
+		return nil, errSilent
 	}
 	return f, err
 }
@@ -422,7 +428,7 @@ func (a *Adapter) get(ctx context.Context, m core.Message, path string, pick fun
 		if f.size > 2*partSize {
 			threads = 4
 		}
-		_, err = downloader.NewDownloader().Download(&patient{Client: from}, f.at).WithThreads(threads).ToPath(ctx, path)
+		_, err = downloader.NewDownloader().Download(&patient{Client: from, threads: int32(threads)}, f.at).WithThreads(threads).ToPath(ctx, path)
 		if err == nil {
 			if st, err := os.Stat(path); err == nil && st.Size() == 0 {
 				return plainErr{"Telegram sent an empty file", nil}
@@ -430,8 +436,10 @@ func (a *Adapter) get(ctx context.Context, m core.Message, path string, pick fun
 			return nil
 		}
 		e, coded := tgerr.As(err)
+		var told plainErr      // to wait
+		var disk *os.PathError // nothing that Telegram can help with
 		switch {
-		case ctx.Err() != nil:
+		case ctx.Err() != nil || errors.As(err, &told) || errors.As(err, &disk):
 		case coded && strings.HasPrefix(e.Type, "FILE_REFERENCE"):
 			if !again {
 				again = true

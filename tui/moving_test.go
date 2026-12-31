@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -164,4 +165,44 @@ func TestStickersMoveAsPictures(t *testing.T) {
 			t.Errorf("%v: a frame came back %d times", proto, back)
 		}
 	}
+}
+
+// Stickers that were left while they moved must not keep others from moving.
+func TestLeftStickersFreeTheirPlace(t *testing.T) {
+	a := moving(t)
+	for i := range reelsLive {
+		a.m.reels.began[fmt.Sprint("left ", i)] = a.m.stage.at
+	}
+	_ = a.m.draw()
+	_ = a.m.draw()
+	if n := changes(a, 40); n < 5 {
+		t.Fatalf("it changed %d times", n)
+	}
+	if n := len(a.m.reels.began); n > 1 {
+		t.Fatalf("%d are remembered", n)
+	}
+}
+
+// Frames that made room for other pictures are made again.
+func TestForgottenFramesAreMadeAgain(t *testing.T) {
+	g := newGlass(t, graphics.Sixel, 120, 35)
+	g.m.plats[wa] = &smallPics{Adapter: g.demo[wa], file: twoColours(t), kind: core.PreviewFile}
+	g.open(wa, "priya")
+	_ = g.m.store.SaveMessages([]core.Message{{ID: "pic", Platform: wa, ChatID: "priya", Timestamp: g.clock, Attachments: []core.Attachment{{Kind: core.KindSticker, Width: 100, Height: 100}}}})
+	g.m.reload()
+	g.m.stage.busyAt = time.Time{}
+	g.m.tick()
+	g.wait("the sticker", func() bool { g.show(); return g.m.reels.soon > 0 })
+	g.m.loading.Wait()
+	g.m.reels.mu.Lock()
+	for k := range g.m.reels.ready {
+		g.m.opt.Screen.Forget(k + " #")
+	}
+	g.m.reels.mu.Unlock()
+	g.pass(remakeAfter + time.Second)
+	g.show()
+	g.m.reels.soon = 0
+	clear(g.m.reels.rested)
+	clear(g.m.reels.began)
+	g.wait("the sticker again", func() bool { g.show(); return g.m.reels.soon > 0 })
 }

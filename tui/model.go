@@ -193,7 +193,7 @@ func New(o Options) *Model {
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
 		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{}, faceShown: map[string]string{},
 	}
-	m.reels.began, m.reels.rested = map[string]time.Duration{}, map[string]bool{}
+	m.reels.began, m.reels.rested, m.reels.drawn = map[string]time.Duration{}, map[string]bool{}, map[string]bool{}
 	m.stage.last = o.Now()
 	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)

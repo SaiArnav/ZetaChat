@@ -65,7 +65,7 @@ var private = []struct {
 	re *regexp.Regexp
 	to string
 }{
-	{regexp.MustCompile(`(https?://[^\s/"?]+)[^\s"]*`), "$1/…"},
+	{regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)(?:[^\s/"?]*@)?([^\s/"?]+)[^\s"]*`), "$1$2/…"},
 	{regexp.MustCompile(`[\w-]{20,}\.[\w-]{5,}\.[\w-]{20,}`), "[token]"},
 	{regexp.MustCompile(`(?i)\b[0-9a-f]{24,}\b`), "[id]"},
 	{regexp.MustCompile(`\+[0-9][0-9 ()-]{6,}[0-9]`), "[number]"},

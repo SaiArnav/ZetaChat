@@ -112,7 +112,7 @@ func open(path string) (*Store, error) {
 	if err := PrivateFile(path); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", FileURI(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	db, err := sql.Open("sqlite", FileURI(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=secure_delete(1)")
 	if err != nil {
 		return nil, err
 	}
@@ -160,6 +160,8 @@ func migrate(db *sql.DB) error {
 			"flags":      `ALTER TABLE chats ADD COLUMN flags INTEGER NOT NULL DEFAULT 0`,
 			"mute_until": `ALTER TABLE chats ADD COLUMN mute_until INTEGER NOT NULL DEFAULT 0`,
 			"cleared_at": `ALTER TABLE chats ADD COLUMN cleared_at INTEGER NOT NULL DEFAULT 0`,
+			// last_expires: when last_text must be gone, 0 = never.
+			"last_expires": `ALTER TABLE chats ADD COLUMN last_expires INTEGER NOT NULL DEFAULT 0`,
 		},
 		"messages": {
 			// attachments: JSON []core.Attachment (photo/file markers
@@ -187,7 +189,17 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_messages_expires ON messages (expires) WHERE expires > 0`)
-	return err
+	if err != nil {
+		return err
+	}
+	// Before version 1, deleted text stayed in the free parts of the file.
+	var v int
+	if db.QueryRow(`PRAGMA user_version`).Scan(&v) == nil && v < 1 {
+		if _, err := db.Exec(`VACUUM; PRAGMA user_version = 1; PRAGMA wal_checkpoint(TRUNCATE)`); err != nil && IsDamaged(err) {
+			return err
+		} // no room for it now: again at the next start
+	}
+	return nil
 }
 
 func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
@@ -222,8 +234,8 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out, flags, mute_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	stmt, err := tx.Prepare(`INSERT INTO chats (id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out, flags, mute_until, last_expires)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(platform, id) DO UPDATE SET
 			name = CASE WHEN excluded.name = '' THEN chats.name ELSE excluded.name END,
 			handle = CASE WHEN excluded.handle = '' THEN chats.handle ELSE excluded.handle END,
@@ -240,7 +252,10 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 				THEN excluded.last_sender ELSE chats.last_sender END,
 			last_out = CASE WHEN excluded.updated_at >= chats.updated_at
 				AND (excluded.last_text <> '' OR excluded.last_sender <> '')
-				THEN excluded.last_out ELSE chats.last_out END`)
+				THEN excluded.last_out ELSE chats.last_out END,
+			last_expires = CASE WHEN excluded.updated_at >= chats.updated_at
+				AND (excluded.last_text <> '' OR excluded.last_sender <> '')
+				THEN excluded.last_expires ELSE chats.last_expires END`)
 	if err != nil {
 		return err
 	}
@@ -250,6 +265,7 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 		updated := c.UpdatedAt
 		var lastText, lastSender string
 		var lastOut int
+		var lastExpires int64
 		if c.LastMessage != nil && !c.LastMessage.Gone(time.Now()) {
 			if updated.IsZero() {
 				updated = c.LastMessage.Timestamp
@@ -257,9 +273,10 @@ func (s *Store) SaveChats(chats []core.Chat) error {
 			lastText = c.LastMessage.Preview()
 			lastSender = c.LastMessage.Sender.DisplayName
 			lastOut = boolInt(c.LastMessage.Out)
+			lastExpires = unixOrZero(c.LastMessage.Expires)
 		}
 		if _, err := stmt.Exec(c.ID, string(c.Platform), c.Name, c.Phone, boolInt(c.IsGroup),
-			c.UnreadCount, unixOrZero(updated), lastText, lastSender, lastOut, chatFlags(c), unixOrZero(c.MutedUntil)); err != nil {
+			c.UnreadCount, unixOrZero(updated), lastText, lastSender, lastOut, chatFlags(c), unixOrZero(c.MutedUntil), lastExpires); err != nil {
 			return err
 		}
 	}
@@ -332,7 +349,7 @@ func (s *Store) CachedChatsFor(platform core.Platform) ([]core.Chat, error) {
 }
 
 func (s *Store) cachedChats(platform core.Platform) ([]core.Chat, error) {
-	rows, err := s.db.Query(`SELECT id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out, flags, mute_until
+	rows, err := s.db.Query(`SELECT id, platform, name, handle, is_group, unread, updated_at, last_text, last_sender, last_out, flags, mute_until, last_expires
 		FROM chats WHERE (? = '' OR platform = ?) ORDER BY updated_at DESC, name ASC`,
 		string(platform), string(platform))
 	if err != nil {
@@ -352,8 +369,9 @@ func (s *Store) cachedChats(platform core.Platform) ([]core.Chat, error) {
 			lastOut    int
 			flags      int
 			muteUntil  int64
+			expires    int64
 		)
-		if err := rows.Scan(&c.ID, &plat, &c.Name, &c.Phone, &isGroup, &c.UnreadCount, &updatedAt, &lastText, &lastSender, &lastOut, &flags, &muteUntil); err != nil {
+		if err := rows.Scan(&c.ID, &plat, &c.Name, &c.Phone, &isGroup, &c.UnreadCount, &updatedAt, &lastText, &lastSender, &lastOut, &flags, &muteUntil, &expires); err != nil {
 			return nil, err
 		}
 		c.Platform = core.Platform(plat)
@@ -373,6 +391,9 @@ func (s *Store) cachedChats(platform core.Platform) ([]core.Chat, error) {
 				Platform: c.Platform, ChatID: c.ID, Text: lastText,
 				Timestamp: c.UpdatedAt, Out: lastOut != 0,
 				Sender: core.User{Platform: c.Platform, DisplayName: lastSender},
+			}
+			if expires > 0 {
+				c.LastMessage.Expires = time.Unix(expires, 0).UTC()
 			}
 		}
 		chats = append(chats, c)

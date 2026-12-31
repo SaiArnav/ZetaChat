@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -116,5 +117,66 @@ func TestLongWaitIsToldAtOnce(t *testing.T) {
 	err := a.Download(context.Background(), core.Message{ID: "7", ChatID: "u5"}, core.Attachment{}, filepath.Join(t.TempDir(), "p.part"))
 	if err == nil || !strings.Contains(err.Error(), "wait 10 min") || time.Since(start) > 5*time.Second {
 		t.Fatal(err)
+	}
+}
+
+// bigFile is a document that comes in many parts.
+func bigFile(size int64, answer func(r *tg.UploadGetFileRequest) (bin.Encoder, error)) *fakeServer {
+	return &fakeServer{answer: func(req bin.Encoder) (bin.Encoder, error) {
+		switch r := req.(type) {
+		case *tg.MessagesGetMessagesRequest:
+			return &tg.MessagesMessages{Messages: []tg.MessageClass{&tg.Message{ID: 7, PeerID: &tg.PeerUser{UserID: 5},
+				Media: &tg.MessageMediaDocument{Document: &tg.Document{ID: 1, AccessHash: 2, DCID: 4, Size: size, FileReference: []byte{1}}}}}}, nil
+		case *tg.UploadGetFileRequest:
+			return answer(r)
+		}
+		return nil, nil
+	}}
+}
+
+// On a slow connection a part comes too late now and then. That is no reason to
+// throw away what has arrived.
+func TestSlowPartsDoNotEndADownload(t *testing.T) {
+	const size = 40 * partSize
+	var mu sync.Mutex
+	n, slow := 0, 0
+	a := online(t, bigFile(size, func(r *tg.UploadGetFileRequest) (bin.Encoder, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if n++; n%4 == 0 {
+			slow++
+			return nil, context.DeadlineExceeded
+		}
+		return &tg.UploadFile{Type: &tg.StorageFileUnknown{}, Bytes: make([]byte, max(0, min(int64(r.Limit), size-r.Offset)))}, nil
+	}))
+	a.fresh = func(context.Context, int) (*tg.Client, func(), error) {
+		t.Error("it began again")
+		return nil, nil, errors.New("no")
+	}
+	to := filepath.Join(t.TempDir(), "p.part")
+	if err := a.Download(context.Background(), core.Message{ID: "7", ChatID: "u5"}, core.Attachment{}, to); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(to); st.Size() != size || slow < 5 {
+		t.Fatalf("%d bytes, %d slow", st.Size(), slow)
+	}
+}
+
+// A new connection does not help against a wait or a full disk.
+func TestNoNewConnectionWithoutNeed(t *testing.T) {
+	wait := bigFile(100, func(*tg.UploadGetFileRequest) (bin.Encoder, error) { return nil, tgerr.New(420, "FLOOD_WAIT_600") })
+	good := bigFile(100, func(*tg.UploadGetFileRequest) (bin.Encoder, error) {
+		return &tg.UploadFile{Type: &tg.StorageFileUnknown{}, Bytes: make([]byte, 100)}, nil
+	})
+	dir := t.TempDir()
+	for to, f := range map[string]*fakeServer{filepath.Join(dir, "p.part"): wait, filepath.Join(dir, "missing", "p.part"): good} {
+		a := online(t, f)
+		a.fresh = func(context.Context, int) (*tg.Client, func(), error) {
+			t.Errorf("%s: a new connection", filepath.Base(filepath.Dir(to)))
+			return nil, nil, errors.New("no")
+		}
+		if err := a.Download(context.Background(), core.Message{ID: "7", ChatID: "u5"}, core.Attachment{}, to); err == nil {
+			t.Error("no error")
+		}
 	}
 }

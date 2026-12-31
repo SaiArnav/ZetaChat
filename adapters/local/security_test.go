@@ -136,7 +136,10 @@ func TestStrangersCannotTakeEveryConnection(t *testing.T) {
 		held = append(held, c)
 	}
 	time.Sleep(200 * time.Millisecond)
-	if n := a.serving.Load(); n > maxConns {
+	a.mu.Lock()
+	n := a.serving
+	a.mu.Unlock()
+	if n > maxConns {
 		t.Fatalf("%d connections are served", n)
 	}
 }
@@ -157,5 +160,44 @@ func TestDamagedIdentityIsKept(t *testing.T) {
 	b := New(Options{DataDir: dir, DisplayName: "x"})
 	if err := b.loadIdentity(); err != nil || b.id != a.id {
 		t.Fatalf("another one the next time: %v", err)
+	}
+}
+
+// A file that cannot be read now may be fine a moment later.
+func TestUnreadableIdentityIsNotReplaced(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "local-identity.json")
+	_ = os.Mkdir(p, 0o700) // reading it fails, but it is there
+	if err := New(Options{DataDir: dir, DisplayName: "x"}).loadIdentity(); err == nil {
+		t.Fatal("no word about it")
+	}
+	if st, err := os.Stat(p); err != nil || !st.IsDir() {
+		t.Fatal("replaced")
+	}
+	if tmp, _ := filepath.Glob(p + ".tmp"); len(tmp) > 0 {
+		t.Fatal("a new identity was made")
+	}
+}
+
+func TestOneDeviceCannotTakeEveryConnection(t *testing.T) {
+	a := startNode(t, "a")
+	at := net.JoinHostPort("127.0.0.1", strconv.Itoa(a.tcpLn.Addr().(*net.TCPAddr).Port))
+	for range maxConns {
+		c, err := net.Dial("tcp", at)
+		if err != nil {
+			break
+		}
+		defer c.Close()
+	}
+	time.Sleep(200 * time.Millisecond)
+	other := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)}}
+	c, err := other.Dial("tcp", at)
+	if err != nil {
+		t.Skip("this system has only one address: ", err)
+	}
+	defer c.Close()
+	_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if n, err := c.Read(make([]byte, 1)); n != 1 {
+		t.Fatalf("someone else is not served: %v", err)
 	}
 }

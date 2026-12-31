@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -194,4 +196,69 @@ func FuzzClip(f *testing.F) {
 			t.Fatalf("%d frames of %v", len(c.Frames), c.Step)
 		}
 	})
+}
+
+// bits writes numbers as WebP does, the lowest bit first.
+type bits struct {
+	b []byte
+	n int
+}
+
+func (w *bits) put(v, n int) {
+	for i := range n {
+		if w.n%8 == 0 {
+			w.b = append(w.b, 0)
+		}
+		w.b[w.n/8] |= byte(v>>i&1) << (w.n % 8)
+		w.n++
+	}
+}
+
+func webpChunk(kind string, body []byte) []byte {
+	b := append([]byte(kind), byte(len(body)), byte(len(body)>>8), byte(len(body)>>16), 0)
+	b = append(b, body...)
+	return append(b, make([]byte, len(body)%2)...)
+}
+
+// oneColour is a WebP picture of any size in a few bytes.
+func oneColour(w, h int) []byte {
+	var z bits
+	z.put(0x2f, 8)
+	z.put(w-1, 14)
+	z.put(h-1, 14)
+	z.put(0, 1+3+1+1+1) // no transparency, version, transforms, cache, groups
+	for range 5 {
+		z.put(1, 1) // a code with one letter
+		z.put(0, 1)
+		z.put(0, 1)
+		z.put(1, 1)
+	}
+	return webpChunk("VP8L", z.b)
+}
+
+func stormWebP(page, side, n int) []byte {
+	u24 := func(v int) []byte { return []byte{byte(v), byte(v >> 8), byte(v >> 16)} }
+	out := webpChunk("VP8X", slices.Concat([]byte{2, 0, 0, 0}, u24(page-1), u24(page-1)))
+	for range n {
+		out = append(out, webpChunk("ANMF", slices.Concat(u24(0), u24(0), u24(side-1), u24(side-1), u24(100), []byte{0}, oneColour(side, side)))...)
+	}
+	return slices.Concat([]byte("RIFF"), []byte{byte(len(out) + 4), byte((len(out) + 4) >> 8), byte((len(out) + 4) >> 16), 0}, []byte("WEBP"), out)
+}
+
+// A few KB from a stranger must not keep the computer busy.
+func TestSmallFilesCannotCostMuch(t *testing.T) {
+	if c, err := ReadClip(put(t, "ok.webp", stormWebP(40, 40, 6)), 40, 32); err != nil || len(c.Frames) < 2 {
+		t.Fatalf("the test's own WebP is wrong: %v", err)
+	}
+	deep := `{"w":9,"h":9,"fr":30,"ip":0,"op":60,"layers":[{"ty":4,"op":60,"shapes":[` + strings.Repeat(`{"ty":"gr","it":[`, 3000) + strings.Repeat("0,", 1<<20) + "0" + strings.Repeat("]}", 3000) + `]}]}`
+	wide := `{"w":9,"h":9,"fr":30,"ip":0,"op":60,"layers":[{"ty":4,"op":60,"shapes":[` + strings.Repeat(`{"ty":"gr","it":[`, 11) + strings.Repeat(`{"ty":"fl"},`, maxLottie/12-100) + `{"ty":"fl"}` + strings.Repeat("]}", 11) + `]}]}`
+	for name, b := range map[string][]byte{"big.webp": stormWebP(40, 6000, 900), "deep.json": []byte(deep), "wide.json": []byte(wide)} {
+		begin := time.Now()
+		_, _ = ReadClip(put(t, name, b), 100, 32)
+		if d := time.Since(begin); d > 20*time.Second {
+			t.Errorf("%s: %d KB took %v", name, len(b)>>10, d)
+		} else {
+			t.Logf("%s: %d KB took %v", name, len(b)>>10, d)
+		}
+	}
 }

@@ -41,6 +41,12 @@ func TestCorruptFileFallsBackAndIsKept(t *testing.T) {
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
+	CalmSystem = func() bool { return true }
+	t.Cleanup(func() { CalmSystem = calm })
+	_ = os.WriteFile(p, []byte("{"), 0o600)
+	if s, _ = Load(p); s.Animation != "reduced" {
+		t.Fatalf("the system wants it calm, but: %q", s.Animation)
+	}
 }
 
 func TestNonsenseValuesAreRepaired(t *testing.T) {

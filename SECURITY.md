@@ -13,6 +13,10 @@ What ZetaChat does:
   before anything is drawn, also in the command line's output.
 - Local: every connection has new keys (ECDH P-256) tied to the long-term identity of both sides, and AES-GCM.
   A chat belongs to a key, so nobody can write in somebody else's. The name is only what the other side calls
-  itself: a stranger on your network can use any name, in a chat of their own.
+  itself: a stranger on your network can use any name, in a chat of their own. Someone who controls the network can
+  hold back or repeat packets inside a running connection, but not read or change them; a repeated message shows once.
+- What is deleted or has run out is overwritten in the database, not only marked as free.
+- A `.env` file in the folder where ZetaChat is started can set ZetaChat's own values only, no proxy and no certificate.
+- Pictures and stickers from strangers have limits for size, depth and time.
 - Damaged files are put aside and do not stop the start.
 - The log passes a filter that takes out telephone numbers, tokens and the addresses of files.

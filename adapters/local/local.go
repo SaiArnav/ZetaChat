@@ -46,6 +46,7 @@ const (
 	maxFile      = 1 << 30
 	maxInline    = 16 << 20 // what a ZetaChat without parts takes
 	maxConns     = 64       // served at the same time
+	maxFrom      = 16       // of one address
 	maxPeers     = 500      // forged announcements must not grow the list forever
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
@@ -118,8 +119,9 @@ type Adapter struct {
 	runErr     error
 	events     chan core.Event
 	noReceipts atomic.Bool
-	serving    atomic.Int32
-	discErr    string // last problem shown to the user, "" when fine
+	serving    int            // connections, mu
+	from       map[string]int // the same for each address
+	discErr    string         // last problem shown to the user, "" when fine
 }
 
 func New(opts Options) *Adapter {
@@ -314,6 +316,9 @@ func (a *Adapter) loadIdentity() error {
 	path := filepath.Join(dir, "local-identity.json")
 	var idn identity
 	was, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("local-identity.json cannot be read: %w", err) // a new one would make this a new person
+	}
 	if err == nil && len(was) > 0 && json.Unmarshal(was, &idn) != nil {
 		idn = identity{}
 		if _, err := storage.PutAside(path); err != nil {
@@ -695,19 +700,43 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	return peer, gcm, br, nil
 }
 
+// admit counts the connections that are served, all together and for each
+// address, so that one device cannot keep the others out.
+func (a *Adapter) admit(from string) (done func(), ok bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.serving >= maxConns || a.from[from] >= maxFrom {
+		return nil, false
+	}
+	if a.from == nil {
+		a.from = map[string]int{}
+	}
+	a.serving++
+	a.from[from]++
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.serving--
+		if a.from[from]--; a.from[from] == 0 {
+			delete(a.from, from)
+		}
+	}, true
+}
+
 func (a *Adapter) acceptLoop(ln net.Listener) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		if a.serving.Add(1) > maxConns {
-			a.serving.Add(-1)
+		from, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+		done, ok := a.admit(from)
+		if !ok {
 			conn.Close()
 			continue
 		}
 		go func() {
-			defer a.serving.Add(-1)
+			defer done()
 			a.serveConn(conn)
 		}()
 	}

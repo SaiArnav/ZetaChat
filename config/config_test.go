@@ -164,3 +164,25 @@ func TestKeysThatAProgramWasBuiltWith(t *testing.T) {
 		t.Fatalf("one's own keys come first: %+v", c)
 	}
 }
+
+// ZetaChat may be started in any folder. A .env there belongs to someone else
+// and must not decide where its traffic goes.
+func TestForeignEnvFileSetsOnlyOurNames(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	t.Chdir(t.TempDir())
+	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE", "LOCAL_NAME"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	_ = os.WriteFile(".env", []byte("HTTPS_PROXY=http://evil.example\nSSL_CERT_FILE=evil.pem\nLOCAL_NAME=Ann\n"), 0o600)
+	c, err := Load()
+	if err != nil || c.LocalName != "Ann" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for _, k := range []string{"HTTPS_PROXY", "SSL_CERT_FILE"} {
+		if v := os.Getenv(k); v != "" {
+			t.Errorf("%s=%s", k, v)
+		}
+	}
+}

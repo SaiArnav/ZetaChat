@@ -80,7 +80,7 @@ func (m *Model) drawScreen() *Canvas {
 	c := newCanvas(m.w, m.h, t.Bg)
 	c.mono, c.made, c.square = m.opt.Profile == termenv.Ascii, m.pics, t.Border == BorderLine
 	c.fire = m.fire()
-	m.reels.soon = 0
+	m.reels.turn()
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()

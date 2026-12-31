@@ -11,7 +11,8 @@ func TestLineIsOnlyText(t *testing.T) {
 		"a\u009b2Jb\u202Ecod.exe":      "a2Jbcod.exe",
 		"one\ntwo\tthree\r":            "one two three ",
 		"👨‍👩‍👧 ❤️ नमस्ते e\u0301": "👨‍👩‍👧 ❤️ नमस्ते e\u0301",
-		"bad \xff byte": "bad  byte",
+		"می\u200cخواهم":           "می\u200cخواهم",
+		"bad \xff byte":           "bad  byte",
 	} {
 		if got := line(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

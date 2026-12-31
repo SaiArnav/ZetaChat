@@ -156,7 +156,7 @@ func TestDeleteAllThatIsKeptHere(t *testing.T) {
 	a.open(wa, "mum")
 	a.run(a.m.openStorage(func() {}))
 	a.choosing("Delete all chats")
-	a.mustShow("Your accounts stay linked")
+	a.mustShow("Your accounts stay linked", "waiting to be sent stay")
 	a.choosing("Keep them")
 	if a.m.quitting {
 		t.Fatal("deleted")
@@ -166,5 +166,38 @@ func TestDeleteAllThatIsKeptHere(t *testing.T) {
 	a.choosing("Delete them and close")
 	if cs, _ := a.m.store.CachedChats(); len(cs) > 0 || !a.m.quitting {
 		t.Fatalf("%d chats left, closing: %v", len(cs), a.m.quitting)
+	}
+}
+
+func TestTheNextAdIsReportedToo(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	s := &adSpy{Adapter: a.demo[wa], ad: &core.Ad{ID: "x1", Text: "One"}}
+	a.m.plats[wa] = s
+	a.open(wa, "trek")
+	look := func() {
+		_ = a.screen()
+		_, cmd := a.m.Update(lookMsg{})
+		a.run(cmd)
+	}
+	look()
+	for _, id := range []string{"x1", "x2"} { // the same again is no news
+		a.send(adMsg{a.m.openKey(), &core.Ad{ID: id, Text: "Two"}})
+		look()
+	}
+	if strings.Join(s.seen, " ") != "x1 x2" {
+		t.Fatalf("seen: %v", s.seen)
+	}
+}
+
+func TestListShowsWhatIsLeft(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.clock = time.Now()
+	q := core.Message{ID: "zz", Platform: wa, ChatID: "mum", Text: "burn after reading", Timestamp: a.clock, Expires: a.clock.Add(time.Hour)}
+	_ = a.m.store.SaveMessages([]core.Message{{ID: "zx", Platform: wa, ChatID: "mum", Text: "this one stays", Timestamp: a.clock.Add(-time.Second)}, q})
+	a.run(a.m.onIncoming(incomingMsg{plat: wa, m: q}))
+	a.clock = a.clock.Add(2 * time.Hour)
+	a.run(a.m.dropExpired())
+	if c := a.m.chat(chatKey{Platform: wa, ChatID: "mum"}); c.LastMessage == nil || c.LastMessage.Text != "this one stays" {
+		t.Fatalf("%+v", c.LastMessage)
 	}
 }

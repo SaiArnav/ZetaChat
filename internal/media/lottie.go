@@ -25,7 +25,8 @@ import (
 // number of shapes and the time.
 
 const (
-	maxLottie      = 12 << 20 // unpacked
+	maxLottie      = 4 << 20 // unpacked
+	maxBrackets    = 36      // inside each other: every one is read again by the one around it
 	maxLottieDepth = 12
 	maxLottieTime  = 6 * time.Second
 )
@@ -974,11 +975,34 @@ func upTo(r io.Reader) ([]byte, error) {
 	return out, err
 }
 
+// deepest is how many brackets of a JSON text lie inside each other.
+func deepest(b []byte) int {
+	n, most, text := 0, 0, false
+	for i := 0; i < len(b); i++ {
+		switch c := b[i]; {
+		case text && c == '\\':
+			i++
+		case c == '"':
+			text = !text
+		case text:
+		case c == '{' || c == '[':
+			n++
+			most = max(most, n)
+		case c == '}' || c == ']':
+			n--
+		}
+	}
+	return most
+}
+
 func lottieClip(b []byte, size, most int) (c *Clip, err error) {
 	if b, err = unpack(b); err != nil {
 		return nil, err
 	}
 	if b = bytes.TrimSpace(b); len(b) == 0 || b[0] != '{' {
+		return nil, ErrStill
+	}
+	if deepest(b) > maxBrackets {
 		return nil, ErrStill
 	}
 	defer func() { // a file no one expected must not end the program

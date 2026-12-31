@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -22,11 +23,14 @@ const (
 	reelsLive  = 3  // at the same time
 	reelFrames = 32 // of one sticker
 	reelsKept  = 24 // ready at the same time
+
+	remakeAfter = 10 * time.Second // when frames had to make room for others
 )
 
 type reel struct {
 	small []*image.RGBA // for terminals without pictures, and as a start
 	step  time.Duration
+	made  time.Time
 }
 
 type reels struct {
@@ -38,8 +42,23 @@ type reels struct {
 
 	began  map[string]time.Duration // when it began to move, on the stage
 	rested map[string]bool
+	drawn  map[string]bool // in this frame
 	chosen string
 	soon   time.Duration // the shortest step on the screen now
+}
+
+// turn begins a frame. What was not in the last one has left the screen: it gives
+// its place to others, and moves anew when it comes back.
+func (rs *reels) turn() {
+	for k := range rs.began {
+		if !rs.drawn[k] {
+			delete(rs.began, k)
+		}
+	}
+	if len(rs.rested) > 1000 {
+		clear(rs.rested)
+	}
+	rs.drawn, rs.soon = map[string]bool{}, 0
 }
 
 // moves: may the picture of a message be one that moves?
@@ -62,6 +81,7 @@ func (m *Model) nextReel() time.Duration {
 // false when it rests.
 func (m *Model) reelFrame(key string, chosen bool, r *reel) (int, bool) {
 	rs := &m.reels
+	rs.drawn[key] = true
 	if m.set.Animation == "off" {
 		return 0, false
 	}
@@ -149,6 +169,15 @@ func (rs *reels) again() {
 			delete(rs.ready, k)
 		}
 	}
+	rs.order = slices.DeleteFunc(rs.order, func(k string) bool { return rs.ready[k] == nil })
+}
+
+// forget lets a reel be made once more.
+func (rs *reels) forget(key string) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	delete(rs.ready, key)
+	rs.order = slices.DeleteFunc(rs.order, func(k string) bool { return k == key })
 }
 
 func (m *Model) makeReel(key string, j picJob, find func() string) *reel {
@@ -162,7 +191,7 @@ func (m *Model) makeReel(key string, j picJob, find func() string) *reel {
 	if err != nil || len(clip.Frames) < 2 {
 		return nil // it does not move; the still picture is there
 	}
-	r := &reel{step: clip.Step}
+	r := &reel{step: clip.Step, made: m.now()}
 	part := centre(clip.Frames[0].Rect, float64(j.cols*cw)/float64(j.rows*ch))
 	for i, f := range clip.Frames {
 		if m.ctx.Err() != nil {
@@ -196,7 +225,10 @@ func (p *preview) moving(c *Canvas, r Rect, j picJob) bool {
 	}
 	name := fmt.Sprintf("%s #%d", key, n)
 	if p.l.screen.Proto != graphics.None && !c.mono && !p.l.screen.Ready(name) {
-		return false // thrown out to make room for others
+		if m.now().Sub(q.made) > remakeAfter { // thrown out to make room for others
+			m.reels.forget(key)
+		}
+		return false
 	}
 	c.place(p.l.screen, name, r, q.small[n])
 	return true

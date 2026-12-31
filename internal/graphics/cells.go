@@ -38,6 +38,7 @@ type glyph struct {
 // writes: styles, columns to jump to, and characters.
 func glyphs(buf []glyph, text string, x0 int) ([]glyph, bool) {
 	out, style, x := buf[:0], "", 0
+	wide := false // the next character: what lies under it was cleared first
 	for i := 0; i < len(text); {
 		if text[i] == 0x1b {
 			n := i + 2
@@ -52,9 +53,11 @@ func glyphs(buf []glyph, text string, x0 int) ([]glyph, bool) {
 				style = text[i : n+1]
 			case 'G':
 				col, err := strconv.Atoi(text[i+2 : n])
-				if x = col - 1 - x0; err != nil || x < 0 {
+				to := col - 1 - x0
+				if err != nil || to < 0 {
 					return nil, false
 				}
+				wide, x = to < x, to
 			default:
 				return nil, false
 			}
@@ -73,7 +76,8 @@ func glyphs(buf []glyph, text string, x0 int) ([]glyph, bool) {
 		for len(out) <= x {
 			out = append(out, glyph{})
 		}
-		out[x] = glyph{text[i : i+size], style, r >= 0x1100 && (r < 0x2000 || r >= 0x2600)}
+		out[x] = glyph{text[i : i+size], style, wide || r >= 0x1100 && (r < 0x2000 || r >= 0x2600)}
+		wide = false
 		x++
 		i += size
 	}
