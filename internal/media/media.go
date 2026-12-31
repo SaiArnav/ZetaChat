@@ -197,17 +197,22 @@ func Scale(im image.Image, w, h int) *image.RGBA { return ScalePart(im, im.Bound
 // ScalePart resizes a part of a picture. Every pixel counts: a resize that
 // skips pixels makes text in a photo unreadable.
 func ScalePart(im image.Image, part image.Rectangle, w, h int) *image.RGBA {
-	return scale(xdraw.BiLinear, im, part, w, h)
+	return ScaleOn(im, part, w, h, color.White)
+}
+
+// ScaleOn is ScalePart with another colour behind what is transparent.
+func ScaleOn(im image.Image, part image.Rectangle, w, h int, on color.Color) *image.RGBA {
+	return scale(xdraw.BiLinear, im, part, w, h, on)
 }
 
 // Rough is quick and coarse, for what is replaced a moment later.
 func Rough(im image.Image, part image.Rectangle, w, h int) *image.RGBA {
-	return scale(xdraw.ApproxBiLinear, im, part, w, h)
+	return scale(xdraw.ApproxBiLinear, im, part, w, h, color.White)
 }
 
-func scale(by xdraw.Scaler, im image.Image, part image.Rectangle, w, h int) *image.RGBA {
+func scale(by xdraw.Scaler, im image.Image, part image.Rectangle, w, h int, on color.Color) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(out, out.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	draw.Draw(out, out.Bounds(), image.NewUniform(on), image.Point{}, draw.Src)
 	by.Scale(out, out.Bounds(), im, part, draw.Over, nil)
 	return out
 }

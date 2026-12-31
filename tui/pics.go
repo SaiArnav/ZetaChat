@@ -33,7 +33,9 @@ type picJob struct {
 	key        string
 	cols, rows int
 	load       func() (image.Image, image.Rectangle, error)
-	on         Color // not 0: cut out a circle and put it on this colour
+	on         Color  // what is behind it; 0 = white
+	round      bool   // cut out a circle
+	base       string // the key without the colour; it fails for every colour
 }
 
 type picMsg struct{}
@@ -125,10 +127,13 @@ func (l *loader) work() {
 		var small *image.RGBA
 		if im, part, err := j.load(); err == nil {
 			shape := func(w, h int) *image.RGBA {
-				p := media.ScalePart(im, part, w, h)
+				on := color.RGBA{255, 255, 255, 255}
 				if j.on != 0 {
-					r, g, b := j.on.parts()
-					media.Round(p, color.RGBA{uint8(r), uint8(g), uint8(b), 255})
+					on = rgba(j.on)
+				}
+				p := media.ScaleOn(im, part, w, h, on)
+				if j.round {
+					media.Round(p, on)
 				}
 				return p
 			}
@@ -147,6 +152,9 @@ func (l *loader) work() {
 			delete(l.stale, j.key)
 		} else {
 			l.have[j.key] = small
+			if small == nil && j.base != "" {
+				l.have[j.base] = nil
+			}
 		}
 		delete(l.busy, j.key)
 		l.mu.Unlock()

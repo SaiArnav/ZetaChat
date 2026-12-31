@@ -328,7 +328,6 @@ func (m *Model) scroll(d int) tea.Cmd {
 	if d > 0 && cv.atTop && len(cv.msgs) >= cv.limit {
 		cv.limit += 100
 		m.reload()
-		cv.keep = false
 	}
 	cv.scroll = max(0, cv.scroll+d)
 	if d > 0 {

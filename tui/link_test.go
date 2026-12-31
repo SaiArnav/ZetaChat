@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,14 +24,14 @@ import (
 type unlinked struct {
 	*demo.Adapter
 	events        chan core.Event
-	starts, stops int
+	starts, stops atomic.Int32 // counted on another goroutine
 	closed        bool
 }
 
 func (u *unlinked) Events() <-chan core.Event { return u.events }
 func (u *unlinked) Connect(context.Context)   { u.fail(core.ErrNeedsLink) }
-func (u *unlinked) StartLink(context.Context) { u.starts++ }
-func (u *unlinked) StopLink()                 { u.stops++ }
+func (u *unlinked) StartLink(context.Context) { u.starts.Add(1) }
+func (u *unlinked) StopLink()                 { u.stops.Add(1) }
 func (u *unlinked) Close() error              { u.closed = true; return nil }
 func (u *unlinked) fail(err error)            { u.events <- core.Event{Kind: core.EventConn, Err: err} }
 func (u *unlinked) done()                     { u.events <- core.Event{Kind: core.EventConn, On: true} }
@@ -150,12 +151,12 @@ func (a *linkApp) mustHaveCode(want bool) {
 
 func TestWhatsAppLinksFromTheHomeScreen(t *testing.T) {
 	a := linkable(t, 120, 35)
-	if a.wa.starts != 0 {
+	if a.wa.starts.Load() != 0 {
 		t.Fatal("a pairing code was asked for before WhatsApp was chosen")
 	}
 	a.press("3")
-	if a.wa.starts != 1 {
-		t.Fatalf("%d starts", a.wa.starts)
+	if a.wa.starts.Load() != 1 {
+		t.Fatalf("%d starts", a.wa.starts.Load())
 	}
 	a.mustShow("Link WhatsApp", "Linked devices", "Asking WhatsApp for a code")
 	a.wa.codes <- sampleCode
@@ -185,7 +186,7 @@ func TestWhatsAppChosenBeforeItAnswered(t *testing.T) {
 	}
 	a.wa.fail(core.ErrNeedsLink)
 	a.pump()
-	if a.m.link == nil || a.wa.starts != 1 {
+	if a.m.link == nil || a.wa.starts.Load() != 1 {
 		t.Fatal("the link screen did not open")
 	}
 }
@@ -199,8 +200,8 @@ func TestExpiredCodeShowsRetry(t *testing.T) {
 	a.mustShow("ran out", "try again")
 	a.mustHaveCode(false)
 	a.press("r")
-	if a.wa.starts != 2 {
-		t.Fatalf("%d starts", a.wa.starts)
+	if a.wa.starts.Load() != 2 {
+		t.Fatalf("%d starts", a.wa.starts.Load())
 	}
 	a.mustShow("Asking WhatsApp")
 	a.wa.codes <- sampleCode
@@ -219,7 +220,7 @@ func TestLinkErrorShowsReasonAndRetry(t *testing.T) {
 	a.mustNotShow("Asking WhatsApp")
 	a.press("r")
 	a.mustNotShow("405")
-	if a.wa.starts != 2 {
+	if a.wa.starts.Load() != 2 {
 		t.Fatal("r did not try again")
 	}
 }
@@ -236,11 +237,11 @@ func TestLeavingStopsLinking(t *testing.T) {
 		a := linkable(t, 120, 35)
 		a.press("3")
 		a.press(key)
-		if !a.m.home || a.m.link != nil || a.wa.stops != 1 {
-			t.Fatalf("%s: home %v, %d stops", key, a.m.home, a.wa.stops)
+		if !a.m.home || a.m.link != nil || a.wa.stops.Load() != 1 {
+			t.Fatalf("%s: home %v, %d stops", key, a.m.home, a.wa.stops.Load())
 		}
 		a.press("3")
-		if a.wa.starts != 2 {
+		if a.wa.starts.Load() != 2 {
 			t.Fatalf("%s: a second visit asks for no code", key)
 		}
 	}
@@ -455,7 +456,7 @@ func TestTelegramSetupAndSignIn(t *testing.T) {
 	}
 	a.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(goodHash + "\n"), Paste: true})
 	a.press("enter")
-	if a.tg == nil || a.tg.id != 12345 || a.tg.hash != goodHash || a.tg.starts != 1 {
+	if a.tg == nil || a.tg.id != 12345 || a.tg.hash != goodHash || a.tg.starts.Load() != 1 {
 		t.Fatalf("%+v", a.tg)
 	}
 	b, _ := os.ReadFile(filepath.Join(a.m.opt.Config.DataDir, ".env"))
@@ -512,13 +513,13 @@ func TestTelegramEscStartsOverThenLeaves(t *testing.T) {
 	a.tg.ask(core.PromptCode, "", "")
 	a.pump()
 	a.press("esc")
-	if a.m.link == nil || a.tg.starts != 2 {
+	if a.m.link == nil || a.tg.starts.Load() != 2 {
 		t.Fatal("esc on the code should ask for the number again")
 	}
 	a.tg.ask(core.PromptPhone, "", "")
 	a.pump()
 	a.press("esc")
-	if !a.m.home || a.tg.stops != 1 {
+	if !a.m.home || a.tg.stops.Load() != 1 {
 		t.Fatal("esc on the number should leave")
 	}
 }
@@ -535,7 +536,7 @@ func TestTelegramKeysCanBeChangedAfterRefusal(t *testing.T) {
 	a.press("enter")
 	a.typeText(goodHash)
 	a.press("enter")
-	if a.tg == old || !old.closed || a.tg.starts != 1 || a.m.plats[core.PlatformTelegram] != core.LiveMessenger(a.tg) {
+	if a.tg == old || !old.closed || a.tg.starts.Load() != 1 || a.m.plats[core.PlatformTelegram] != core.LiveMessenger(a.tg) {
 		t.Fatal("the new keys are not in use")
 	}
 }
@@ -546,7 +547,7 @@ func TestLettersAreTextWhileAnswering(t *testing.T) {
 	a.tg.ask(core.PromptPassword, "", "")
 	a.pump()
 	a.typeText("rkqo?")
-	if a.m.link == nil || a.m.link.answer.text != "rkqo?" || a.tg.starts != 1 {
+	if a.m.link == nil || a.m.link.answer.text != "rkqo?" || a.tg.starts.Load() != 1 {
 		t.Fatalf("%+v", a.m.link)
 	}
 }

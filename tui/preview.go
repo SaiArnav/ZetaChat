@@ -19,12 +19,25 @@ import (
 // service says about the photo, so nothing moves when it arrives.
 type preview struct {
 	picJob
-	l *loader
+	l     *loader
+	shown map[string]string // the key last seen, by the one without a colour
 }
 
 func (p *preview) draw(c *Canvas, x, y int) {
-	im, _ := p.l.need(p.picJob)
-	c.place(p.l.screen, p.key, Rect{x, y, p.cols, p.rows}, im)
+	j := p.picJob
+	j.base = j.key
+	if q := c.at(x, y); q != nil && !c.mono { // stickers let the bubble show through
+		j.on = q.st.BG
+	}
+	j.key = fmt.Sprintf("%s on %x", j.base, j.on)
+	im, known := p.l.need(j)
+	if known {
+		p.shown[j.base] = j.key
+	} else { // the bubble has just changed its colour: the old one until this is ready
+		j.key = p.shown[j.base]
+		im = p.l.old(j.key)
+	}
+	c.place(p.l.screen, j.key, Rect{x, y, p.cols, p.rows}, im)
 }
 
 const (
@@ -75,7 +88,7 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 	}
 	cw, ch := m.opt.Screen.Cell()
 	aspect := float64(cols*cw) / float64(rows*ch)
-	return &preview{l: m.photos, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
+	return &preview{l: m.photos, shown: m.faceShown, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
 		im, err := m.loadPreview(src, q)
 		if err != nil {
 			return nil, image.Rectangle{}, err

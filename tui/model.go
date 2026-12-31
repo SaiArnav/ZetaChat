@@ -73,9 +73,11 @@ type conversation struct {
 	chat       core.Chat
 	msgs       []core.Message
 	limit      int
-	scroll     int // rows from the bottom
-	rows       int // rows at the last drawing
-	keep       bool
+	scroll     int    // rows from the bottom
+	rows       int    // rows at the last drawing
+	anchor     string // the message at the bottom edge while reading further up
+	anchorOff  int    // how many of its rows are below the edge
+	anchorAt   int    // scroll when that was noted
 	atTop      bool
 	holes      map[string]bool // messages are missing before these
 	reading    bool            // older messages are on their way
@@ -370,10 +372,6 @@ func (m *Model) reload() {
 	if cv == nil {
 		return
 	}
-	var last string
-	if n := len(cv.msgs); n > 0 {
-		last = cv.msgs[n-1].ID
-	}
 	var picked string
 	if cv.picked >= 0 && cv.picked < len(cv.msgs) {
 		picked = cv.msgs[cv.picked].ID
@@ -408,9 +406,6 @@ func (m *Model) reload() {
 		if picked != "" && msgs[i].ID == picked {
 			cv.picked = i
 		}
-	}
-	if n := len(msgs); n > 0 && msgs[n-1].ID != last {
-		cv.keep = true // stay where the user is reading
 	}
 	if c := m.chat(m.keyOf(cv.chat)); c != nil {
 		cv.chat = *c

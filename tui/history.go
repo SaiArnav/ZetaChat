@@ -76,7 +76,6 @@ func (m *Model) onOlder(o olderMsg) tea.Cmd {
 	cv.start = cv.start || o.start && len(cv.holes) == 0
 	cv.limit += o.n
 	m.reload()
-	cv.keep = false // the place is counted from the bottom, so it stays
 	return nil
 }
 
@@ -129,7 +128,6 @@ func (m *Model) showMessage(id string) bool {
 		return false
 	}
 	m.pick(i)
-	cv.keep = false
 	return true
 }
 

@@ -347,7 +347,7 @@ func TestOfflineMessageWaitsThenGoesOutOnce(t *testing.T) {
 	}
 	a.clock = a.clock.Add(time.Minute)
 	a.demo[core.PlatformTelegram].SetOnline(true)
-	a.settle()
+	a.wait("it goes out", func() bool { a.settle(); return a.m.waiting() == 0 })
 	msgs, _ := a.demo[core.PlatformTelegram].Messages("asha")
 	n := 0
 	for _, m := range msgs {

@@ -1,0 +1,75 @@
+== home
+bb16cc|  ZetaChat  10 unread                               ● tg   ● wa   ● lan   ○ dc  
+523c6a|   Good evening, Nila  10 unread in 3 chats.                                    
+8137a0|   ▌  ▄▟  ▙▄                                ▄▟  ▙▄                              
+64a258|   ▌ ▟▐▀▜▛▀▌▙  Inbox                1      ▟ ▄▄▄  ▙  Telegram             2     
+e0ee60|   ▌ ▜▐ ▙▟ ▌▛  10 unread                   ▜ ▝▜▜▌ ▛  2 unread                   
+486e14|   ▌  ▀▜  ▛▀   3 chats have news            ▀▜  ▛▀   Connected as Nila          
+652931|   ▌                                                                            
+bafbfa|                                                                                
+c55ba7|      ▄▟▗▖▙▄                                ▄▟  ▙▄                              
+d315a1|     ▟▗ ▀  ▖▙  WhatsApp             3      ▟▗▖▀▀▗▖▙  Local                4     
+b8f6aa|     ▜  ▙▄ ▘▛  3 unread                    ▜ ▝▜▛▘ ▛  5 unread                   
+44620b|      ▀▜  ▛▀   Connected as Nila            ▀▜  ▛▀   2 people nearby            
+9c7074|                                                                                
+bafbfa|                                                                                
+125b47|      ▄▟  ▙▄                             ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+45953a|     ▟▗▟▄▄▙▖▙  Discord              5    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+7a38b7|     ▜▝▙▝▘▟▘▛                            ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀   
+3b4b6d|      ▀▜  ▛▀   Not set up. Needs a       ▀▀▀▀▀▀▀▀      ▀▀▀  ▀▀▀   ▀▀▀▀▀▀▀▀▀▀▀   
+dafc5a|               bot                       ▀▀▀▀▀▀▀▀▀▀     ▀ ▀▀ ▀    ▀▀▀▀▀▀▀▀▀▀▀   
+304deb|                                         ▀▀▀▀▀▀▀▀▀▀▀ ▀  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+2838eb|                                         ▀▀▀▀▀▀▀▀▀▀▀  ▀▀        ▀▀   ▀▀▀▀▀▀▀▀   
+f036e0|                                                    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+c2f229|                                                                                
+367a89|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   
+== chat
+43142c| ‹ Back   ZetaChat  7 unread                        ● tg   ● wa   ● lan   ○ dc  
+0953c3|  ▟WT▙ Weekend trek                                              WhatsApp ▟W ▙  
+88b8e6|  ▜  ▛ 6 members                                                          ▜  ▛  
+366df1|      ▐ 12 km, mostly shade  18:51                                             │
+9cc1b6|                                                                               │
+036471|                                  I can bring the stove and coffee  18:58 ✓✓   │
+9cc1b6|                                                                               │
+e0311a|▟T ▙  ▐ Tomas                                                                  ┃
+cabfc0|▜  ▛  ▐ ▣ Photo  ridge.jpg                                                     ┃
+67dd61|      ▐   4032 x 3024, 2.3 MB  19:20                                           ┃
+d6e1e0| ────────────────────────────── 3 new messages ─────────────────────────────── ┃
+062643|▟T ▙  ▐ Tomas                                                                  ┃
+bcecc6|▜  ▛  ▐ │ Nila                                                                 ┃
+ef3094|      ▐ │ I can bring the stove and coffee                                     ┃
+1b5fae|      ▐ Then I am bringing cake      19:39                                     ┃
+7bf044|                                                                               ┃
+a8f45d|▟M ▙  ▐ Mina                                                                   ┃
+771c29|▜  ▛  ▐ @Nila can you book the train seats?  19:41                             ┃
+7bf044|                                                                               ┃
+c1f2fd|▟T ▙  ▐ Tomas                                                                  ┃
+a5a624|▜  ▛  ▐ train leaves 7:40  19:42                                               ┃
+e9153b|▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+a0ea19|    Write a message                                                             
+53f515|  enter send   alt+enter new line   up messages   ctrl+o file                   
+== commands
+67dfaa| ‹ Back   ZetaChat  7 unread                        ● tg   ● wa   ● lan   ○ dc  
+43e1e3|  ▟WT▙ Weekend trek                                              WhatsApp ▟W ▙  
+900044|  ▜ ╭─ Commands ───────────────────────────────────────────────────────────╮ ▛  
+32d1e3|    │  What do you want to do? Or type a chat's name                       │   │
+75504f|    │ ──────────────────────────────────────────────────────────────────── │   │
+675ca8|    │› Search messages                                              ctrl+f │   │
+c83ecf|    │  Show the profile photo                                              │   │
+f64039|▟T ▙│  Attach a file                                                ctrl+o │   ┃
+ccab4c|▜  ▛│  Insert an emoji                                              ctrl+t │   ┃
+a84385|    │  Record a voice message                                       ctrl+r │   ┃
+0ed6cd| ───│  Mute this chat                                                      │── ┃
+2649e0|▟T ▙│  Pin this chat                                                       │   ┃
+e4e6e5|▜  ▛│  Archive this chat                                                   │   ┃
+ebd1c7|    │  Show chats: Unread                                                  │   ┃
+ebd1c7|    │  Show chats: Groups                                                  │   ┃
+c21416|    │  Go to Inbox                                                         │   ┃
+16bcc7|▟M ▙│  Go to Telegram                                                      │   ┃
+0b969e|▜  ▛│  Go to WhatsApp                                                      │   ┃
+c21416|    │  Go to Local                                                         │   ┃
+5e175b|▟T ▙│                                                                      │   ┃
+1589dd|▜  ▛│ 29 entries   enter chooses   esc closes                              │   ┃
+e7096b|▄▄▄▄╰──────────────────────────────────────────────────────────────────────╯▄▄▄▄
+5be31c|    Write a message                                                             
+268d2e|  enter send   alt+enter new line   up messages   ctrl+o file                   

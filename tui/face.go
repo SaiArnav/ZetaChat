@@ -46,7 +46,7 @@ func (f face) draw(c *Canvas, r Rect, t *Theme) {
 			}
 			any := fmt.Sprintf("%s%dx%d", faceKey(f.plat, f.id), r.W, r.H)
 			key := fmt.Sprintf("%s on %x", any, on)
-			im, known := m.faces.need(picJob{key: key, cols: r.W, rows: r.H, on: on, load: func() (image.Image, image.Rectangle, error) {
+			im, known := m.faces.need(picJob{key: key, cols: r.W, rows: r.H, on: on, round: true, load: func() (image.Image, image.Rectangle, error) {
 				im, err := m.loadFace(src, f.plat, f.id, big)
 				if err != nil {
 					return nil, image.Rectangle{}, err

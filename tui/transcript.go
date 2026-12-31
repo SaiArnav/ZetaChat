@@ -317,10 +317,16 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 		hs[i] = cv.height(t.skin, w, it)
 		total += hs[i]
 	}
-	if cv.keep && cv.scroll > 0 && total > cv.rows {
-		cv.scroll += total - cv.rows
+	if cv.scroll > 0 && cv.scroll == cv.anchorAt { // not moved since: what is being read stays put
+		for i, below := len(its)-1, 0; i >= 0; i-- {
+			if its[i].id == cv.anchor && cv.anchor != "" {
+				cv.scroll = max(1, below+min(cv.anchorOff, hs[i]-1))
+				break
+			}
+			below += hs[i]
+		}
 	}
-	cv.keep, cv.rows = false, total
+	cv.rows = total
 	if cv.reveal {
 		cv.reveal = false
 		below := 0
@@ -338,6 +344,12 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 	}
 	cv.scroll = max(0, min(cv.scroll, total-r.H))
 	cv.atTop = cv.scroll >= total-r.H
+	cv.anchor, cv.anchorAt = "", cv.scroll
+	for i, below := len(its)-1, 0; i >= 0 && cv.anchor == ""; i-- {
+		if below += hs[i]; below > cv.scroll && its[i].id != "" {
+			cv.anchor, cv.anchorOff = its[i].id, max(0, cv.scroll-(below-hs[i]))
+		}
+	}
 	y := r.Y + r.H + cv.scroll
 	if total < r.H {
 		y = r.Y + total // short chats start at the top

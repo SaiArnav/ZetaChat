@@ -201,6 +201,9 @@ func (m *Model) onIncoming(in incomingMsg) tea.Cmd {
 		m.pet.event(petMessage, countText(n)+" new", m.now())
 	}
 	if m.openKey() == k {
+		if m.open.scroll > 0 {
+			m.open.limit++ // or the oldest one goes, which may be the one being read
+		}
 		m.reload()
 		return tea.Batch(note, m.markRead())
 	}
@@ -375,7 +378,7 @@ func (m *Model) send() tea.Cmd {
 		c.LastMessage, c.UpdatedAt = &msg, it.CreatedAt
 	}
 	m.reload()
-	cv.scroll, cv.keep, cv.newCount = 0, false, 0
+	cv.scroll, cv.newCount = 0, 0
 	m.follow = true
 	return tea.Batch(m.sendTyping(false), m.deliver())
 }

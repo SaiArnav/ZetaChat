@@ -82,6 +82,33 @@ func (g *glass) check(what string) {
 	}
 }
 
+// places looks that everything that can be clicked is on the screen, and that
+// the writer sees where they write.
+func (g *glass) places(what string) {
+	g.t.Helper()
+	c, r := g.m.draw(), g.m.regions()
+	for _, z := range c.zones {
+		own := c.all()
+		if z.ID == "msg" && !g.m.home {
+			own = r.Body
+		}
+		if z.Rect.cross(own) != z.Rect {
+			g.t.Fatalf("%s: %s can be clicked at %v, outside %v", what, z.ID, z.Rect, own)
+		}
+	}
+	if g.m.w < minW || g.m.h < minH || g.m.open == nil || g.m.home || g.m.link != nil || g.m.pop != nil || g.m.view != nil || g.m.focus != focusComposer || r.Composer.H < 1 {
+		return
+	}
+	for y := r.Composer.Y; y < r.Composer.Y+r.Composer.H; y++ {
+		for x := r.Composer.X; x < r.Composer.X+r.Composer.W; x++ {
+			if q := c.at(x, y); q != nil && q.st.Mark && q.st.BG == g.m.theme.Accent {
+				return
+			}
+		}
+	}
+	g.t.Fatalf("%s: no cursor\n%s", what, g.screen())
+}
+
 // The owner's report of 2026-12-31: while writing on WhatsApp, a message was
 // drawn over the header and stayed there. Bubble Tea counts a keycap as one
 // column and a new emoji as two, Windows Terminal counts two for each: the row
@@ -176,7 +203,9 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 			if r.Intn(3) == 0 {
 				continue // Bubble Tea leaves out frames too
 			}
-			g.check(strings.Join(done[max(0, len(done)-6):], ", "))
+			last := strings.Join(done[max(0, len(done)-6):], ", ")
+			g.check(last)
+			g.places(last)
 		}
 	}
 	for _, proto := range []graphics.Protocol{graphics.Sixel, graphics.Kitty, graphics.ITerm2, graphics.None} {
