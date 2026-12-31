@@ -246,6 +246,12 @@ func (a *app) open(k core.Platform, id string) {
 	if a.m.open == nil {
 		a.t.Fatalf("%s did not open", id)
 	}
+	if d := a.demo[k]; d != nil { // on a slow computer the messages come later than run waited
+		ms, _ := d.Messages(id)
+		for end := time.Now().Add(5 * time.Second); len(ms) > 0 && len(a.m.open.msgs) == 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			a.settle()
+		}
+	}
 }
 
 func sequence(msg tea.Msg) []tea.Cmd { return seqCmds(msg) }
