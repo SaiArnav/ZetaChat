@@ -34,6 +34,7 @@ func Open(in, out *os.File) Terminal {
 		_, h, _ := term.GetSize(out.Fd())
 		return h
 	}
+	s.Start()
 	return Terminal{out, s}
 }
 

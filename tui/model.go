@@ -90,6 +90,8 @@ type conversation struct {
 }
 
 type Model struct {
+	inParts bool // rows are cut at the panes, for the Screen
+
 	opt    Options
 	set    *settings.Settings
 	store  *storage.Store

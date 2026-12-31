@@ -15,7 +15,10 @@ import (
 type onGlass struct{ *Model }
 
 // OnGlass is the program to run in a real terminal.
-func (m *Model) OnGlass() tea.Model { return onGlass{m} }
+func (m *Model) OnGlass() tea.Model {
+	m.inParts = true
+	return onGlass{m}
+}
 
 func (g onGlass) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	_, cmd := g.Model.Update(msg)

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -27,6 +28,8 @@ type Placement struct {
 	X, Y, W, H int // Y is where the whole picture would start
 	From, Rows int // the rows that show: Y+From and the ones below
 	Pane       string
+
+	over string // what lies on top of this strip, drawn after it
 }
 
 const frameStart = "\x1b_Y"
@@ -64,8 +67,9 @@ func (s *Screen) Redraw() {
 // Leave takes the pictures out of the terminal's memory.
 func (s *Screen) Leave() {
 	if s.Proto == Kitty {
-		_, _ = s.out.Write([]byte(ansi.KittyGraphics(nil, "a=d", "d=A", "q=2")))
+		_, _ = s.Write([]byte(ansi.KittyGraphics(nil, "a=d", "d=A", "q=2")))
 	}
+	s.Drain(time.Second)
 }
 
 // Cell is the size of a character in pixels.
@@ -101,84 +105,241 @@ func (s *Screen) logf(format string, a ...any) {
 	}
 }
 
+// job is something for the terminal: a frame, or anything else as it is.
+type job struct {
+	frame bool
+	raw   []byte
+}
+
+// Start gives the terminal a writer of its own. A terminal can take seconds
+// for a screen full of pictures, or stop reading while text is selected. The
+// interface must not wait for that: Write returns at once, and of the frames
+// that pile up only the newest is drawn.
+func (s *Screen) Start() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.beside {
+		s.beside = true
+		go s.writer()
+	}
+}
+
+func (s *Screen) writer() {
+	for {
+		s.mu.Lock()
+		for len(s.queue) == 0 {
+			s.wake.Wait()
+		}
+		jobs := s.queue
+		s.queue, s.busy = nil, true
+		s.mu.Unlock()
+		for _, j := range jobs {
+			_ = s.do(j)
+		}
+		s.mu.Lock()
+		s.busy = false
+		s.wake.Broadcast()
+		s.mu.Unlock()
+	}
+}
+
+// Drain waits until the terminal has everything, but not for ever.
+func (s *Screen) Drain(most time.Duration) {
+	late := false
+	t := time.AfterFunc(most, func() {
+		s.mu.Lock()
+		late = true
+		s.wake.Broadcast()
+		s.mu.Unlock()
+	})
+	defer t.Stop()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for (len(s.queue) > 0 || s.busy) && !late {
+		s.wake.Wait()
+	}
+}
+
+var leaveScreen = []byte("\x1b[?1049l")
+
 // Write draws the newest frame when Bubble Tea sends the mark of one, and
 // passes everything else on.
 func (s *Screen) Write(b []byte) (int, error) {
+	j := job{frame: frameRe.Match(b)} // what Bubble Tea put around it would erase the glass
+	if !j.frame {
+		j.raw = bytes.Clone(b)
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if frameRe.Match(b) { // what Bubble Tea put around it would erase the glass
-		if out := s.draw(); len(out) > 0 {
-			if _, err := s.out.Write(out); err != nil {
-				s.glass = nil
-				return 0, err
-			}
+	if !s.beside {
+		s.mu.Unlock()
+		if err := s.do(j); err != nil {
+			return 0, err
 		}
 		return len(b), nil
 	}
-	if bytes.Contains(b, []byte("\x1b[2J")) || bytes.Contains(b, []byte("\x1b[?1049")) {
+	if j.frame {
+		s.queue = slices.DeleteFunc(s.queue, func(o job) bool { return o.frame })
+	}
+	s.queue = append(s.queue, j)
+	s.wake.Broadcast()
+	s.mu.Unlock()
+	if bytes.Contains(b, leaveScreen) { // next, the terminal's old mode is set again
+		s.Drain(3 * time.Second)
+	}
+	return len(b), nil
+}
+
+// do brings one job to the terminal. The lock is not held meanwhile.
+func (s *Screen) do(j job) error {
+	out := j.raw
+	if j.frame {
+		h := 0
+		if s.Height != nil {
+			h = s.Height()
+		}
+		s.mu.Lock()
+		out = s.draw(h)
+		s.mu.Unlock()
+	} else if bytes.Contains(out, []byte("\x1b[2J")) || bytes.Contains(out, []byte("\x1b[?1049")) {
+		s.mu.Lock()
 		s.glass, s.placed = nil, nil
 		for _, p := range s.byID {
 			p.sent = false // the other screen has its own pictures
 		}
 		s.logf("the glass is empty")
+		s.mu.Unlock()
 	}
-	return s.out.Write(b)
+	if len(out) == 0 {
+		return nil
+	}
+	start := time.Now()
+	stuck := time.AfterFunc(2*time.Second, func() { s.logf("the terminal has not taken %d KB for 2 seconds", len(out)>>10) })
+	_, err := s.out.Write(out)
+	stuck.Stop()
+	if d := time.Since(start); d > 500*time.Millisecond {
+		s.logf("the terminal took %v for %d KB", d.Round(time.Millisecond), len(out)>>10)
+	}
+	if err != nil && j.frame {
+		s.mu.Lock()
+		s.glass = nil
+		s.mu.Unlock()
+	}
+	return err
 }
 
-func (s *Screen) draw() []byte {
+// Seg starts a part of a row that is drawn by itself, from column x on. Of a
+// row with the same parts as before only those that changed are sent, so what
+// moves at one place does not send the photos beside it again.
+func Seg(x int) string { return segStart + strconv.Itoa(x) + "\x1b\\" }
+
+const segStart = "\x1b_X"
+
+type part struct {
+	x int
+	s string
+}
+
+func parts(row string) []part {
+	var ps []part
+	for i, s := range strings.Split(row, segStart) {
+		if i == 0 {
+			if s != "" {
+				ps = append(ps, part{0, s})
+			}
+			continue
+		}
+		at, s, _ := strings.Cut(s, "\x1b\\")
+		x, _ := strconv.Atoi(at)
+		ps = append(ps, part{x, s})
+	}
+	return ps
+}
+
+// unsure finds characters that terminals draw with different widths: they
+// can reach into the part beside them, so then the whole row is drawn.
+var unsure = regexp.MustCompile(`\x1b\[\d+G`)
+
+// same reports whether only the parts that differ need drawing.
+func same(old, now []part) bool {
+	if len(old) != len(now) {
+		return false
+	}
+	for i := range now {
+		if old[i].x != now[i].x || old[i].s != now[i].s && (unsure.MatchString(old[i].s) || unsure.MatchString(now[i].s)) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Screen) draw(height int) []byte {
 	var out bytes.Buffer
 	drop := s.drop
 	s.drop = ""
 	f := s.next
 	all := s.glass == nil || f.Scene != s.scene
 	var now []Placement
-	drawn := 0
+	drawn := false
 	// The window may be smaller already than when the frame was made. A sixel
 	// for a row that is gone would scroll the page.
 	rows := f.Rows
-	if s.Height != nil {
-		if h := s.Height(); h > 0 && h < len(rows) {
-			rows = rows[:h-1]
-		}
+	if height > 0 && height < len(rows) {
+		rows = rows[:height-1]
 	}
 	for y, row := range rows {
-		text, pics := s.split(row, y)
-		now = append(now, pics...)
-		// The first row is cheap and is what the owner saw covered: it is drawn
-		// with every change, so nothing foreign can stay on it.
-		same := !all && y < len(s.glass) && s.glass[y] == row
-		if same && (y > 0 || len(pics) > 0) {
-			continue
+		ps := parts(row)
+		var old []part
+		few := false // only some parts
+		if !all && y < len(s.glass) {
+			old = parts(s.glass[y])
+			few = same(old, ps)
 		}
-		if !same {
-			drawn++
+		if !few {
+			fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K", y+1)
 		}
-		fmt.Fprintf(&out, "\x1b[%d;1H", y+1)
-		if all || y < len(s.glass) && strings.Contains(s.glass[y], tagStart) {
-			// Text wipes the pixels under it, but not every terminal does so for
-			// the half cell at the edge of a picture: erase the row first.
-			out.WriteString("\x1b[2K")
-		}
-		out.WriteString(text)
-		for _, p := range pics {
-			pic := s.byID[p.ID]
-			if !pic.sent {
-				out.WriteString(pic.first)
-				pic.sent = true
+		for i, p := range ps {
+			text, pics := s.split(p.s, y)
+			now = append(now, pics...)
+			if few && old[i] == p {
+				// The first row is cheap and is what the owner saw covered: it is
+				// drawn with every change, so nothing foreign can stay on it.
+				if y > 0 || len(pics) > 0 {
+					continue
+				}
+			} else {
+				drawn = true
 			}
-			fmt.Fprintf(&out, "\x1b[%d;%dH%s", y+1, p.X+1, pic.rows[y-p.Y])
+			fmt.Fprintf(&out, "\x1b[%d;%dH", y+1, p.x+1)
+			if few && strings.Contains(old[i].s, tagStart) {
+				// A strip can reach half a cell further than its columns.
+				end := f.W
+				if i+1 < len(ps) {
+					end = ps[i+1].x
+				}
+				fmt.Fprintf(&out, "\x1b[%dX", max(1, end-p.x))
+			}
+			out.WriteString(text)
+			for _, q := range pics {
+				pic := s.byID[q.ID]
+				if !pic.sent {
+					out.WriteString(pic.first)
+					pic.sent = true
+				}
+				fmt.Fprintf(&out, "\x1b[%d;%dH%s", y+1, q.X+1, pic.rows[y-q.Y])
+				out.WriteString(q.over)
+			}
 		}
 	}
 	s.account(join(now), f)
 	s.glass, s.scene = rows, f.Scene
-	if drawn == 0 && !all {
+	if !drawn && !all {
 		return []byte(drop)
 	}
 	// The terminal shows the frame at once, so erasing cannot be seen.
 	return slices.Concat([]byte(drop+"\x1b[?2026h\x1b[?7l"), out.Bytes(), []byte("\x1b[?7h\x1b[?2026l"))
 }
 
-// split takes the tags out of a row.
+// split takes the tags out of a row. Behind a tag comes what covers its strip.
 func (s *Screen) split(row string, y int) (string, []Placement) {
 	text, tags, found := strings.Cut(row, tagStart)
 	if !found {
@@ -188,9 +349,10 @@ func (s *Screen) split(row string, y int) (string, []Placement) {
 	for _, t := range strings.Split(tags, tagStart) {
 		var id, n, x int
 		var pane string
-		_, err := fmt.Sscanf(strings.TrimSuffix(t, "\x1b\\"), "%d;%d;%d;%s", &id, &n, &x, &pane)
+		head, over, _ := strings.Cut(t, "\x1b\\")
+		_, err := fmt.Sscanf(head, "%d;%d;%d;%s", &id, &n, &x, &pane)
 		if p := s.byID[id]; err == nil && p != nil && n >= 0 && n < len(p.rows) {
-			pics = append(pics, Placement{ID: id, X: x, Y: y - n, W: p.cols, H: len(p.rows), From: n, Rows: 1, Pane: pane})
+			pics = append(pics, Placement{ID: id, X: x, Y: y - n, W: p.cols, H: len(p.rows), From: n, Rows: 1, Pane: pane, over: over})
 		}
 	}
 	return text, pics
@@ -200,6 +362,7 @@ func (s *Screen) split(row string, y int) (string, []Placement) {
 func join(rows []Placement) []Placement {
 	var out []Placement
 	for _, r := range rows {
+		r.over = ""
 		i := slices.IndexFunc(out, func(p Placement) bool {
 			return p.ID == r.ID && p.X == r.X && p.Y == r.Y && p.Pane == r.Pane
 		})

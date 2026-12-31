@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"github.com/muesli/termenv"
 	"image"
 	"image/color"
 	"maps"
@@ -225,22 +227,46 @@ func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGB
 	}
 }
 
-// strips are the tags for the pictures on row y that nothing covers.
-func (c *Canvas) strips(y int) string {
-	out := ""
+// strips writes the tags for the pictures on row y that start in these columns
+// and are not all covered. What lies over a part of one (a popup, a name) is
+// written again after its tag: the terminal draws it over the picture.
+func (c *Canvas) strips(b *strings.Builder, y, from, to int, prof termenv.Profile) {
 	for i, p := range c.pics {
-		if y < p.r.Y || y >= p.r.Y+p.r.H || p.r.X < 0 || p.r.X+p.r.W > c.W {
+		if y < p.r.Y || y >= p.r.Y+p.r.H || p.r.X < from || p.r.X >= to || p.r.X+p.r.W > c.W {
 			continue
 		}
-		whole := true
-		for x := p.r.X; x < p.r.X+p.r.W && whole; x++ {
-			whole = c.cells[y*c.W+x].pic == i+1
+		row := c.cells[y*c.W:]
+		end := p.r.X + p.r.W
+		seen := 0
+		for x := p.r.X; x < end; x++ {
+			if row[x].pic == i+1 {
+				seen++
+			}
 		}
-		if whole {
-			out += p.screen.Tag(p.key, y-p.r.Y, p.r.X, p.pane)
+		tag := ""
+		if seen > 0 {
+			tag = p.screen.Tag(p.key, y-p.r.Y, p.r.X, p.pane)
+		}
+		if tag == "" {
+			continue
+		}
+		b.WriteString(tag)
+		for x := p.r.X; x < end && seen < p.r.W; x++ {
+			if row[x].pic == i+1 {
+				continue
+			}
+			till := x + 1
+			for till < end && row[till].pic != i+1 {
+				till++
+			}
+			if row[x].s == "" && x > 0 {
+				x--
+			}
+			fmt.Fprintf(b, "\x1b[%d;%dH", y+1, x+1)
+			c.run(b, y, x, till, prof)
+			x = till
 		}
 	}
-	return out
 }
 
 // quadrant characters by which of the four pixels are set: 1 top left,

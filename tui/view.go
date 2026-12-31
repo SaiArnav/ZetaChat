@@ -45,7 +45,7 @@ func (m *Model) regions() Regions {
 
 // petVisible: is there a penguin on screen that can move?
 func (m *Model) petVisible() bool {
-	if m.pop != nil && !m.pop.low || m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
+	if m.view != nil || m.link != nil || !m.pet.on || !m.focused || m.w < minW || m.h < minH {
 		return false
 	}
 	if m.home {
@@ -108,6 +108,11 @@ func (m *Model) drawScreen() *Canvas {
 		v.hasChat, v.chatPlat, v.title, v.face = true, ch.Platform, rowView{chat: ch}.name(), m.faceOf(ch)
 		v.sub, v.subGood = m.chatStatus(ch)
 		v.reply, _, _ = m.banner()
+	}
+	for _, b := range []Rect{g.listBox, g.mainBox, g.infoBox} {
+		if b.W > 0 && m.inParts {
+			c.cuts = append(c.cuts, b.X)
+		}
 	}
 	c.pane = "chrome"
 	t.skin.chrome(c, g, v)

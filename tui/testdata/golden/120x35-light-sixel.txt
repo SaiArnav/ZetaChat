@@ -71,38 +71,38 @@ b52154|   Discord        BC   You: chapter 9 by Friday                          
 e8c804|                                                        Write a message                                                 
 4cc92e|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  
 == commands
-7f9a25|  ZetaChat  7 unread                                                     ● Telegram   ● WhatsApp   ● Local   ○ Discord  
-c3a11c|▌   ▛▘  ▝▜      Inbox          All  Unread  Groups    ▘WT▝ Weekend trek                                  WhatsApp ▘W ▝  
-fdf5cf|▌     I                 ╭─ Commands ───────────────────────────────────────────────────────────╮                  ▖  ▗  
-d26e86|▌   ▙▖  ▗▟    ▌ ▛▘  ▝▜ W│  What do you want to do? Or type a chat's name                       │                        
-d7b573|▌   Inbox     ▌   WT   T│ ──────────────────────────────────────────────────────────────────── │                        
-7f31d3|▌   7 new     ▌ ▙▖  ▗▟  │› Search messages                                              ctrl+f │oop  18:51              
-240761|▌               ▛▘  ▝▜ A│  Show the profile photo                                              │                        
-594352|    ▛▘  ▝▜        AR   A│  Attach a file                                                ctrl+o │                        
-87d44e|      T         ▙▖  ▗▟  │  Insert an emoji                                              ctrl+t │                        
-ab9ac7|    ▙▖  ▗▟      ▛▘  ▝▜ M│  Record a voice message                                       ctrl+r │and coffee  18:58 ✓✓    
-50e01e|   Telegram       M    Y│  Mute this chat                                                      │                        
-7132f3|    2 new       ▙▖  ▗▟  │  Pin this chat                                                       │                        
-9bd56b|                ▛▘  ▝▜ N│  Archive this chat                                                   │                        
-695086|    ▛▘  ▝▜        NR   L│  Show chats: Unread                                                  │                        
-3fbf6a|      W         ▙▖  ▗▟  │  Show chats: Groups                                                  │──────────────────────  
-8c57f2|    ▙▖  ▗▟      ▛▘  ▝▜ D│  Go to Inbox                                                         │                        
-02f4c5|   WhatsApp       DK   Y│  Go to Telegram                                                      │                        
-f1223f|                ▙▖  ▗▟  │  Go to WhatsApp                                                      │                        
-f11752|                ▛▘  ▝▜ D│  Go to Local                                                         │                        
-2c2dd3|    ▛▘  ▝▜        DC   M│  Go to Discord                                                       │                        
-de9674|      L         ▙▖  ▗▟  │  Settings                                                          , │                        
-393fc5|    ▙▖  ▗▟      ▛▘  ▝▜ L│  Theme: Aurora dark                                                  │ 19:41                  
-5f8efd|    Local         L    H│  Theme: Aurora light ✓                                               │                        
-0dfc54|    5 new       ▙▖  ▗▟  │  Theme: Ledger dark                                                  │                        
-8c71d2|                ▛▘  ▝▜ P│  Theme: Ledger light                                                 │                        
-b54acb|    ▛▘  ▝▜        PN   F│  Theme: Frame dark                                                   │                        
-f4fa59|      D         ▙▖  ▗▟  │  Theme: Frame light                                                  │                        
-e1a49f|    ▙▖  ▗▟      ▛▘  ▝▜ B│  Penguin: Pebble ✓                                                   │                        
-822bd2|   Discord        BC   Y│  Penguin: Ziggy                                                      │                        
-170552|                ▙▖  ▗▟  │  Penguin: Bloc                                                       │                        
-e0dc41|                ▛▘  ▝▜ F│                                                                      │                        
-bd117e|                  F4   B│ 29 entries   enter chooses   esc closes                              │                        
-60efa7|                ▙▖  ▗▟  ╰──────────────────────────────────────────────────────────────────────╯▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-118b2a|                                                        Write a message                                                 
-b19fdc|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  
+048aaf|  ZetaChat  7 unread                                                     ● Telegram   ● WhatsApp   ● Local   ○ Discord  
+adbd94|▌   ▛▘  ▝▜      Inbox          All  Unread  Groups    ▘WT▝ Weekend trek                                  WhatsApp ▘W ▝  
+c3e1be|▌     I                 ╭─ Commands ───────────────────────────────────────────────────────────╮                  ▖  ▗  
+f8d90f|▌   ▙▖  ▗▟    ▌ ▛▘  ▝▜ W│  What do you want to do? Or type a chat's name                       │                        
+267ea7|▌   Inbox     ▌   WT   T│ ──────────────────────────────────────────────────────────────────── │                        
+a66a11|▌   7 new     ▌ ▙▖  ▗▟  │› Search messages                                              ctrl+f │oop  18:51              
+f94d6e|▌               ▛▘  ▝▜ A│  Show the profile photo                                              │                        
+f83637|    ▛▘  ▝▜        AR   A│  Attach a file                                                ctrl+o │                        
+89a7ce|      T         ▙▖  ▗▟  │  Insert an emoji                                              ctrl+t │                        
+c09ca6|    ▙▖  ▗▟      ▛▘  ▝▜ M│  Record a voice message                                       ctrl+r │and coffee  18:58 ✓✓    
+c5cbc8|   Telegram       M    Y│  Mute this chat                                                      │                        
+3da09b|    2 new       ▙▖  ▗▟  │  Pin this chat                                                       │                        
+32850b|                ▛▘  ▝▜ N│  Archive this chat                                                   │                        
+85a7ee|    ▛▘  ▝▜        NR   L│  Show chats: Unread                                                  │                        
+5c2b02|      W         ▙▖  ▗▟  │  Show chats: Groups                                                  │──────────────────────  
+1baa5b|    ▙▖  ▗▟      ▛▘  ▝▜ D│  Go to Inbox                                                         │                        
+cc51ce|   WhatsApp       DK   Y│  Go to Telegram                                                      │                        
+438a45|                ▙▖  ▗▟  │  Go to WhatsApp                                                      │                        
+e5def3|                ▛▘  ▝▜ D│  Go to Local                                                         │                        
+12f32a|    ▛▘  ▝▜        DC   M│  Go to Discord                                                       │                        
+504490|      L         ▙▖  ▗▟  │  Settings                                                          , │                        
+1355dc|    ▙▖  ▗▟      ▛▘  ▝▜ L│  Theme: Aurora dark                                                  │ 19:41                  
+4c40af|    Local         L    H│  Theme: Aurora light ✓                                               │                        
+2682a9|    5 new       ▙▖  ▗▟  │  Theme: Ledger dark                                                  │                        
+3c7d4b|                ▛▘  ▝▜ P│  Theme: Ledger light                                                 │                        
+05ab73|    ▛▘  ▝▜        PN   F│  Theme: Frame dark                                                   │                        
+b33087|      D         ▙▖  ▗▟  │  Theme: Frame light                                                  │                        
+b180e2|    ▙▖  ▗▟      ▛▘  ▝▜ B│  Penguin: Pebble ✓                                                   │          Leo is nearby 
+58ce04|   Discord        BC   Y│  Penguin: Ziggy                                                      │              ▀▀▀▀▀▀▀   
+728573|                ▙▖  ▗▟  │  Penguin: Bloc                                                       │              ▀▀▀▀▀▀▀   
+13d347|                ▛▘  ▝▜ F│                                                                      │             ▀▀▀▀▀▀▀▀▀  
+c4a889|                  F4   B│ 29 entries   enter chooses   esc closes                              │             ▀▀▀▀▀▀▀▀▀  
+c3ab8e|                ▙▖  ▗▟  ╰──────────────────────────────────────────────────────────────────────╯▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄
+e8c804|                                                        Write a message                                                 
+4cc92e|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

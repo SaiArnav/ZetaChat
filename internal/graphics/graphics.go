@@ -126,6 +126,12 @@ type Screen struct {
 	last  int
 	drop  string // tells the terminal to forget pictures
 
+	// With a writer of its own (Start), Write only leaves work here.
+	beside bool
+	queue  []job
+	wake   *sync.Cond // the queue or busy has changed
+	busy   bool       // the terminal is being written to
+
 	frame  int      // number of the newest frame
 	next   Frame    // the newest frame
 	scene  string   // of what is on the glass
@@ -134,7 +140,9 @@ type Screen struct {
 }
 
 func New(out io.Writer, p Protocol, cellW, cellH int) *Screen {
-	return &Screen{Proto: p, cellW: cellW, cellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
+	s := &Screen{Proto: p, cellW: cellW, cellH: cellH, out: out, byKey: map[string]*picture{}, byID: map[int]*picture{}, limit: 64 << 20, last: 4000}
+	s.wake = sync.NewCond(&s.mu)
+	return s
 }
 
 // Forget drops the pictures whose key starts like this.

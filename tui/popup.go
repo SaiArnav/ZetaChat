@@ -182,12 +182,7 @@ func (m *Model) drawPopup(c *Canvas) {
 	} else if box.Y > 3 {
 		box.Y = 3
 	}
-	if p.low {
-		c.zone(c.all(), "shut", 0)
-	} else {
-		c.dim(c.all(), t.Bg, .55)
-		c.zone(c.all(), "shut", 0)
-	}
+	c.zone(c.all(), "shut", 0)
 	c.fill(box, t.Raised)
 	c.box(box, Style{FG: t.Accent, BG: t.Raised}, p.title, Style{FG: t.accentText(), BG: t.Raised, Bold: true})
 	c.zone(box, "popup", 0)

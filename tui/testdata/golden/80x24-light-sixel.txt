@@ -49,27 +49,27 @@ ad4076|▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄�
 fe5a87|    Write a message                                                             
 8c6db0|  enter send   alt+enter new line   up messages   ctrl+o file                   
 == commands
-2f416f| ‹ Back   ZetaChat  7 unread                        ● tg   ● wa   ● lan   ○ dc  
-e32032|  ▘WT▝ Weekend trek                                              WhatsApp ▘W ▝  
-300ed6|  ▖ ╭─ Commands ───────────────────────────────────────────────────────────╮ ▗  
-fc599f|    │  What do you want to do? Or type a chat's name                       │   │
-aaa1e4|    │ ──────────────────────────────────────────────────────────────────── │   │
-09191d|    │› Search messages                                              ctrl+f │   │
-b81e53|    │  Show the profile photo                                              │   │
-d4a3aa|▘T ▝│  Attach a file                                                ctrl+o │   ┃
-497ae0|▖  ▗│  Insert an emoji                                              ctrl+t │   ┃
-2fd207|    │  Record a voice message                                       ctrl+r │   ┃
-22e912| ───│  Mute this chat                                                      │── ┃
-2bff13|▘T ▝│  Pin this chat                                                       │   ┃
-4e5e45|▖  ▗│  Archive this chat                                                   │   ┃
-9ecdbf|    │  Show chats: Unread                                                  │   ┃
-9ecdbf|    │  Show chats: Groups                                                  │   ┃
-5f5587|    │  Go to Inbox                                                         │   ┃
-47a226|▘M ▝│  Go to Telegram                                                      │   ┃
-46bf9c|▖  ▗│  Go to WhatsApp                                                      │   ┃
-5f5587|    │  Go to Local                                                         │   ┃
-1740f7|▘T ▝│                                                                      │   ┃
-1124c0|▖  ▗│ 29 entries   enter chooses   esc closes                              │   ┃
-604572|▄▄▄▄╰──────────────────────────────────────────────────────────────────────╯▄▄▄▄
-528991|    Write a message                                                             
-2d1a74|  enter send   alt+enter new line   up messages   ctrl+o file                   
+a7de76| ‹ Back   ZetaChat  7 unread                        ● tg   ● wa   ● lan   ○ dc  
+1fceaf|  ▘WT▝ Weekend trek                                              WhatsApp ▘W ▝  
+a2878f|  ▖ ╭─ Commands ───────────────────────────────────────────────────────────╮ ▗  
+527a23|    │  What do you want to do? Or type a chat's name                       │   │
+604e87|    │ ──────────────────────────────────────────────────────────────────── │   │
+cbd093|    │› Search messages                                              ctrl+f │   │
+202233|    │  Show the profile photo                                              │   │
+25c229|▘T ▝│  Attach a file                                                ctrl+o │   ┃
+cc4158|▖  ▗│  Insert an emoji                                              ctrl+t │   ┃
+b6f2f4|    │  Record a voice message                                       ctrl+r │   ┃
+89c2a1| ───│  Mute this chat                                                      │── ┃
+ea7d1b|▘T ▝│  Pin this chat                                                       │   ┃
+6326f2|▖  ▗│  Archive this chat                                                   │   ┃
+aa0998|    │  Show chats: Unread                                                  │   ┃
+aa0998|    │  Show chats: Groups                                                  │   ┃
+d6e9f6|    │  Go to Inbox                                                         │   ┃
+bd54ed|▘M ▝│  Go to Telegram                                                      │   ┃
+95d1be|▖  ▗│  Go to WhatsApp                                                      │   ┃
+d6e9f6|    │  Go to Local                                                         │   ┃
+333ff6|▘T ▝│                                                                      │   ┃
+81fe4d|▖  ▗│ 29 entries   enter chooses   esc closes                              │   ┃
+df14a6|▄▄▄▄╰──────────────────────────────────────────────────────────────────────╯▄▄▄▄
+fe5a87|    Write a message                                                             
+8c6db0|  enter send   alt+enter new line   up messages   ctrl+o file                   

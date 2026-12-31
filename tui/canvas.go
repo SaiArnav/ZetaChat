@@ -11,6 +11,8 @@ import (
 	"github.com/clipperhouse/uax29/v2/graphemes"
 	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
+
+	"github.com/SaiArnav/ZetaChat/internal/graphics"
 )
 
 // Color is 0 for "inherit", otherwise 0x1RRGGBB.
@@ -102,6 +104,7 @@ type Canvas struct {
 	pics  []placed
 	pane  string  // what is being drawn now
 	made  *loader // makes the badges, nil = only blocks
+	cuts  []int   // columns where rows may be cut into parts, see graphics.Seg
 }
 
 func newCanvas(w, h int, bg Color) *Canvas {
@@ -167,21 +170,6 @@ func (c *Canvas) fill(r Rect, bg Color) {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.put(x, y, " ", 1, Style{BG: bg})
-		}
-	}
-}
-
-// tint recolours the background and keeps what is drawn (selection, hover).
-func (c *Canvas) dim(r Rect, to Color, t float64) {
-	r = r.cross(c.clip)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			p := &c.cells[y*c.W+x]
-			p.pic = 0
-			p.st.BG = mix(p.st.BG, to, t)
-			if p.st.FG != 0 {
-				p.st.FG = mix(p.st.FG, to, t)
-			}
 		}
 	}
 }
@@ -427,35 +415,58 @@ func (c *Canvas) encode(p termenv.Profile) string {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
-		var cur Style
-		first, jump := true, false
-		for x := 0; x < c.W; x++ {
-			cl := &c.cells[y*c.W+x]
-			if cl.s == "" {
+		from := 0
+		for _, x := range c.cuts {
+			if x <= from || x >= c.W {
 				continue
 			}
-			if jump {
-				// Terminals disagree about the width of some emoji. An
-				// absolute column keeps the rest of the row in place.
-				b.WriteString("\x1b[" + strconv.Itoa(x+1) + "G")
-				jump = false
+			if q := &c.cells[y*c.W+x]; q.s == "" || q.pic != 0 && q.pic == c.cells[y*c.W+x-1].pic {
+				continue // a wide character or a picture goes across
 			}
-			if first || cl.st != cur {
-				writeSGR(&b, cl.st, p)
-				cur, first = cl.st, false
-			}
-			if r, _ := utf8.DecodeRuneInString(cl.s); cl.wide || len(cl.s) > 4 || r >= 0x2600 {
-				jump = true
-				if cl.wide { // where it is drawn narrower, the old text would stay beside it
-					b.WriteString("  \x1b[" + strconv.Itoa(x+1) + "G")
-				}
-			}
-			b.WriteString(cl.s)
+			c.part(&b, y, from, x, p)
+			from = x
 		}
-		b.WriteString("\x1b[0m")
-		b.WriteString(c.strips(y))
+		c.part(&b, y, from, c.W, p)
 	}
 	return b.String()
+}
+
+// part writes the columns from to to of row y, and the pictures on them.
+func (c *Canvas) part(b *strings.Builder, y, from, to int, p termenv.Profile) {
+	if len(c.cuts) > 0 {
+		b.WriteString(graphics.Seg(from))
+	}
+	c.run(b, y, from, to, p)
+	c.strips(b, y, from, to, p)
+}
+
+func (c *Canvas) run(b *strings.Builder, y, from, to int, p termenv.Profile) {
+	var cur Style
+	first, jump := true, false
+	for x := from; x < to; x++ {
+		cl := &c.cells[y*c.W+x]
+		if cl.s == "" {
+			continue
+		}
+		if jump {
+			// Terminals disagree about the width of some emoji. An
+			// absolute column keeps the rest of the row in place.
+			b.WriteString("\x1b[" + strconv.Itoa(x+1) + "G")
+			jump = false
+		}
+		if first || cl.st != cur {
+			writeSGR(b, cl.st, p)
+			cur, first = cl.st, false
+		}
+		if r, _ := utf8.DecodeRuneInString(cl.s); cl.wide || len(cl.s) > 4 || r >= 0x2600 {
+			jump = true
+			if cl.wide { // where it is drawn narrower, the old text would stay beside it
+				b.WriteString("  \x1b[" + strconv.Itoa(x+1) + "G")
+			}
+		}
+		b.WriteString(cl.s)
+	}
+	b.WriteString("\x1b[0m")
 }
 
 func writeSGR(b *strings.Builder, s Style, p termenv.Profile) {

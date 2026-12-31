@@ -209,6 +209,9 @@ func (t *Term) csi(par string, end byte) {
 			from = 0
 		}
 		copy(t.Cells[t.y][from:to], blank(to-from))
+	case 'X':
+		to := min(t.W, t.x+num(p[0], 1))
+		copy(t.Cells[t.y][t.x:to], blank(to-t.x))
 	case 'J':
 		from := 0
 		if par != "2" {

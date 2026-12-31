@@ -2,7 +2,27 @@
 
 All work goes straight to `main`: small commits, tests first, no force-push, no pull request.
 
-## Phase of 2026-12-31: stuck picture, round logos, hard testing (current)
+## One layout, the cursed theme, a crab, settings like on a phone (current)
+
+Design: `docs/superpowers/specs/2026-12-31-one-layout-cursed-theme-design.md`.
+Labels as below. The next open box is where to go on.
+
+- [x] The app stopped while the theme changed, the screen half old and half
+  new. Tested with fakes: a terminal that stops reading blocked `Screen.Write`,
+  and with it every key. Now the Screen has a writer of its own (`Start`), only
+  the newest frame is drawn, and only the panes of a row that changed are sent.
+  Writes over half a second are in the log (`pictures: the terminal took`).
+- [x] Pictures beside settings and other popups stay sharp; nothing fades.
+- [ ] One layout for all themes, a test that nothing moves
+- [ ] Chats and details close and open, a larger message box
+- [ ] Small round signs in place of `wa tg lan dc`
+- [ ] The crab in place of the penguins
+- [ ] The ZetaChat mark (preview to the owner first)
+- [ ] The Sukuna theme
+- [ ] Settings in sections; name, about, photo and privacy at the services
+- [ ] Look at every screen in every theme, long random test, review of the diff
+
+## Phase of 2026-12-31: stuck picture, round logos, hard testing
 
 Labels: Verified live = seen with a real account; Tested with fakes = tests
 and a real terminal with pretend services; Known broken.

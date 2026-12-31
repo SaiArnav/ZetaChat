@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
+	"github.com/SaiArnav/ZetaChat/internal/vt"
 )
 
 // photo writes a picture with fine detail, so that a preview made from
@@ -99,22 +101,84 @@ func TestViewerSendsRealPictureAndErasesIt(t *testing.T) {
 	}
 }
 
-func TestPopupOverPictureHidesOnlyThoseRows(t *testing.T) {
-	c := newCanvas(40, 10, rgb(0))
-	s := graphics.New(&bytes.Buffer{}, graphics.Sixel, 10, 20)
-	_ = s.Prepare("p", image.NewRGBA(image.Rect(0, 0, 50, 50)), 20, 8)
-	c.place(s, "p", Rect{2, 1, 20, 8}, nil)
-	c.fill(Rect{5, 3, 4, 2}, rgb(0x112233))
-	rows := strings.Split(c.encode(0), "\n")
-	for y, r := range rows {
-		want := y >= 1 && y < 9 && y != 3 && y != 4
-		if strings.Contains(r, "\x1b_Z") != want {
-			t.Errorf("row %d: picture %v", y, !want)
+// The owner's report: with settings open, the pictures and logos beside the box
+// were blurred. They were drawn as blocks, faded towards the background.
+func TestAPopupLeavesThePicturesBesideItSharp(t *testing.T) {
+	for _, proto := range []graphics.Protocol{graphics.Sixel, graphics.Kitty} {
+		g := newGlass(t, proto, 150, 45)
+		g.m.plats[wa] = &faces{Adapter: g.demo[wa], ver: map[string]string{"mum": "1", "trek": "2", "priya": "3"}, calls: map[string]int{}}
+		g.m.pet.on = false // it moves
+		g.open(wa, "trek")
+		still := func() {
+			g.wait("pictures", func() bool { g.show(); return g.m.pics.idle() && g.m.faces.idle() && g.m.photos.idle() })
+		}
+		still()
+		before := g.m.draw()
+		g.show()
+		for _, open := range []func(){func() { g.run(g.m.openSettings()) }, func() { g.run(g.m.openAbout()) }, func() { g.keys("ctrl+k") }} {
+			open()
+			still()
+			g.check("a popup over the chat")
+			now := g.m.draw()
+			box := Rect{}
+			for _, z := range now.zones {
+				if z.ID == "popup" {
+					box = z.Rect
+				}
+			}
+			if box.W == 0 {
+				t.Fatal("no popup")
+			}
+			for y := 1; y < now.H-1; y++ {
+				for x := range now.W {
+					if box.in(x, y) {
+						if g.term.Cells[y][x].Pic != "" && now.at(x, y).pic == 0 {
+							t.Fatalf("a picture shines through the popup at %d,%d", x, y)
+						}
+						continue
+					}
+					a, b := before.at(x, y), now.at(x, y)
+					if a.st != b.st || a.pic != b.pic {
+						t.Fatalf("%v: %d,%d beside the popup has changed: %v %v", proto, x, y, a, b)
+					}
+					if (b.pic != 0) != (g.term.Cells[y][x].Pic != "") {
+						t.Fatalf("%v: the picture at %d,%d is not sharp any more", proto, x, y)
+					}
+				}
+			}
+			g.keys("esc")
+			still()
 		}
 	}
-	c.dim(c.all(), rgb(0), .5)
-	if strings.Contains(c.encode(0), "\x1b_Z") {
-		t.Error("a dimmed picture shines through")
+}
+
+func TestWhatCoversAPictureIsDrawnOverIt(t *testing.T) {
+	for _, proto := range []graphics.Protocol{graphics.Sixel, graphics.Kitty, graphics.ITerm2} {
+		var out bytes.Buffer
+		s := graphics.New(&out, proto, 10, 20)
+		im := image.NewRGBA(image.Rect(0, 0, 50, 50))
+		draw.Draw(im, im.Rect, image.White, image.Point{}, draw.Src)
+		_ = s.Prepare("p", im, 20, 8)
+		c := newCanvas(40, 10, rgb(0))
+		c.pane = "x"
+		c.place(s, "p", Rect{2, 1, 20, 8}, nil)
+		c.fill(Rect{5, 3, 4, 2}, rgb(0x112233))
+		c.text(5, 3, "漢ab", fg(rgb(0xffffff)))
+		c.fill(Rect{0, 6, 40, 1}, rgb(0x112233)) // all of it
+		_, _ = s.Write([]byte(s.Show(graphics.Frame{W: 40, H: 10, Rows: strings.Split(c.encode(0), "\n")})))
+		v := vt.New(40, 10)
+		_, _ = v.Write(out.Bytes())
+		for y := range 10 {
+			for x := range 40 {
+				want := x >= 2 && x < 22 && y >= 1 && y < 9 && y != 6 && !(x >= 5 && x < 9 && (y == 3 || y == 4))
+				if got := v.Cells[y][x].Pic != ""; got != want {
+					t.Fatalf("%v: picture at %d,%d: %v", proto, x, y, got)
+				}
+			}
+		}
+		if !strings.Contains(v.Text()[3], "漢ab") {
+			t.Errorf("%v: %q", proto, v.Text()[3])
+		}
 	}
 }
 

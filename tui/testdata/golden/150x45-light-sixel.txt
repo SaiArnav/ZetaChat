@@ -91,48 +91,48 @@ c5cefe|                ▛▘  ▝▜ Uncle Ben tg            Thu  ▄▄▄▄�
 dc941a|                  UB   Voice message                    Write a message                                                                               
 798e20|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
 == commands
-fc4c39|  ZetaChat  7 unread                                                                                   ● Telegram   ● WhatsApp   ● Local   ○ Discord  
-5f2d21|▌   ▛▘  ▝▜      Inbox          All  Unread  Groups    ▘WT▝ Weekend trek                            WhatsApp ▘W ▝                                      
-c40956|▌     I                                               ▖  ▗ 6 members                                        ▖  ▗      ▛▀▘    ▝▀▜                      
-06c934|▌   ▙▖  ▗▟    ▌ ▛▘  ▝▜ Weekend trek wa ╭─ Commands ───────────────────────────────────────────────────────────╮      ▘          ▝       ▀▘▗▖▝▀        
-0b7821|▌   Inbox     ▌   WT   Tomas: train lea│  What do you want to do? Or type a chat's name                       │     ▘  ▖ ▄ ▖▄▄▄▖ ▝     ▘▗ ▀  ▖▝       
-0f6e6f|▌   7 new     ▌ ▙▖  ▗▟                 │ ──────────────────────────────────────────────────────────────────── │        ▜▐▐▄▘ ▐         ▖  ▙▄ ▘▗       
-de1035|▌               ▛▘  ▝▜ Asha Raman tg   │› Search messages                                              ctrl+f │     ▖  ▝▘ ▀  ▀   ▗      ▟▖  ▗▄        
-ae3022|    ▛▘  ▝▜        AR   Also, dinner on │  Show the profile photo                                              │      ▖          ▗      WhatsApp       
-0732af|      T         ▙▖  ▗▟                 │  Attach a file                                                ctrl+o │       ▙▄▖    ▗▄▟                      
-a6a0c3|    ▙▖  ▗▟      ▛▘  ▝▜ Mum wa          │  Insert an emoji                                              ctrl+t │                                       
-e29baf|   Telegram       M    You: Photo      │  Record a voice message                                       ctrl+r │     Weekend trek                      
-e2e96d|    2 new       ▙▖  ▗▟                 │  Mute this chat                                                      │                                       
-45bc30|                ▛▘  ▝▜ Nearby room lan │  Pin this chat                                                       │                                       
-bd1406|    ▛▘  ▝▜        NR   Leo: anyone got │  Archive this chat                                                   │     Saturday, ridge loop. Meet at     
-f62f00|      W         ▙▖  ▗▟                 │  Show chats: Unread                                                  │─    platform 4 at 7:20.               
-28eb90|    ▙▖  ▗▟      ▛▘  ▝▜ Dev Kapoor tg   │  Show chats: Groups                                                  │                                       
-c80900|   WhatsApp       DK   You: Sent you th│  Go to Inbox                                                         │     6 members                         
-cc8bc7|                ▙▖  ▗▟                 │  Go to Telegram                                                      │        You                            
-9794b9|                ▛▘  ▝▜ Design crit tg m│  Go to WhatsApp                                                      │        Mina                    owner  
-ab91f0|    ▛▘  ▝▜        DC   Mina: Voice mess│  Go to Local                                                         │        Tomas                   admin  
-dc0f1f|      L         ▙▖  ▗▟                 │  Go to Discord                                                       │        Asha                           
-a5a179|    ▙▖  ▗▟      ▛▘  ▝▜ Leo lan         │  Settings                                                          , │        Priya                          
-a5ecb3|    Local         L    Heading out, bac│  Theme: Aurora dark                                                  │        Dev                            
-627fc5|    5 new       ▙▖  ▗▟                 │  Theme: Aurora light ✓                                               │                                       
-93a04e|                ▛▘  ▝▜ Priya N wa      │  Theme: Ledger dark                                                  │                                       
-06b6c9|    ▛▘  ▝▜        PN   File: lease-fina│  Theme: Ledger light                                                 │                                       
-e65e85|      D         ▙▖  ▗▟                 │  Theme: Frame dark                                                   │                                       
-4868a2|    ▙▖  ▗▟      ▛▘  ▝▜ Book club wa mut│  Theme: Frame light                                                  │                                       
-64fb1c|   Discord        BC   You: chapter 9 b│  Penguin: Pebble ✓                                                   │                                       
-40f2e5|                ▙▖  ▗▟                 │  Penguin: Ziggy                                                      │                                       
-123003|                ▛▘  ▝▜ Flat 4B tg      │  Penguin: Bloc                                                       │                                       
-e5fce3|                  F4   Boiler is fixed │  All keys                                                          ? │                                       
-40f2e5|                ▙▖  ▗▟                 │  About ZetaChat                                                      │                                       
-f275d2|                ▛▘  ▝▜ Sam Ortiz tg    │  Home screen                                                  ctrl+g │                                       
-3acb44|                  SO   You: Thank you! │  Quit                                                         ctrl+c │                                       
-1397db|                ▙▖  ▗▟                 │                                                                      │                                       
-35e117|                ▛▘  ▝▜ Hostel Lena wa  │ enter chooses   esc closes                                           │                                       
-aba5b2|                  HL   Two beds are fre╰──────────────────────────────────────────────────────────────────────╯                                       
-e41807|                ▙▖  ▗▟                                                                                                                                
-486936|                ▛▘  ▝▜ Climbing wa muted       Fri                                                                                                    
-93187e|                  C    Mina: Tuesday at 7?                                                                                                            
-79dc06|                ▙▖  ▗▟                                                                                                                                
-37dedc|                ▛▘  ▝▜ Uncle Ben tg            Thu  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄                                    
-5a636a|                  UB   Voice message                    Write a message                                                                               
-7e7840|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
+1b4b18|  ZetaChat  7 unread                                                                                   ● Telegram   ● WhatsApp   ● Local   ○ Discord  
+cfd85e|▌   ▛▘  ▝▜      Inbox          All  Unread  Groups    ▘WT▝ Weekend trek                            WhatsApp ▘W ▝                                      
+c62a10|▌     I                                               ▖  ▗ 6 members                                        ▖  ▗      ▛▀▘    ▝▀▜                      
+13ecf2|▌   ▙▖  ▗▟    ▌ ▛▘  ▝▜ Weekend trek wa ╭─ Commands ───────────────────────────────────────────────────────────╮      ▘          ▝       ▀▘▗▖▝▀        
+8172ee|▌   Inbox     ▌   WT   Tomas: train lea│  What do you want to do? Or type a chat's name                       │     ▘  ▖ ▄ ▖▄▄▄▖ ▝     ▘▗ ▀  ▖▝       
+b61df3|▌   7 new     ▌ ▙▖  ▗▟                 │ ──────────────────────────────────────────────────────────────────── │        ▜▐▐▄▘ ▐         ▖  ▙▄ ▘▗       
+3389b8|▌               ▛▘  ▝▜ Asha Raman tg   │› Search messages                                              ctrl+f │     ▖  ▝▘ ▀  ▀   ▗      ▟▖  ▗▄        
+a809e7|    ▛▘  ▝▜        AR   Also, dinner on │  Show the profile photo                                              │      ▖          ▗      WhatsApp       
+61afd9|      T         ▙▖  ▗▟                 │  Attach a file                                                ctrl+o │       ▙▄▖    ▗▄▟                      
+601f75|    ▙▖  ▗▟      ▛▘  ▝▜ Mum wa          │  Insert an emoji                                              ctrl+t │                                       
+4734f0|   Telegram       M    You: Photo      │  Record a voice message                                       ctrl+r │     Weekend trek                      
+bd3804|    2 new       ▙▖  ▗▟                 │  Mute this chat                                                      │                                       
+60de74|                ▛▘  ▝▜ Nearby room lan │  Pin this chat                                                       │                                       
+54033c|    ▛▘  ▝▜        NR   Leo: anyone got │  Archive this chat                                                   │     Saturday, ridge loop. Meet at     
+e58f45|      W         ▙▖  ▗▟                 │  Show chats: Unread                                                  │─    platform 4 at 7:20.               
+c28250|    ▙▖  ▗▟      ▛▘  ▝▜ Dev Kapoor tg   │  Show chats: Groups                                                  │                                       
+a542e2|   WhatsApp       DK   You: Sent you th│  Go to Inbox                                                         │     6 members                         
+367e12|                ▙▖  ▗▟                 │  Go to Telegram                                                      │        You                            
+9ff8a8|                ▛▘  ▝▜ Design crit tg m│  Go to WhatsApp                                                      │        Mina                    owner  
+6ef010|    ▛▘  ▝▜        DC   Mina: Voice mess│  Go to Local                                                         │        Tomas                   admin  
+297461|      L         ▙▖  ▗▟                 │  Go to Discord                                                       │        Asha                           
+875baf|    ▙▖  ▗▟      ▛▘  ▝▜ Leo lan         │  Settings                                                          , │        Priya                          
+b7a5af|    Local         L    Heading out, bac│  Theme: Aurora dark                                                  │        Dev                            
+b40331|    5 new       ▙▖  ▗▟                 │  Theme: Aurora light ✓                                               │                                       
+9d0e95|                ▛▘  ▝▜ Priya N wa      │  Theme: Ledger dark                                                  │                                       
+14f67e|    ▛▘  ▝▜        PN   File: lease-fina│  Theme: Ledger light                                                 │                                       
+21554d|      D         ▙▖  ▗▟                 │  Theme: Frame dark                                                   │                                       
+57eec0|    ▙▖  ▗▟      ▛▘  ▝▜ Book club wa mut│  Theme: Frame light                                                  │                                       
+577346|   Discord        BC   You: chapter 9 b│  Penguin: Pebble ✓                                                   │                                       
+a60e6a|                ▙▖  ▗▟                 │  Penguin: Ziggy                                                      │                                       
+85643d|                ▛▘  ▝▜ Flat 4B tg      │  Penguin: Bloc                                                       │                                       
+72ac1b|                  F4   Boiler is fixed │  All keys                                                          ? │                                       
+a60e6a|                ▙▖  ▗▟                 │  About ZetaChat                                                      │                                       
+c23d5d|                ▛▘  ▝▜ Sam Ortiz tg    │  Home screen                                                  ctrl+g │                                       
+3d6898|                  SO   You: Thank you! │  Quit                                                         ctrl+c │                                       
+bda173|                ▙▖  ▗▟                 │                                                                      │                                       
+0043e6|                ▛▘  ▝▜ Hostel Lena wa  │ enter chooses   esc closes                                           │                                       
+2907aa|                  HL   Two beds are fre╰──────────────────────────────────────────────────────────────────────╯by                                     
+2550db|                ▙▖  ▗▟                                                                                  ▀▀▀▀▀▀▀                                       
+56b02b|                ▛▘  ▝▜ Climbing wa muted       Fri                                                      ▀▀▀▀▀▀▀                                       
+ac0eb1|                  C    Mina: Tuesday at 7?                                                             ▀▀▀▀▀▀▀▀▀                                      
+1fb796|                ▙▖  ▗▟                                                                                 ▀▀▀▀▀▀▀▀▀                                      
+c5cefe|                ▛▘  ▝▜ Uncle Ben tg            Thu  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▀▄▀▀▄▄▄▄                                    
+dc941a|                  UB   Voice message                    Write a message                                                                               
+798e20|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
