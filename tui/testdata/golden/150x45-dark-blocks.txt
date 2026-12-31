@@ -1,138 +1,138 @@
 == home
-2e2110|  ZetaChat  10 unread                                                                         ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
-eaa245|                                                                                                                                                      
-f5bdfd|   ▗▄▄▄▗▄▖▄▄▖                                                                                                                                         
-9e61d8|   ▝▀▀▀▀▌▟▄▛▘   Good evening, Nila                                                                                                                    
-029421|     ▗▖▝▖▝▘     10 unread in 3 chats.                                                                                                                 
-353d2a|   ▗▟▀▛▐▄▄▄▄▖                                                                                                                                         
-4c5e1c|   ▝▀▀▝▀▀▀▀▀▘                                                                                                                                         
-eaa245|                                                                                                                                                      
-9f3563|   ▌                                                                                                                                                  
-979e6c|   ▌   ▄▟    ▙▄            1        ▄▟    ▙▄            2        ▄▟    ▙▄            3        ▄▟    ▙▄            4        ▄▟    ▙▄            5      
-0157e2|   ▌ ▗ ▗▄▄▄▄▄▄▖ ▖                 ▗      ▗▄  ▖                 ▗  ▗▄  ▙▄  ▖                 ▗    ▗▖    ▖                 ▗   ▖  ▗   ▖                 
-354d75|   ▌ ▟ ▗▞▀▜▛▀▚▖ ▙  10             ▟ ▗▄▄▟▛ ▛  ▙  2              ▟ ▗ ▖▝   ▌ ▙  3              ▟ ▗▛▀▀▀▀▜▖ ▙  5              ▟ ▗ ▀▜▛▀ ▖ ▙                 
-c1ef98|   ▌ ▜ ▐  ▄▄  ▌ ▛  unread         ▜  ▝▀▙  ▌  ▛  unread         ▜ ▝  ▄▖▀▜▌ ▛  unread         ▜   ▛▀▀▜   ▛  unread         ▜ ▐ ▄▟▙▄ ▌ ▛                 
-1a7759|   ▌ ▝ ▝▀▀▀▀▀▀▘ ▘                 ▝   ▝▘ ▀   ▘                 ▝ ▐▛▀▀▀▀▘  ▘                 ▝    ▀▀    ▘                 ▝  ▝▘  ▝▘  ▘                 
-878c8f|   ▌   ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                   
-9f3563|   ▌                                                                                                                                                  
-941225|   ▌ Inbox                        Telegram                     WhatsApp                     Local                        Discord                      
-c43f54|   ▌ 3 chats have news            Connected as Nila            Connected as Nila            2 people nearby              Not set up. Needs a bot      
-9f3563|   ▌                                                                                                                                                  
-9f3563|   ▌                                                                                                                                                  
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-ca8e24|   Pick up where you left off                                                                                                                         
-eaa245|                                                                                                                                                      
-830a1e|   ▟WT▙ W▌ Weekend trek                     19:42  ▟AR▙ T▌ Asha Raman                       19:38  ▟M ▙ W▌ Mum                              18:55     
-59bcbd|   ▜  ▛ Tomas: train leaves 7:40                   ▜  ▛ Also, dinner on Thursday?                  ▜  ▛ You: Photo                                    
-eaa245|                                                                                                                                                      
-10200f|   ▟NR▙ L▌ Nearby room                      18:20  ▟DK▙ T▌ Dev Kapoor                       17:04  ▟DC▙ T▌ Design crit                      16:31     
-3903b2|   ▜  ▛ Leo: anyone got a charger?                 ▜  ▛ You: Sent you the draft                    ▜  ▛ Mina: Voice message                           
-eaa245|                                                                                                                                                      
-4f4bdb|   ▟L ▙ L▌ Leo                              14:40  ▟PN▙ W▌ Priya N                            Tue                                                     
-d1e5f3|   ▜  ▛ Heading out, back tonight                  ▜  ▛ File: lease-final.pdf                                                                         
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-eaa245|                                                                                                                                                      
-3c6d3c|                                                                                                                                        Leo is nearby 
-1746a3|                                                                                                                                          ▐▟▌▗▚▗▚▐▙▌  
-a06210|                                                                                                                                          ▗▟▀    ▄▙▖  
-ae6c39|                                                                                                                                          ▐▀▀▀▘▝▀▀▀▌  
-bd6092|                                                                                                                                           ▀ ▀  ▀ ▀   
-c41c60|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   q quit                                                                
+49824e|  ZetaChat  10 unread                                                                                                                                 
+c76f09|                                                                                                                                                      
+432689|   ▗▄▄▄▗▄▖▄▄▖                                                                                                                                         
+b2c988|   ▝▀▀▀▀▌▟▄▛▘   Good evening, Nila                                                                                                                    
+09ae97|     ▗▖▝▖▝▘     10 unread in 3 chats.                                                                                                                 
+85a70a|   ▗▟▀▛▐▄▄▄▄▖                                                                                                                                         
+5a3726|   ▝▀▀▝▀▀▀▀▀▘                                                                                                                                         
+c76f09|                                                                                                                                                      
+6fbfa9|   ▌                                                                                                                                                  
+a9b33d|   ▌   ▄▟    ▙▄            1        ▄▟    ▙▄            2        ▄▟    ▙▄            3        ▄▟    ▙▄            4        ▄▟    ▙▄            5      
+a924e2|   ▌ ▗ ▗▄▄▄▄▄▄▖ ▖                 ▗      ▗▄  ▖                 ▗  ▗▄  ▙▄  ▖                 ▗    ▗▖    ▖                 ▗   ▖  ▗   ▖                 
+4dbf4c|   ▌ ▟ ▗▞▀▜▛▀▚▖ ▙  10             ▟ ▗▄▄▟▛ ▛  ▙  2              ▟ ▗ ▖▝   ▌ ▙  3              ▟ ▗▛▀▀▀▀▜▖ ▙  5              ▟ ▗ ▀▜▛▀ ▖ ▙                 
+7ec8e7|   ▌ ▜ ▐  ▄▄  ▌ ▛  unread         ▜  ▝▀▙  ▌  ▛  unread         ▜ ▝  ▄▖▀▜▌ ▛  unread         ▜   ▛▀▀▜   ▛  unread         ▜ ▐ ▄▟▙▄ ▌ ▛                 
+c1b684|   ▌ ▝ ▝▀▀▀▀▀▀▘ ▘                 ▝   ▝▘ ▀   ▘                 ▝ ▐▛▀▀▀▀▘  ▘                 ▝    ▀▀    ▘                 ▝  ▝▘  ▝▘  ▘                 
+d13d70|   ▌   ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                     ▀▜    ▛▀                   
+6fbfa9|   ▌                                                                                                                                                  
+e0daa4|   ▌ Inbox                        Telegram                     WhatsApp                     Local                        Discord                      
+916b86|   ▌ 3 chats have news            Connected as Nila            Connected as Nila            2 people nearby              Not set up. Needs a bot      
+6fbfa9|   ▌                                                                                                                                                  
+6fbfa9|   ▌                                                                                                                                                  
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+003810|   Pick up where you left off                                                                                                                         
+c76f09|                                                                                                                                                      
+145ee4|   ▟WT▙ W▌ Weekend trek                     19:42  ▟AR▙ T▌ Asha Raman                       19:38  ▟M ▙ W▌ Mum                              18:55     
+d027fe|   ▜  ▛ Tomas: train leaves 7:40                   ▜  ▛ Also, dinner on Thursday?                  ▜  ▛ You: Photo                                    
+c76f09|                                                                                                                                                      
+8bd570|   ▟NR▙ L▌ Nearby room                      18:20  ▟DK▙ T▌ Dev Kapoor                       17:04  ▟DC▙ T▌ Design crit                      16:31     
+4949de|   ▜  ▛ Leo: anyone got a charger?                 ▜  ▛ You: Sent you the draft                    ▜  ▛ Mina: Voice message                           
+c76f09|                                                                                                                                                      
+43518e|   ▟L ▙ L▌ Leo                              14:40  ▟PN▙ W▌ Priya N                            Tue                                                     
+446083|   ▜  ▛ Heading out, back tonight                  ▜  ▛ File: lease-final.pdf                                                                         
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+c76f09|                                                                                                                                                      
+a82f0a|                                                                                                                                        Leo is nearby 
+d96ede|                                                                                                                                          ▐▟▌▗▚▗▚▐▙▌  
+1be988|                                                                                                                                          ▗▟▀    ▄▙▖  
+5eefe7|                                                                                                                                          ▐▀▀▀▘▝▀▀▀▌  
+75310f|                                                                                                                                           ▀ ▀  ▀ ▀   
+933a45|  1-5 open   arrows move   enter open   ctrl+k commands   , settings   ? keys   q quit                                                                
 == chat
-c4d3a3|  ZetaChat  7 unread                                                                          ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
-c38ee3|▌ ▗▟  ▙▖    Inbox        All  Unread  Groups    ▟WT▙ Weekend trek                                      W▌ WhatsApp                                    
-f4120a|▌   I                                           ▜  ▛ 6 members                                              hide »      ▗▄▟    ▙▄▖       ▄▟▗▖▙▄       
-02ff26|▌ ▝▜  ▛▘   ▌▗▟  ▙▖ Weekend trek        19:42                                  Today                                    ▟          ▙     ▟▗ ▀  ▖▙      
-b7cfea|▌ Inbox    ▌  WT   Tomas: train leaves 7:40    ▟M ▙  ▐ Mina                                                           ▟  ▖ ▄ ▖▄▄▄▖ ▙    ▜  ▙▄ ▘▛      
-43486d|▌ 7 new    ▌▝▜  W▌                             ▜  ▛  ▐ Route is up: www.example.org/ridge-loop  18:51                    ▜▐▐▄▘ ▐         ▀▜  ▛▀       
-69f338|▌           ▗▟  ▙▖ Asha Raman          19:38           ♥ 3                                                            ▜  ▝▘ ▀  ▀   ▛    WhatsApp      
-82c024|  ▗▟  ▙▖      AR   Also, dinner on Thur…  2          ▐ 12 km, mostly shade  18:51                                      ▜          ▛                   
-1165e8|    T       ▝▜  T▌                                                                                                      ▝▀▜    ▛▀▘                    
-89084d|  ▝▜  ▛▘    ▗▟  ▙▖ Mum                 18:55                         I can bring the stove and coffee  18:58 ✓✓                                       
-705bdb| Telegram     M    You: Photo                                                                                         Weekend trek                    
-6204d1|  2 new     ▝▜  W▌                             ▟T ▙  ▐ Tomas                                                                                          
-bf942b|            ▗▟  ▙▖ Nearby room         18:20   ▜  ▛  ▐ ▣ Photo  ridge.jpg                                                                             
-e03d99|  ▗▟  ▙▖      NR   Leo: anyone got a ch…  5          ▐   4032 x 3024, 2.3 MB  19:20                                   Saturday, ridge loop. Meet at   
-fca470|    W       ▝▜  L▌                              ──────────────────────── 3 new messages ─────────────────────────     platform 4 at 7:20.             
-5944fa|  ▝▜  ▛▘    ▗▟  ▙▖ Dev Kapoor          17:04   ▟T ▙  ▐ Tomas                                                                                          
-3a4a03| WhatsApp     DK   You: Sent you the draft     ▜  ▛  ▐ │ Nila                                                         6 members                       
-c9f42a|            ▝▜  T▌                                   ▐ │ I can bring the stove and coffee                             N▌ You                          
-668ee4|            ▗▟  ▙▖ Design crit muted   16:31         ▐ Then I am bringing cake      19:39                             M▌ Mina                  owner  
-8a76da|  ▗▟  ▙▖      DC   Mina: Voice message                                                                                T▌ Tomas                 admin  
-12fe5f|    L       ▝▜  T▌                             ▟M ▙  ▐ Mina                                                           A▌ Asha                         
-25cabb|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                 14:40   ▜  ▛  ▐ @Nila can you book the train seats?  19:41                     P▌ Priya                        
-f6364d|  Local       L    Heading out, back tonight                                                                          D▌ Dev                          
-3682a5|  5 new     ▝▜  L▌                             ▟T ▙  ▐ Tomas                                                                                          
-cc353e|            ▗▟  ▙▖ Priya N               Tue   ▜  ▛  ▐ train leaves 7:40  19:42                                                                       
-c029c0|  ▗▟  ▙▖      PN   File: lease-final.pdf                                                                                                              
-f2ef97|    D       ▝▜  W▌                                                                                                                                    
-59460d|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted       Mon                                                                                                          
-5d1a05| Discord      BC   You: chapter 9 by Friday                                                                                                           
-ba41e1|            ▝▜  W▌                                                                                                                                    
-926ba4|            ▗▟  ▙▖ Flat 4B               Sun                                                                                                          
-6153de|              F4   Boiler is fixed now                                                                                                                
-84db4e|            ▝▜  T▌                                                                                                                                    
-17a250|            ▗▟  ▙▖ Sam Ortiz             Sun                                                                                                          
-67e7db|              SO   You: Thank you!                                                                                                                    
-48f401|            ▝▜  T▌                                                                                   Leo is nearby                                    
-83ad1b|            ▗▟  ▙▖ Hostel Lena           Fri                                                            ▐▟▌▗▚▗▚▐▙▌                                    
-2d560c|              HL   Two beds are free                                                                    ▗▟▀    ▄▙▖                                    
-1f3670|            ▝▜  W▌                                                                                      ▐▀▀▀▘▝▀▀▀▌                                    
-7042dc|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
-49d6a6|              C    Mina: Tuesday at 7?            Write a message                                                                                     
-0dd262|            ▝▜  W▌                                                                                                                                    
-78efe6|                                                                                                                                                      
-498986|  « hide                                      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                  
-ec27a7|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
+ca050c|  ZetaChat  7 unread                                                                                                                                  
+aaf515|▌ ▗▟  ▙▖    Inbox        All  Unread  Groups    ▟WT▙ Weekend trek                                      W▌ WhatsApp                                    
+efc0d9|▌   I                                           ▜  ▛ 6 members                                              hide »      ▗▄▟    ▙▄▖                    
+5b61bf|▌ ▝▜  ▛▘   ▌▗▟  ▙▖ Weekend trek        19:42                                  Today                                    ▟          ▙                   
+5085bb|▌ Inbox    ▌  WT   Tomas: train leaves 7:40    ▟M ▙  ▐ Mina                                                           ▟  ▖ ▄ ▖▄▄▄▖ ▙                  
+e388c6|▌ 7 new    ▌▝▜  W▌                             ▜  ▛  ▐ Route is up: www.example.org/ridge-loop  18:51                    ▜▐▐▄▘ ▐                      
+3714d5|▌           ▗▟  ▙▖ Asha Raman          19:38           ♥ 3                                                            ▜  ▝▘ ▀  ▀   ▛                  
+38c1a5|  ▗▟  ▙▖      AR   Also, dinner on Thur…  2          ▐ 12 km, mostly shade  18:51                                      ▜          ▛                   
+9485a4|    T       ▝▜  T▌                                                                                                      ▝▀▜    ▛▀▘                    
+aea405|  ▝▜  ▛▘    ▗▟  ▙▖ Mum                 18:55                         I can bring the stove and coffee  18:58 ✓✓                                       
+3b4666| Telegram     M    You: Photo                                                                                         Weekend trek                    
+872867|  2 new     ▝▜  W▌                             ▟T ▙  ▐ Tomas                                                          W▌ WhatsApp                     
+b20342|            ▗▟  ▙▖ Nearby room         18:20   ▜  ▛  ▐ ▣ Photo  ridge.jpg                                                                             
+af9268|  ▗▟  ▙▖      NR   Leo: anyone got a ch…  5          ▐   4032 x 3024, 2.3 MB  19:20                                                                   
+5e3381|    W       ▝▜  L▌                              ──────────────────────── 3 new messages ─────────────────────────     Saturday, ridge loop. Meet at   
+6c4a49|  ▝▜  ▛▘    ▗▟  ▙▖ Dev Kapoor          17:04   ▟T ▙  ▐ Tomas                                                          platform 4 at 7:20.             
+f43050| WhatsApp     DK   You: Sent you the draft     ▜  ▛  ▐ │ Nila                                                                                         
+f0dc22|            ▝▜  T▌                                   ▐ │ I can bring the stove and coffee                             6 members                       
+6af664|            ▗▟  ▙▖ Design crit muted   16:31         ▐ Then I am bringing cake      19:39                             N▌ You                          
+e7689c|  ▗▟  ▙▖      DC   Mina: Voice message                                                                                M▌ Mina                  owner  
+ff0916|    L       ▝▜  T▌                             ▟M ▙  ▐ Mina                                                           T▌ Tomas                 admin  
+8e2a20|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                 14:40   ▜  ▛  ▐ @Nila can you book the train seats?  19:41                     A▌ Asha                         
+a06655|  Local       L    Heading out, back tonight                                                                          P▌ Priya                        
+b354f7|  5 new     ▝▜  L▌                             ▟T ▙  ▐ Tomas                                                          D▌ Dev                          
+52ae33|            ▗▟  ▙▖ Priya N               Tue   ▜  ▛  ▐ train leaves 7:40  19:42                                                                       
+0571d3|  ▗▟  ▙▖      PN   File: lease-final.pdf                                                                                                              
+7e36a5|    D       ▝▜  W▌                                                                                                                                    
+b8f754|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted       Mon                                                                                                          
+029b20| Discord      BC   You: chapter 9 by Friday                                                                                                           
+86fa65|            ▝▜  W▌                                                                                                                                    
+2127e2|            ▗▟  ▙▖ Flat 4B               Sun                                                                                                          
+f9299b|              F4   Boiler is fixed now                                                                                                                
+195d09|            ▝▜  T▌                                                                                                                                    
+6b68a7|            ▗▟  ▙▖ Sam Ortiz             Sun                                                                                                          
+2342cc|              SO   You: Thank you!                                                                                                                    
+9fbd95|            ▝▜  T▌                                                                                   Leo is nearby                                    
+604cb5|            ▗▟  ▙▖ Hostel Lena           Fri                                                            ▐▟▌▗▚▗▚▐▙▌                                    
+0c8870|              HL   Two beds are free                                                                    ▗▟▀    ▄▙▖                                    
+0c0bdc|            ▝▜  W▌                                                                                      ▐▀▀▀▘▝▀▀▀▌                                    
+5cbe86|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
+229152|              C    Mina: Tuesday at 7?            Write a message                                                                                     
+110346|            ▝▜  W▌                                                                                                                                    
+655313|                                                                                                                                                      
+a760f0|  « hide                                                                                                                                              
+95d845|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
 == commands
-c4d3a3|  ZetaChat  7 unread                                                                          ● T▌ Telegram  ● W▌ WhatsApp  ● L▌ Local  ○ D▌ Discord  
-c38ee3|▌ ▗▟  ▙▖    Inbox        All  Unread  Groups    ▟WT▙ Weekend trek                                      W▌ WhatsApp                                    
-f4120a|▌   I                                           ▜  ▛ 6 members                                              hide »      ▗▄▟    ▙▄▖       ▄▟▗▖▙▄       
-f2b25c|▌ ▝▜  ▛▘   ▌▗▟  ▙▖ Weekend trek           Commands                                                                     ▟          ▙     ▟▗ ▀  ▖▙      
-fdf3da|▌ Inbox    ▌  WT   Tomas: train leaves    What do you want to do? Or type a chat's name                               ▟  ▖ ▄ ▖▄▄▄▖ ▙    ▜  ▙▄ ▘▛      
-4f10f5|▌ 7 new    ▌▝▜  W▌                       ────────────────────────────────────────────────────────────────────            ▜▐▐▄▘ ▐         ▀▜  ▛▀       
-30dca6|▌           ▗▟  ▙▖ Asha Raman           › Search messages                                              ctrl+f         ▜  ▝▘ ▀  ▀   ▛    WhatsApp      
-654c90|  ▗▟  ▙▖      AR   Also, dinner on Thur   Show the profile photo                                                       ▜          ▛                   
-739781|    T       ▝▜  T▌                        Attach a file                                                ctrl+o           ▝▀▜    ▛▀▘                    
-89a162|  ▝▜  ▛▘    ▗▟  ▙▖ Mum                    Insert an emoji                                              ctrl+t                                         
-e28075| Telegram     M    You: Photo             Record a voice message                                       ctrl+r         Weekend trek                    
-3cf185|  2 new     ▝▜  W▌                        Mute this chat                                                                                              
-d9c4af|            ▗▟  ▙▖ Nearby room            Pin this chat                                                                                               
-da4bfd|  ▗▟  ▙▖      NR   Leo: anyone got a ch   Archive this chat                                                           Saturday, ridge loop. Meet at   
-d1aaa2|    W       ▝▜  L▌                        Show chats: Unread                                                   ──     platform 4 at 7:20.             
-871160|  ▝▜  ▛▘    ▗▟  ▙▖ Dev Kapoor             Show chats: Groups                                                                                          
-bf6b1d| WhatsApp     DK   You: Sent you the dr   Go to Inbox                                                                 6 members                       
-b176c9|            ▝▜  T▌                        Go to Telegram                                                              N▌ You                          
-c7f84c|            ▗▟  ▙▖ Design crit muted      Go to WhatsApp                                                              M▌ Mina                  owner  
-e88f3b|  ▗▟  ▙▖      DC   Mina: Voice message    Go to Local                                                                 T▌ Tomas                 admin  
-e6deca|    L       ▝▜  T▌                        Go to Discord                                                               A▌ Asha                         
-c496bc|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                    Hide or show the chats                                       ctrl+b         P▌ Priya                        
-fcbf56|  Local       L    Heading out, back to   Hide or show the details                                     ctrl+p         D▌ Dev                          
-f00f25|  5 new     ▝▜  L▌                        Settings                                                          ,                                         
-2ffab0|            ▗▟  ▙▖ Priya N                Theme: Aurora dark ✓                                                                                        
-f9fbc7|  ▗▟  ▙▖      PN   File: lease-final.pd   Theme: Aurora light                                                                                         
-374225|    D       ▝▜  W▌                        Theme: Ledger dark                                                                                          
-3357c9|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted        Theme: Ledger light                                                                                         
-e6e57a| Discord      BC   You: chapter 9 by Fr   Theme: Frame dark                                                                                           
-acc33e|            ▝▜  W▌                        Theme: Frame light                                                                                          
-457bbf|            ▗▟  ▙▖ Flat 4B                Theme: Sukuna                                                                                               
-cd6593|              F4   Boiler is fixed now    Hide Pinch the crab                                                                                         
-35dc26|            ▝▜  T▌                        All keys                                                          ?                                         
-5b88eb|            ▗▟  ▙▖ Sam Ortiz              About ZetaChat                                                                                              
-bd147b|              SO   You: Thank you!        Home screen                                                  ctrl+g                                         
-4f83c9|            ▝▜  T▌                        Quit                                                         ctrl+c  rby                                    
-c42363|            ▗▟  ▙▖ Hostel Lena                                                                                 ▐▙▌                                    
-b2e78d|              HL   Two beds are free     enter chooses   esc closes                                            ▄▙▖                                    
-1a2365|            ▝▜  W▌                                                                                             ▀▀▌                                    
-7042dc|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
-49d6a6|              C    Mina: Tuesday at 7?            Write a message                                                                                     
-0dd262|            ▝▜  W▌                                                                                                                                    
-78efe6|                                                                                                                                                      
-498986|  « hide                                      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                  
-ec27a7|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                
+ca050c|  ZetaChat  7 unread                                                                                                                                  
+aaf515|▌ ▗▟  ▙▖    Inbox        All  Unread  Groups    ▟WT▙ Weekend trek                                      W▌ WhatsApp                                    
+efc0d9|▌   I                                           ▜  ▛ 6 members                                              hide »      ▗▄▟    ▙▄▖                    
+a2c4d7|▌ ▝▜  ▛▘   ▌▗▟  ▙▖ Weekend trek           Commands                                                                     ▟          ▙                   
+57e94f|▌ Inbox    ▌  WT   Tomas: train leaves    What do you want to do? Or type a chat's name                               ▟  ▖ ▄ ▖▄▄▄▖ ▙                  
+a670d9|▌ 7 new    ▌▝▜  W▌                       ────────────────────────────────────────────────────────────────────            ▜▐▐▄▘ ▐                      
+c3a36a|▌           ▗▟  ▙▖ Asha Raman           › Search messages                                              ctrl+f         ▜  ▝▘ ▀  ▀   ▛                  
+2dcbb2|  ▗▟  ▙▖      AR   Also, dinner on Thur   Show the profile photo                                                       ▜          ▛                   
+3db2dd|    T       ▝▜  T▌                        Attach a file                                                ctrl+o           ▝▀▜    ▛▀▘                    
+cffed6|  ▝▜  ▛▘    ▗▟  ▙▖ Mum                    Insert an emoji                                              ctrl+t                                         
+209934| Telegram     M    You: Photo             Record a voice message                                       ctrl+r         Weekend trek                    
+b41f41|  2 new     ▝▜  W▌                        Mute this chat                                                              W▌ WhatsApp                     
+7a20cd|            ▗▟  ▙▖ Nearby room            Pin this chat                                                                                               
+0015db|  ▗▟  ▙▖      NR   Leo: anyone got a ch   Archive this chat                                                                                           
+7d8a0d|    W       ▝▜  L▌                        Show chats: Unread                                                   ──     Saturday, ridge loop. Meet at   
+3a2683|  ▝▜  ▛▘    ▗▟  ▙▖ Dev Kapoor             Show chats: Groups                                                          platform 4 at 7:20.             
+b98d0d| WhatsApp     DK   You: Sent you the dr   Go to Inbox                                                                                                 
+b0e974|            ▝▜  T▌                        Go to Telegram                                                              6 members                       
+eded72|            ▗▟  ▙▖ Design crit muted      Go to WhatsApp                                                              N▌ You                          
+1a7a10|  ▗▟  ▙▖      DC   Mina: Voice message    Go to Local                                                                 M▌ Mina                  owner  
+be1fea|    L       ▝▜  T▌                        Go to Discord                                                               T▌ Tomas                 admin  
+99b234|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                    Hide or show the chats                                       ctrl+b         A▌ Asha                         
+a4df99|  Local       L    Heading out, back to   Hide or show the details                                     ctrl+p         P▌ Priya                        
+b1054d|  5 new     ▝▜  L▌                        Settings                                                          ,         D▌ Dev                          
+ba15a7|            ▗▟  ▙▖ Priya N                Theme: Aurora dark ✓                                                                                        
+a4bccc|  ▗▟  ▙▖      PN   File: lease-final.pd   Theme: Aurora light                                                                                         
+ca35dd|    D       ▝▜  W▌                        Theme: Ledger dark                                                                                          
+3efabb|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted        Theme: Ledger light                                                                                         
+ec6348| Discord      BC   You: chapter 9 by Fr   Theme: Frame dark                                                                                           
+906d7a|            ▝▜  W▌                        Theme: Frame light                                                                                          
+fd378b|            ▗▟  ▙▖ Flat 4B                Theme: Sukuna                                                                                               
+6aad78|              F4   Boiler is fixed now    Hide Pinch the crab                                                                                         
+0fd905|            ▝▜  T▌                        All keys                                                          ?                                         
+d4d972|            ▗▟  ▙▖ Sam Ortiz              About ZetaChat                                                                                              
+0595ff|              SO   You: Thank you!        Home screen                                                  ctrl+g                                         
+7a990a|            ▝▜  T▌                        Quit                                                         ctrl+c  rby                                    
+5fe1fd|            ▗▟  ▙▖ Hostel Lena                                                                                 ▐▙▌                                    
+c91e75|              HL   Two beds are free     enter chooses   esc closes                                            ▄▙▖                                    
+567763|            ▝▜  W▌                                                                                             ▀▀▌                                    
+5cbe86|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
+229152|              C    Mina: Tuesday at 7?            Write a message                                                                                     
+110346|            ▝▜  W▌                                                                                                                                    
+655313|                                                                                                                                                      
+a760f0|  « hide                                                                                                                                              
+95d845|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                                                

@@ -230,11 +230,10 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 	if pic := (Rect{r.X, y, 14, 7}); r.H >= 24 {
 		m.faceOf(ch).draw(c, pic, t)
 		c.zone(pic, "headface", 0)
-		side := Rect{r.X + pic.W, y, r.W - pic.W, pic.H}
-		c.logo(side.X+(side.W-logoMid.W)/2, y, ch.Platform, logoMid, t)
-		c.middle(side, y+4, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
-		y += 7
-		c.textIn(r.X, y+1, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
+		y += 8
+		c.textIn(r.X, y, r.W, rowView{chat: ch}.name(), fg(t.Text).bold())
+		c.sign(r.X, y+1, ch.Platform, t)
+		c.text(r.X+3, y+1, platformTitle(ch.Platform), fg(t.platformWord(ch.Platform)))
 	} else {
 		m.faceOf(ch).draw(c, Rect{r.X, y, 4, 2}, t)
 		c.textIn(r.X+5, y, r.W-5, rowView{chat: ch}.name(), fg(t.Text).bold())
@@ -290,13 +289,14 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 			n = "You"
 		}
 		c.right(r.X+r.W, y, role, fg(t.Muted))
-		face{m, ch.Platform, p.ID, p.DisplayName}.draw(c, Rect{r.X, y, 2, 1}, t)
+		face{m: m, plat: ch.Platform, id: p.ID, name: p.DisplayName}.draw(c, Rect{r.X, y, 2, 1}, t)
 		c.textIn(r.X+3, y, r.W-width(role)-4, n, fg(t.Text))
 		y++
 	}
 }
 
-// drawHeader: name, unread, and how each service is doing.
+// drawHeader: name, unread, and the services that have no connection. Where
+// all is well there is nothing to say; the home screen has the rest.
 func (m *Model) drawHeader(c *Canvas) {
 	c.pane = "header"
 	t := m.theme
@@ -322,20 +322,20 @@ func (m *Model) drawHeader(c *Canvas) {
 	end := c.W - 2
 	for i := len(platformsInOrder) - 1; i > 0; i-- {
 		p := platformsInOrder[i]
-		st, dot := m.conn[p], "○"
-		col := t.Muted
-		switch {
-		case st.on:
-			dot, col = "●", t.platformWord(p)
-		case m.plats[p] != nil && !st.known:
-			dot = "◌"
+		st := m.conn[p]
+		if st.on || m.plats[p] == nil || m.needsLink(p) {
+			continue
+		}
+		s := "offline"
+		if !st.known {
+			s = "connecting"
 		}
 		if c.W >= 100 {
-			end -= c.right(end, 0, platformTitle(p), fg(t.Muted)) + 1
+			s = platformTitle(p) + " " + s
 		}
+		end -= c.right(end, 0, s, fg(t.Warn)) + 1
 		c.sign(end-2, 0, p, t)
-		end -= 3
-		end -= c.right(end, 0, dot, fg(col)) + 2
+		end -= 4
 	}
 	c.cuts = append(c.cuts, end) // the words are drawn with every change, see graphics.Screen
 	msgs, _ := m.unreadTotals()

@@ -67,11 +67,11 @@ func drawChrome(c *Canvas, g Regions, v chromeView) {
 	main := g.mainBox
 	switch t.Border {
 	case BorderNone:
-		c.fill(g.Head, t.Raised)
 		if v.hasChat && main.W > 0 {
+			c.fill(g.Head, t.Raised)
 			c.fill(Rect{main.X, g.Composer.Y, main.W, g.Composer.H}, t.Raised)
 			c.hline(main.X, g.Border.Y, main.W, "▄", Style{FG: t.Raised, BG: t.Bg})
-			c.hline(main.X, main.Y+main.H-1, main.W, "▀", Style{FG: t.Raised, BG: t.Bg})
+			c.fill(Rect{main.X, main.Y + main.H - 1, main.W, 1}, t.Raised)
 		}
 	case BorderLine:
 		line := edge(false)
@@ -251,18 +251,9 @@ func drawRow(c *Canvas, r Rect, v rowView) {
 		c.fill(r, t.Sel)
 		c.bar(r, t)
 	}
-	on := c.at(r.X+1, r.Y)
-	f := faceIn(r)
-	v.face.draw(c, f, t)
-	if v.sign && on != nil { // at the corner of the photo, as phones do it
-		at := Rect{f.X + 4, f.Y + 2, 2, 1}
-		bg := t.Surface
-		if v.sel || v.open {
-			bg = t.Sel
-		}
-		c.fill(at, bg)
-		c.sign(at.X, at.Y, v.chat.Platform, t)
-	}
+	f := v.face
+	f.sign = v.sign // at the corner of the photo, as phones do it
+	f.draw(c, faceIn(r), t)
 	x, end := r.X+8, r.X+r.W-1
 	n := unread(v.chat)
 	tc := t.Muted

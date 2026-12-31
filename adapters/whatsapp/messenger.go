@@ -528,7 +528,7 @@ func (a *Adapter) mergeChatLocked(id, name, phone string, isGroup bool,
 	if phone != "" {
 		c.Phone = phone
 	}
-	if name != "" && (c.Name == "" || !isWeakName(name, phone) || isWeakName(c.Name, c.Phone)) {
+	if name != "" && (c.Name == "" || name != noGroupName) && (c.Name == "" || !isWeakName(name, phone) || isWeakName(c.Name, c.Phone)) {
 		c.Name = name
 	}
 	c.IsGroup = isGroup

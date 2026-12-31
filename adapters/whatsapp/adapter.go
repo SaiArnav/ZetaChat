@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -259,7 +260,7 @@ func (a *Adapter) loadCached() {
 	defer a.mu.Unlock()
 	for _, c := range chats {
 		if _, ok := a.chats[c.ID]; !ok {
-			if isGroupPlaceholder(c.Name) {
+			if isGroupPlaceholder(c.Name) && !strings.HasPrefix(c.Name, groupWith) {
 				c.Name = noGroupName
 			}
 			a.chats[c.ID] = c
@@ -565,6 +566,7 @@ func (a *Adapter) refreshChats() {
 		// Best effort: DMs come from history/live events anyway.
 	}
 	a.refreshAllChatNames()
+	a.nameUnknownGroups()
 	a.emit(core.Event{Kind: core.EventReload})
 }
 
@@ -575,9 +577,57 @@ const (
 	noPersonName = "Unknown person"
 )
 
+// groupWith starts the name of a group that WhatsApp tells none for. It ends
+// with a no-break space, so no group that somebody named like this is meant.
+const groupWith = "Group with\u00a0"
+
 // isGroupPlaceholder also knows "group-<number>", which older versions stored.
 func isGroupPlaceholder(name string) bool {
-	return name == noGroupName || len(name) > 6 && name[:6] == "group-"
+	return name == noGroupName || strings.HasPrefix(name, groupWith) || strings.HasPrefix(name, "group-")
+}
+
+// nameUnknownGroups names groups after who wrote in them last. WhatsApp tells
+// no name for a group that was left, and all of them would look the same.
+func (a *Adapter) nameUnknownGroups() {
+	a.mu.Lock()
+	cache := a.cache
+	var ids []string
+	for id, c := range a.chats {
+		if c.IsGroup && isGroupPlaceholder(c.Name) {
+			ids = append(ids, id)
+		}
+	}
+	a.mu.Unlock()
+	if cache == nil {
+		return
+	}
+	var changed []core.Chat
+	for _, id := range ids {
+		msgs, err := cache.RecentMessages(a.plat, id, 100)
+		if err != nil {
+			a.logf("whatsapp group names: %v", err)
+			return
+		}
+		var names []string
+		for i := len(msgs) - 1; i >= 0 && len(names) < 3; i-- {
+			n := msgs[i].Sender.DisplayName
+			if !msgs[i].Out && n != "" && n != noPersonName && !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+		a.mu.Lock()
+		c := a.chats[id]
+		if name := groupWith + strings.Join(names, ", "); isGroupPlaceholder(c.Name) && c.Name != name {
+			c.Name = name
+			a.chats[id] = c
+			changed = append(changed, c)
+		}
+		a.mu.Unlock()
+	}
+	a.persistChats(changed)
 }
 
 // Chat returns one chat as it is now; its unread count is the true one.

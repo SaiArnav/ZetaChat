@@ -281,7 +281,7 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 			out[len(out)-1].msg.pic = cv.preview(*m, cv.picW, cv.picH)
 		}
 		if cv.model != nil && cv.chat.IsGroup && !m.Out {
-			out[len(out)-1].msg.face = &face{cv.model, m.Platform, m.Sender.ID, out[len(out)-1].msg.name()}
+			out[len(out)-1].msg.face = &face{m: cv.model, plat: m.Platform, id: m.Sender.ID, name: out[len(out)-1].msg.name()}
 		}
 		prev = m
 	}

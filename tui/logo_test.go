@@ -73,7 +73,7 @@ func TestAboutSaysWhoWeAreNot(t *testing.T) {
 func TestPeopleWithoutPhotoAreRoundToo(t *testing.T) {
 	th := newTheme("aurora", "light", "")
 	c := newCanvas(6, 3, th.Bg)
-	c.initials(c.all(), "Priya N", th)
+	c.initials(c.all(), "Priya N", "", th)
 	bg := th.avatar("Priya N")
 	if c.cells[0] == (cell{s: " ", st: Style{BG: bg}}) || c.cells[1*6+3].st.BG != bg {
 		t.Errorf("the corner is filled, or the middle is not: %+v %+v, %x", c.cells[0], c.cells[9], bg)
@@ -98,5 +98,31 @@ func TestLongNamesOnTheHomeCards(t *testing.T) {
 			a.m.names[core.PlatformTelegram] = "Maximiliane Wolfeschlegelsteinhausenbergerdorff the Third"
 			a.mustShow("Maximiliane", "…")
 		}
+	}
+}
+
+// The sign at the corner of a photo is part of the picture, with the photo
+// around it, not a square of its own.
+func TestSignIsPartOfThePhoto(t *testing.T) {
+	g := newGlass(t, graphics.Sixel, 120, 35)
+	g.keys("1")
+	l := g.m.regions().List
+	at := faceIn(Rect{l.X, l.Y, l.W, rowHeight})
+	g.wait("one picture with the sign", func() bool {
+		c := g.m.draw()
+		a, b := c.at(at.X, at.Y).pic, c.at(at.X+5, at.Y+2).pic
+		return a != 0 && a == b
+	})
+}
+
+func TestHeaderNamesOnlyTrouble(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	a.open(wa, "trek")
+	if s := strings.SplitN(a.screen(), "\n", 2)[0]; strings.Contains(s, "WhatsApp") {
+		t.Fatal(s)
+	}
+	a.m.conn[wa] = connState{known: true}
+	if s := strings.SplitN(a.screen(), "\n", 2)[0]; !strings.Contains(s, "WhatsApp offline") || strings.Contains(s, "Discord") {
+		t.Fatal(s)
 	}
 }

@@ -48,7 +48,7 @@ var (
 // disc puts a round picture that make draws on what is behind r. Where only
 // block characters can be shown, a glyph needs four rows; below that letter
 // stands in the plain disc. An empty letter means that make has it all.
-func (c *Canvas) disc(r Rect, key, letter string, fill Color, t *Theme, make func(w, h int, disc, ink color.RGBA, simple bool) *image.RGBA) {
+func (c *Canvas) disc(r Rect, key, letter string, fill Color, t *Theme, make func(w, h int, disc, ink color.RGBA, simple bool) *image.RGBA) bool {
 	on := t.Bg
 	if q := c.at(r.X, r.Y); q != nil && q.st.BG != 0 {
 		on = q.st.BG
@@ -102,9 +102,7 @@ func (c *Canvas) disc(r Rect, key, letter string, fill Color, t *Theme, make fun
 		letter = cut(letter, r.W-2)
 		c.text(r.X+(r.W-width(letter))/2, r.Y+(r.H-1)/2, letter, Style{FG: rgb(0xffffff), BG: fill, Bold: true, Mark: true})
 	}
-	if real {
-		c.place(c.made.screen, key, r, nil)
-	}
+	return real && c.place(c.made.screen, key, r, nil)
 }
 
 // under puts a plain colour behind a picture.
@@ -138,8 +136,13 @@ func (c *Canvas) mark(r Rect, t *Theme) {
 // sign is the smallest one, in place of the name.
 func (c *Canvas) sign(x, y int, p core.Platform, t *Theme) { c.logo(x, y, p, logoMini, t) }
 
-// initials is who has no photo: letters on a colour of their own.
-func (c *Canvas) initials(r Rect, name string, t *Theme) {
+// initials is who has no photo: letters on a colour of their own, and the sign
+// of a service if there is one. It says whether that could be drawn.
+func (c *Canvas) initials(r Rect, name string, sign core.Platform, t *Theme) bool {
+	on := t.Bg
+	if q := c.at(r.X, r.Y); q != nil && q.st.BG != 0 {
+		on = q.st.BG
+	}
 	s := initials(name)
 	drawn := s
 	if r.H == 1 { // one is all that can be read
@@ -147,10 +150,13 @@ func (c *Canvas) initials(r Rect, name string, t *Theme) {
 	}
 	var make func(w, h int, disc, ink color.RGBA, simple bool) *image.RGBA
 	if _, ok := badge.Initials(drawn, 8, 8, color.RGBA{}, color.RGBA{}); ok {
-		make = func(w, h int, disc, ink color.RGBA, _ bool) *image.RGBA {
+		make = func(w, h int, disc, ink color.RGBA, blocks bool) *image.RGBA {
 			im, _ := badge.Initials(drawn, w, h, disc, ink)
+			if sign != "" && !blocks {
+				signOver(im, sign, on)
+			}
 			return im
 		}
 	}
-	c.disc(r, "initials "+s, s, t.avatar(name), t, make)
+	return c.disc(r, "initials "+s+" "+string(sign.Base()), s, t.avatar(name), t, make)
 }

@@ -68,6 +68,17 @@ var accents = map[string][2]Color{ // dark, light
 
 // newTheme builds one of the looks. Unknown names give the default.
 // accent "auto" is the theme's own.
+// plane is the nearest background that a sixel picture can have too. Sixel
+// counts colours in whole percents and the encoder rounds down.
+func plane(hex uint32) Color {
+	var c uint32
+	for shift := 0; shift < 24; shift += 8 {
+		percent := (hex>>shift&255*100 + 127) / 255
+		c |= (percent*255 + 99) / 100 << shift
+	}
+	return rgb(c)
+}
+
 func newTheme(name, mode, accent string) *Theme {
 	light := mode == "light"
 	if !light {
@@ -82,8 +93,8 @@ func newTheme(name, mode, accent string) *Theme {
 	}
 	t := &Theme{
 		Name: name, Mode: mode, Light: light,
-		Bg: rgb(p.bg), Surface: rgb(p.surface), Raised: rgb(p.raised), Sel: rgb(p.sel), Bar: rgb(p.bar),
-		Text: rgb(p.text), Faint: rgb(p.faint), Mine: rgb(p.mine), Theirs: rgb(p.theirs),
+		Bg: plane(p.bg), Surface: plane(p.surface), Raised: plane(p.raised), Sel: plane(p.sel), Bar: plane(p.bar),
+		Text: rgb(p.text), Faint: rgb(p.faint), Mine: plane(p.mine), Theirs: plane(p.theirs),
 		Avatars: []Color{rgb(0x3f73b5), rgb(0x1a7f74), rgb(0x9a559e), rgb(0xb0582f), rgb(0x5d7833), rgb(0x6266c2), rgb(0xb04468), rgb(0x2f7d9b)},
 	}
 	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound, cursed: BorderFire}[name]

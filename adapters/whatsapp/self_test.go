@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
@@ -153,5 +154,38 @@ func TestOwnPhotoIsSquare(t *testing.T) {
 	}
 	if a.setSelf(context.Background(), f, "photo", p+"x") == nil || f.photos != 2 {
 		t.Fatal("a missing file was sent")
+	}
+}
+
+// WhatsApp tells no name for a group that was left. Ten rows called "Unnamed
+// group" help nobody.
+func TestGroupsWithoutANameSayWhoIsInThem(t *testing.T) {
+	a, _ := liveAdapter(t)
+	id := chatIDPrefix + "123@g.us"
+	a.chats[id] = core.Chat{ID: id, Platform: core.PlatformWhatsApp, Name: noGroupName, IsGroup: true}
+	a.chats[id+"x"] = core.Chat{ID: id + "x", Platform: core.PlatformWhatsApp, Name: noGroupName, IsGroup: true}
+	var ms []core.Message
+	for i, n := range []string{"Mina", "Tomas", "Mina", "", "Asha", "Leo"} {
+		ms = append(ms, core.Message{ID: string(rune('a' + i)), Platform: core.PlatformWhatsApp, ChatID: id, Text: "hi",
+			Sender: core.User{ID: n, DisplayName: n}, Timestamp: time.Unix(int64(1000+i), 0), Status: core.StatusRead})
+	}
+	ms = append(ms, core.Message{ID: "z", Platform: core.PlatformWhatsApp, ChatID: id, Text: "me", Out: true, Sender: core.User{DisplayName: "Nila"}, Timestamp: time.Unix(1, 0)})
+	a.persistMessages(ms)
+	a.nameUnknownGroups()
+	n := a.chats[id].Name
+	if n != groupWith+"Leo, Asha, Mina" || !isGroupPlaceholder(n) {
+		t.Fatalf("%q", n)
+	}
+	if a.chats[id+"x"].Name != noGroupName {
+		t.Fatal("a name out of nothing")
+	}
+	a.mergeChatLocked(id, noGroupName, "", true, nil, time.Time{}, nil)
+	if a.chats[id].Name != n {
+		t.Fatal("no name replaced the guess")
+	}
+	a.setGroupName(jid("123@g.us"), "Climbing")
+	a.nameUnknownGroups()
+	if a.chats[id].Name != "Climbing" {
+		t.Fatal("the real name must win")
 	}
 }

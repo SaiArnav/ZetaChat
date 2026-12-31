@@ -59,10 +59,6 @@ func platformTitle(p core.Platform) string {
 	return n
 }
 
-func platformShort(p core.Platform) string {
-	return map[core.Platform]string{core.PlatformAll: "all", core.PlatformTelegram: "tg", core.PlatformWhatsApp: "wa", core.PlatformLocal: "lan", core.PlatformDiscord: "dc"}[baseOrAll(p)]
-}
-
 func (c *Canvas) box(r Rect, st Style, title string, titleStyle Style) {
 	if r.W < 2 || r.H < 2 {
 		return

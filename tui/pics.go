@@ -35,9 +35,10 @@ type picJob struct {
 	key        string
 	cols, rows int
 	load       func() (image.Image, image.Rectangle, error)
-	on         Color  // what is behind it; 0 = white
-	round      bool   // cut out a circle
-	base       string // the key without the colour; it fails for every colour
+	on         Color             // what is behind it; 0 = white
+	round      bool              // cut out a circle
+	base       string            // the key without the colour; it fails for every colour
+	over       func(*image.RGBA) // draws on the finished picture, not on the blocks
 }
 
 type picMsg struct{}
@@ -142,7 +143,11 @@ func (l *loader) work() {
 			small = shape(2*j.cols, 2*j.rows)
 			if l.screen.Proto != graphics.None {
 				cw, ch := l.screen.Cell()
-				_ = l.screen.Prepare(j.key, shape(j.cols*cw, j.rows*ch), j.cols, j.rows)
+				p := shape(j.cols*cw, j.rows*ch)
+				if j.over != nil {
+					j.over(p)
+				}
+				_ = l.screen.Prepare(j.key, p, j.cols, j.rows)
 			}
 		}
 		l.mu.Lock()
@@ -210,12 +215,12 @@ type placed struct {
 
 // place shows a picture in r: blocks now, the real thing where the terminal
 // can and once it is ready.
-func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGBA) {
+func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGBA) (real bool) {
 	if blocks != nil {
 		c.quads(r, blocks)
 	}
 	if c.mono || !s.Ready(key) {
-		return
+		return false
 	}
 	c.pics = append(c.pics, placed{s, key, r, c.pane})
 	if c.fire != nil && (c.pane == "chrome" || c.pane == "home") { // it stands in a row that burns
@@ -228,6 +233,7 @@ func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGB
 			}
 		}
 	}
+	return true
 }
 
 // strips writes the tags for the pictures on row y that start in these columns

@@ -58,3 +58,19 @@ func TestUnknownThemeIsAurora(t *testing.T) {
 		t.Fatalf("%+v", th)
 	}
 }
+
+// Sixel knows only whole percents of a colour. A background between two of them
+// leaves a box around every round picture.
+func TestBackgroundsBlendWithPictures(t *testing.T) {
+	for _, l := range looks() {
+		th := newTheme(l.theme, l.mode, "")
+		for _, c := range []Color{th.Bg, th.Surface, th.Raised, th.Sel, th.Bar, th.Mine, th.Theirs} {
+			r, g, b := c.parts()
+			for _, v := range []int{r, g, b} {
+				if back := v * 100 / 255 * 255 / 100; v-back > 1 { // one step is not to be seen
+					t.Errorf("%v: %d becomes %d", l, v, back)
+				}
+			}
+		}
+	}
+}

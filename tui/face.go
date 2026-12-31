@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
+	"image/draw"
 	"log"
 	"os"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/badge"
 	"github.com/SaiArnav/ZetaChat/internal/media"
 )
 
@@ -24,10 +27,11 @@ type face struct {
 	m        *Model
 	plat     core.Platform
 	id, name string
+	sign     bool // with the sign of its service at the corner
 }
 
 func (m *Model) faceOf(c core.Chat) face {
-	return face{m, c.Platform, c.ID, rowView{chat: c}.name()}
+	return face{m: m, plat: c.Platform, id: c.ID, name: rowView{chat: c}.name()}
 }
 
 var errNoFace = errors.New("no profile photo")
@@ -36,6 +40,26 @@ var errNoFace = errors.New("no profile photo")
 const faceFresh = 24 * time.Hour
 
 func (f face) draw(c *Canvas, r Rect, t *Theme) {
+	if !f.drawPhoto(c, r, t) && f.sign { // where only blocks can be shown it stands in front
+		at := Rect{r.X + r.W - 2, r.Y + r.H - 1, 2, 1}
+		c.sign(at.X, at.Y, f.plat, t)
+	}
+}
+
+// signOver puts the sign of a service on a round photo, with a ring in the
+// colour behind it.
+func signOver(im *image.RGBA, p core.Platform, on Color) {
+	w, h := im.Rect.Dx(), im.Rect.Dy()
+	k, d := badges[baseOrAll(p)], w*2/5
+	ring := max(2, d/9)
+	at := image.Pt(w-d, h-d)
+	big := badge.Disc(d+2*ring, d+2*ring, rgba(on))
+	draw.Draw(im, big.Rect.Add(at.Sub(image.Pt(ring, ring))), big, image.Point{}, draw.Over)
+	draw.Draw(im, image.Rectangle{at, im.Rect.Max}, badge.Draw(k, d, d, k.Brand(), color.RGBA{255, 255, 255, 255}, false), image.Point{}, draw.Over)
+}
+
+// drawPhoto says whether the sign is in the picture already.
+func (f face) drawPhoto(c *Canvas, r Rect, t *Theme) bool {
 	if f.m != nil && f.id != "" && !c.mono {
 		if src, ok := f.m.plats[f.plat].(core.AvatarSource); ok {
 			m, big := f.m, r.W > 8
@@ -44,8 +68,13 @@ func (f face) draw(c *Canvas, r Rect, t *Theme) {
 				on = p.st.BG
 			}
 			any := fmt.Sprintf("%s%dx%d", faceKey(f.plat, f.id), r.W, r.H)
+			var over func(*image.RGBA)
+			if f.sign {
+				any += " signed"
+				over = func(im *image.RGBA) { signOver(im, f.plat, on) }
+			}
 			key := fmt.Sprintf("%s on %x", any, on)
-			im, known := m.faces.need(picJob{key: key, cols: r.W, rows: r.H, on: on, round: true, load: func() (image.Image, image.Rectangle, error) {
+			im, known := m.faces.need(picJob{key: key, cols: r.W, rows: r.H, on: on, round: true, over: over, load: func() (image.Image, image.Rectangle, error) {
 				im, err := m.loadFace(src, f.plat, f.id, big)
 				if err != nil {
 					return nil, image.Rectangle{}, err
@@ -58,12 +87,15 @@ func (f face) draw(c *Canvas, r Rect, t *Theme) {
 			}
 			if im != nil {
 				m.faceShown[any] = key
-				c.place(m.faces.screen, key, r, im)
-				return
+				return c.place(m.faces.screen, key, r, im)
 			}
 		}
 	}
-	c.initials(r, f.name, t)
+	var p core.Platform
+	if f.sign {
+		p = f.plat
+	}
+	return c.initials(r, f.name, p, t)
 }
 
 func faceKey(p core.Platform, id string) string { return "face " + string(p) + " " + id + "\x00" }

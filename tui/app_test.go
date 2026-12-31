@@ -462,11 +462,7 @@ func TestEverySkin(t *testing.T) {
 				s := strings.Join(rows(a.m.canvas), "\n")
 				if scr == "home" {
 					for _, w := range []string{"Telegram", "WhatsApp", "Local"} {
-						n := strings.Count(s, w)
-						if size[0] >= 100 {
-							n-- // the header names the services too
-						}
-						if n != 1 {
+						if n := strings.Count(s, w); n != 1 { // each once: said twice is noise
 							t.Fatalf("%s %v: %q appears %d times\n%s", where, size, w, n, s)
 						}
 					}
