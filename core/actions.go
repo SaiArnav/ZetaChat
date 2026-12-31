@@ -126,12 +126,6 @@ type AvatarSource interface {
 	Avatar(ctx context.Context, id, known string, big bool, path string) (version string, err error)
 }
 
-// AvatarOwner is a service where ZetaChat can set the user's own photo.
-type AvatarOwner interface {
-	SetAvatar(path string) error // "" takes the photo away
-	HasAvatar() bool
-}
-
 // ReactionLimiter is a service that takes only some reactions.
 type ReactionLimiter interface {
 	// Reactions lists what a chat takes, and a note that says why. nil: any.

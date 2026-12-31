@@ -110,7 +110,7 @@ Each server is a folder of its channels and threads: `u` in the chat list goes t
 | ctrl+f | search all messages on this computer, and on Telegram and Discord themselves |
 | ctrl+o, or drop a file on the window | send a file or photo |
 | ctrl+t, or `:tada:` while writing | any emoji; tab completes a code that you began |
-| ctrl+r | record a voice message (needs `ffmpeg`) |
+| ctrl+r | record a voice message, up to the next ctrl+r. Needs the free program `ffmpeg`: `winget install ffmpeg`, `brew install ffmpeg` or `sudo apt install ffmpeg` |
 | `u`, `/`, `P` in the chat list | unread or groups only, find a chat, show the profile photo |
 | ctrl+b, ctrl+p | hide or show the chats, the details; the chat gets the room |
 | `,` | settings |
@@ -139,8 +139,23 @@ foot and xterm with sixel (so far seen only in xterm). Elsewhere, and inside tmu
 is coarse; `o` in the photo opens the original. To choose yourself, set `ZETACHAT_GRAPHICS` to `sixel`, `kitty`, `iterm2`
 or `blocks`. The setting "Photos inside chats" turns the small ones off. Video posters need `ffmpeg`.
 
-Profile photos come from each service. Whoever has none, or hides it from you, keeps coloured initials. The one that
-people nearby see is under Settings, "My photo in Local".
+Profile photos come from each service. Whoever has none, or hides it from you, keeps coloured initials. You change
+your own in the settings.
+
+## Your name, photo and privacy
+
+Press `,` and open Profile or Privacy, then the service. ZetaChat changes them at the service itself, so your phone and
+your contacts see the change too.
+
+| | Name | About | Photo | Who sees or reaches you |
+|---|---|---|---|---|
+| WhatsApp | yes | yes | yes | last seen, online, photo, about, read receipts, groups, calls |
+| Telegram | first, last, username | yes | yes | last seen, photo, about, number, forwards, calls, groups |
+| Local | yes | | yes | |
+| Discord | the bot's | the bot's | the bot's | |
+
+Lists of exceptions ("everyone except…") stay as you made them on the phone. The phone number, two-step verification and
+deleting an account can only be changed on the phone. This was tested with pretend services, not yet with real accounts.
 
 ## Where things are kept
 

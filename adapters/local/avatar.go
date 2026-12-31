@@ -52,7 +52,32 @@ func (a *Adapter) SetAvatar(path string) error {
 	return nil
 }
 
-func (a *Adapter) HasAvatar() bool { _, v := a.myFace(); return v != noFace }
+// Profile is what people nearby see: a name and a photo.
+func (a *Adapter) Profile(context.Context) ([]core.SelfField, error) {
+	photo := core.SelfField{ID: "photo", Label: "Photo", Kind: core.SelfPhoto}
+	if _, v := a.myFace(); v != noFace {
+		photo.Value = v
+	}
+	return []core.SelfField{{ID: "name", Label: "Name", Value: a.SelfName(), Least: 1, Most: 40, Note: "People nearby see it."}, photo}, nil
+}
+
+func (a *Adapter) SetProfile(_ context.Context, id, v string) error {
+	switch id {
+	case "photo":
+		return a.SetAvatar(v)
+	case "name":
+		if strings.TrimSpace(v) == "" {
+			return errors.New("the name cannot be empty")
+		}
+		v = cleanName(v)
+		a.mu.Lock()
+		a.name = v
+		a.mu.Unlock()
+		go func() { _ = a.tell(RoomChatID, wireMsg{Kind: "face"}) }() // the greeting has the new name
+		return nil
+	}
+	return core.ErrUnsupported
+}
 
 // sawFace notes the version in someone's greeting.
 func (a *Adapter) sawFace(h hello) {

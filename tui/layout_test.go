@@ -58,7 +58,10 @@ func TestThemesMoveNothing(t *testing.T) {
 			{"list shut", func() { a.m.set.Panes.ListShut = true }},
 			{"details shut", func() { a.m.set.Panes.InfoShut = true }},
 			{"settings", func() { a.run(a.m.openSettings()) }},
-			{"commands", func() { a.keys("esc"); a.run(a.m.openCommands()) }},
+			{"look", func() { a.run(a.m.openLook(func() {})) }},
+			{"profile", func() { a.run(a.m.openSelf(wa, false)) }},
+			{"privacy", func() { a.run(a.m.openSelf(wa, true)) }},
+			{"commands", func() { a.m.pop = nil; a.run(a.m.openCommands()) }},
 			{"link", func() { a.keys("esc"); a.m.goHome(); a.run(a.m.showLink(core.PlatformDiscord)) }},
 		}
 		for _, s := range screens {
@@ -84,7 +87,7 @@ func TestThemesMoveNothing(t *testing.T) {
 				x, y := words(c), words(first)
 				for j := range x {
 					// the settings name the theme
-					if x[j] != y[j] && !strings.Contains(x[j], " Theme ") {
+					if x[j] != y[j] && !strings.Contains(x[j], " Look ") && !strings.Contains(x[j], " Theme ") {
 						t.Fatalf("%s: row %d moved:\n%q\n%q", what, j, x[j], y[j])
 					}
 				}

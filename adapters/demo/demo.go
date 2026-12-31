@@ -34,6 +34,7 @@ type Adapter struct {
 	chats    map[string]core.Chat
 	msgs     map[string][]core.Message
 	groups   map[string]core.GroupInfo
+	self     []core.SelfField
 	seq      int
 	done     chan struct{}
 	closed   bool
@@ -64,10 +65,16 @@ func (a *Adapter) Events() <-chan core.Event           { return a.events }
 func (a *Adapter) Presence() <-chan core.PresenceEvent { return a.presence }
 func (a *Adapter) Ready() <-chan struct{}              { return a.ready }
 func (a *Adapter) AuthErr() error                      { return nil }
-func (a *Adapter) SelfName() string                    { return Self }
-func (a *Adapter) Login() error                        { return nil }
-func (a *Adapter) Logout() error                       { return nil }
-func (a *Adapter) PeerCount() int                      { return 2 }
+func (a *Adapter) SelfName() string {
+	if a.plat.Base() == core.PlatformDiscord {
+		return Self
+	}
+	fs, _ := a.Profile(context.Background())
+	return fs[0].Value
+}
+func (a *Adapter) Login() error   { return nil }
+func (a *Adapter) Logout() error  { return nil }
+func (a *Adapter) PeerCount() int { return 2 }
 
 func (a *Adapter) Refresh() {
 	a.mu.Lock()

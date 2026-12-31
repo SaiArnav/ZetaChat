@@ -134,6 +134,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return func() tea.Msg { return errMsg{"The list of reactions did not arrive. Try again", msg.err} }
 		}
 		msg.to.waiting, msg.to.allowed, msg.to.note = false, msg.allowed, msg.note
+	case laterMsg:
+		return msg()
 	case noteMsg:
 		m.say(false, "%s", msg.s)
 		if msg.key == m.openKey() {

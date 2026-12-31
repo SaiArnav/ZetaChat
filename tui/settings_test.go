@@ -70,7 +70,7 @@ func TestSlashCommands(t *testing.T) {
 		t.Fatal("still there")
 	}
 	say("/settings")
-	a.mustShow("Settings", "Quiet hours")
+	a.mustShow("Settings", "Storage")
 	a.keys("esc")
 	if len(a.m.open.msgs) != n {
 		t.Fatal("a command was sent to the chat")
@@ -86,25 +86,36 @@ func TestSettingsScreen(t *testing.T) {
 	p := withFile(t, a)
 	a.keys(",")
 	a.choosing("Notifications")
+	a.choosing("Notifications")
 	a.choosing("Quiet hours")
+	a.keys("esc")
+	a.choosing("Privacy")
 	a.choosing("Others see that I read")
+	a.keys("esc")
+	a.choosing("Look")
 	a.choosing("Reduced motion")
+	a.keys("esc")
 	s := onDisk(t, p)
 	if s.Notify.On || s.Notify.QuietFrom != "22:00" || s.Notify.QuietTo != "07:00" || s.Privacy.ReadReceipts || !s.ReducedMotion || !a.m.pet.still {
 		t.Fatalf("%+v", s)
 	}
+	a.choosing("Notifications")
 	for range len(quietTimes) - 1 {
 		a.choosing("Quiet hours")
 	}
 	if onDisk(t, p).Notify.QuietFrom != "" {
 		t.Fatal("quiet hours cannot be turned off")
 	}
+	a.keys("esc")
+	a.choosing("Look")
 	a.choosing("Theme")
 	a.keys("down", "enter")
-	a.mustShow("Settings") // back where we came from
+	a.mustShow("Accent colour") // back where we came from
 	if onDisk(t, p).Mode != "light" {
 		t.Fatal("theme not saved")
 	}
+	a.keys("esc")
+	a.mustShow("Storage")
 	a.keys("esc")
 	if a.m.pop != nil || !a.m.home {
 		t.Fatal("esc")

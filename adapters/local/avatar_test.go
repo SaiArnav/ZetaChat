@@ -68,3 +68,23 @@ func TestPeersShowEachOthersPhoto(t *testing.T) {
 	}
 	_ = aid
 }
+
+func TestPeersSeeANewName(t *testing.T) {
+	a, b := startNode(t, "a"), startNode(t, "b")
+	peerUp(a, b)
+	bid, _, _ := b.Identity()
+	fs, err := b.Profile(t.Context())
+	if err != nil || fs[0].Value != "b" || fs[0].ID != "name" {
+		t.Fatal(fs, err)
+	}
+	if err := b.SetProfile(t.Context(), "name", " Bo\x1b[31mb "); err != nil || b.SelfName() != "Bo[31mb" {
+		t.Fatal(err, b.SelfName())
+	}
+	if b.SetProfile(t.Context(), "name", " \n") == nil || b.SetProfile(t.Context(), "about", "x") != core.ErrUnsupported {
+		t.Fatal("a wrong value was taken")
+	}
+	a.handleAnnounce(b.announceBytes(), "127.0.0.1")
+	if c, _ := a.Chat(chatPrefix + bid); c.Name != "Bo[31mb" {
+		t.Fatal("the other one still shows the old name", c)
+	}
+}

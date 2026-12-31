@@ -419,7 +419,24 @@ func Portrait(path string, side int) ([]byte, error) {
 		return nil, err
 	}
 	w, h := fit(im.Bounds().Dx(), im.Bounds().Dy(), side)
+	return portrait(im, im.Bounds(), w, h)
+}
+
+// Square is Portrait for services that take only squares: it keeps the middle.
+func Square(path string, side int) ([]byte, error) {
+	im, err := Decode(path)
+	if err != nil {
+		return nil, err
+	}
+	r := im.Bounds()
+	n := min(r.Dx(), r.Dy())
+	r.Min = r.Min.Add(image.Pt((r.Dx()-n)/2, (r.Dy()-n)/2))
+	r.Max = r.Min.Add(image.Pt(n, n))
+	return portrait(im, r, side, side)
+}
+
+func portrait(im image.Image, part image.Rectangle, w, h int) ([]byte, error) {
 	var out bytes.Buffer
-	err = jpeg.Encode(&out, Scale(im, w, h), &jpeg.Options{Quality: 88})
+	err := jpeg.Encode(&out, ScalePart(im, part, w, h), &jpeg.Options{Quality: 88})
 	return out.Bytes(), err
 }

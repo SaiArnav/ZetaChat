@@ -270,7 +270,11 @@ type recEndMsg struct {
 func recorder(path string) (*exec.Cmd, error) {
 	bin, err := exec.LookPath("ffmpeg")
 	if err != nil {
-		return nil, errors.New("recording needs the program ffmpeg, which is not installed")
+		get := map[string]string{"windows": "winget install ffmpeg", "darwin": "brew install ffmpeg"}[runtime.GOOS]
+		if get == "" {
+			get = "sudo apt install ffmpeg" // or what the system has in its place
+		}
+		return nil, errors.New("it needs the free program ffmpeg. Run  " + get + "  in a terminal, then start ZetaChat again")
 	}
 	src := []string{"-f", "pulse", "-i", "default"}
 	switch runtime.GOOS {

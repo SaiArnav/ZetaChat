@@ -6,7 +6,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/settings"
 )
 
@@ -79,68 +78,6 @@ func (m *Model) welcome() {
 
 func cycle(all []string, now string, d int) string {
 	return all[(max(0, slices.Index(all, now))+d+len(all))%len(all)]
-}
-
-var quietTimes = []string{"", "22:00-07:00", "23:00-08:00", "00:00-07:00"}
-
-// openSettings: enter changes a line, and it counts at once.
-func (m *Model) openSettings() tea.Cmd {
-	s := m.set
-	back := func() { m.openSettings() }
-	line := func(label, note string, do func()) choice {
-		return choice{label: label, note: note, stay: true, run: func() tea.Cmd {
-			do()
-			m.applySettings()
-			m.saveSettings()
-			return nil
-		}}
-	}
-	toggle := func(label string, v *bool) choice {
-		n := "off"
-		if *v {
-			n = "on"
-		}
-		return line(label, n, func() { *v = !*v })
-	}
-	p := &popup{title: "Settings", foot: "enter changes   esc closes"}
-	p.list = func(string) []choice {
-		quiet := ""
-		if s.Notify.QuietFrom != "" && s.Notify.QuietTo != "" {
-			quiet = s.Notify.QuietFrom + "-" + s.Notify.QuietTo
-		}
-		quietNote := quiet
-		if quiet == "" {
-			quietNote = "never"
-		}
-		var own []choice
-		if o, ok := m.plats[core.PlatformLocal].(core.AvatarOwner); ok {
-			note := "none"
-			if o.HasAvatar() {
-				note = "set"
-			}
-			own = []choice{{label: "My photo in Local", note: note, run: func() tea.Cmd { return m.openOwnPhoto(o, back) }}}
-		}
-		return append([]choice{
-			{label: "Theme", note: look{s.Theme, s.Mode}.String(), run: func() tea.Cmd { return m.openThemes(back) }},
-			line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
-			toggle("Pinch the crab", &s.Pet.On),
-			toggle("Pinch speaks", &s.Pet.Bubbles),
-			toggle("Reduced motion", &s.ReducedMotion),
-			toggle("Photos inside chats", &s.Photos),
-			toggle("Notifications", &s.Notify.On),
-			toggle("Message text in notifications", &s.Notify.Preview),
-			toggle("Notification sound", &s.Notify.Sound),
-			line("Quiet hours", quietNote, func() {
-				from, to, _ := strings.Cut(cycle(quietTimes, quiet, 1), "-")
-				s.Notify.QuietFrom, s.Notify.QuietTo = from, to
-			}),
-			toggle("Others see that I read messages", &s.Privacy.ReadReceipts),
-			toggle("Others see that I am typing", &s.Privacy.Typing),
-			{label: "Downloads go to", note: s.Downloads},
-		}, own...)
-	}
-	m.show(p)
-	return nil
 }
 
 func (m *Model) openHelp() tea.Cmd {
@@ -234,33 +171,4 @@ func (m *Model) slash(text string) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
-}
-
-// openOwnPhoto chooses the photo that people nearby see.
-func (m *Model) openOwnPhoto(o core.AvatarOwner, back func()) tea.Cmd {
-	set := func(path, done string) tea.Cmd {
-		return func() tea.Msg {
-			if err := o.SetAvatar(path); err != nil {
-				return errMsg{"This file is not a picture that ZetaChat can read", err}
-			}
-			return noteMsg{s: done}
-		}
-	}
-	choose := func() tea.Cmd {
-		m.browse("Choose my photo", m.lastDir, false, func(f string) tea.Cmd { return set(f, "People nearby see this photo now") })
-		return nil
-	}
-	if !o.HasAvatar() {
-		return choose()
-	}
-	p := &popup{title: "My photo in Local", foot: "enter chooses   esc closes"}
-	p.list = func(string) []choice {
-		return []choice{
-			{label: "Choose another photo", run: choose},
-			{label: "Remove my photo", run: func() tea.Cmd { return set("", "Your photo is no longer shown") }},
-			{label: "Back", run: func() tea.Cmd { back(); return nil }},
-		}
-	}
-	m.show(p)
-	return nil
 }

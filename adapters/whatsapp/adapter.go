@@ -392,6 +392,12 @@ func (a *Adapter) onEvent(evt interface{}) {
 	case *events.Picture:
 		a.photoChanged(e)
 
+	case *events.PushNameSetting: // changed on the phone, or by ourselves
+		if n := e.Action.GetName(); n != "" {
+			a.mu.Lock()
+			a.selfName = n
+			a.mu.Unlock()
+		}
 	case *events.PushName:
 		a.rememberPushName(e.JID, e.NewPushName)
 		if !e.JIDAlt.IsEmpty() {
