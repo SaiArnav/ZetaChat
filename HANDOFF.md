@@ -283,9 +283,14 @@ Build first (Windows: delete `ZetaChat.exe`, then double-click `ZetaChat.bat`). 
 8. **Discord:** `5`, make the bot as shown, paste the token, open the link, add it to a server of your own. Write there from your
    phone; answer from ZetaChat; send a photo; react. Write to the bot directly from your phone; it must appear as a chat.
 9. Quit with ctrl+c, start again: no code, no sign-in, chats at once.
+10. **Sukuna and Gojo:** ctrl+k, type `gojo`, enter. Type a long message quickly, scroll, switch chats: nothing may lag. Put a picture at
+    `C:\Users\YOU\.zetachat\sukuna.png`; it stands there within a few seconds. Settings, Animation: full, reduced, off.
+11. **Stickers:** a moving one from Telegram and one from WhatsApp must move three times, and again when chosen.
+12. **A full name** with two words in the greeting and on the cards.
+13. Delete the old `zetachat.log` once: files from before 2026-12-31 can contain phone numbers.
 
 If something fails, note what the screen says and look in `~/.zetachat/zetachat.log`.
-Read the log before sharing it; it can contain phone numbers.
+Read the log before sharing it.
 
 ## Old checks, speed, Windows (stage 4)
 
