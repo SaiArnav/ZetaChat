@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/harmonica"
@@ -280,7 +281,7 @@ func (p *pet) drawPerched(c *Canvas, body, border Rect, t *Theme, now time.Time)
 	if f.up == 0 && off == 0 {
 		for i := range f.legs {
 			if f.legs[i] != '.' {
-				q := crabColours['D']
+				q := t.crab()['D']
 				c.pixel(r.X+i, border.Y*2, rgb(uint32(q.R)<<16|uint32(q.G)<<8|uint32(q.B)))
 			}
 		}
@@ -358,7 +359,7 @@ func freeCol(c *Canvas, x, y, w, h int) bool {
 			}
 			cl := &c.cells[j*c.W+i]
 			if j == y+h-1 {
-				if cl.s != " " && cl.s != "─" && cl.s != "▄" {
+				if cl.s != " " && cl.s != "─" && !strings.Contains(rising, cl.s) {
 					return false
 				}
 				continue
@@ -395,7 +396,7 @@ func (c *Canvas) pixel(x, py int, col Color) {
 	switch p.s {
 	case "▀":
 		top = p.st.FG
-	case "▄":
+	case "▃", "▄", "▅", "▆", "▇":
 		bot = p.st.FG
 	}
 	if py&1 == 0 {

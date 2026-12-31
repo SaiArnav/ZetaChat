@@ -204,7 +204,10 @@ func TestNothingStaysOnTheGlass(t *testing.T) {
 					g.send(tea.WindowSizeMsg{Width: s[0], Height: s[1]})
 				}
 			}},
-			{"theme", func(int) { l := looks()[r.Intn(6)]; g.m.setTheme(l.theme, l.mode) }},
+			{"theme", func(int) { ls := looks(); l := ls[r.Intn(len(ls))]; g.m.setTheme(l.theme, l.mode) }},
+			{"the chats aside", func(int) { g.keys("ctrl+b") }},
+			{"the details aside", func(int) { g.keys("ctrl+p") }},
+			{"a while later", func(int) { g.clock = g.clock.Add(time.Duration(r.Intn(2000)) * time.Millisecond) }},
 			{"wait for pictures", func(int) { time.Sleep(15 * time.Millisecond) }},
 		}
 		var done []string

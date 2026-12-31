@@ -18,13 +18,23 @@ func looks() []look {
 	var out []look
 	for _, t := range settings.Themes {
 		for _, md := range settings.Modes {
+			if t == cursed && md == "light" {
+				continue // it is always night there
+			}
 			out = append(out, look{t, md})
 		}
 	}
 	return out
 }
 
-var themeNotes = map[string]string{"aurora": "calm planes of colour", "ledger": "quiet lines, dense", "frame": "rounded boxes"}
+var themeNotes = map[string]string{"aurora": "calm planes of colour", "ledger": "quiet lines, dense", "frame": "rounded boxes", cursed: "every edge burns"}
+
+func (l look) String() string {
+	if l.theme == cursed {
+		return "Sukuna"
+	}
+	return titleCase(l.theme) + " " + l.mode
+}
 
 // openThemes shows every look at once on the real screen behind it. then, if
 // given, comes after a choice or esc.
@@ -45,7 +55,7 @@ func (m *Model) openThemes(then func()) tea.Cmd {
 	p.list = func(string) []choice {
 		var cs []choice
 		for _, l := range all {
-			cs = append(cs, choice{label: titleCase(l.theme) + " " + l.mode, note: themeNotes[l.theme], on: l == was, run: func() tea.Cmd {
+			cs = append(cs, choice{label: l.String(), note: themeNotes[l.theme], on: l == was, run: func() tea.Cmd {
 				m.setTheme(l.theme, l.mode)
 				next()
 				return nil
@@ -111,7 +121,7 @@ func (m *Model) openSettings() tea.Cmd {
 			own = []choice{{label: "My photo in Local", note: note, run: func() tea.Cmd { return m.openOwnPhoto(o, back) }}}
 		}
 		return append([]choice{
-			{label: "Theme", note: titleCase(s.Theme) + " " + s.Mode, run: func() tea.Cmd { return m.openThemes(back) }},
+			{label: "Theme", note: look{s.Theme, s.Mode}.String(), run: func() tea.Cmd { return m.openThemes(back) }},
 			line("Accent colour", s.Accent, func() { s.Accent = cycle(settings.Accents, s.Accent, 1) }),
 			toggle("Pinch the crab", &s.Pet.On),
 			toggle("Pinch speaks", &s.Pet.Bubbles),

@@ -211,7 +211,7 @@ func (m *Model) drawPopup(c *Canvas) {
 			under = s[cur:n]
 		}
 		c.text(in.X+width(s[:cur]), y, under, Style{FG: t.OnAccent, BG: t.Accent, Mark: true})
-		c.hline(in.X, y+1, in.W, "─", st(t.Faint))
+		c.edgeH(in.X, y+1, in.W, st(t.Faint))
 		y += 2
 	}
 	if p.grid {

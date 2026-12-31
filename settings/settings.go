@@ -44,7 +44,7 @@ type Panes struct {
 }
 
 type Settings struct {
-	Theme         string  `json:"theme"`    // aurora, ledger, frame
+	Theme         string  `json:"theme"`    // aurora, ledger, frame, sukuna
 	Mode          string  `json:"mode"`     // dark, light
 	Accent        string  `json:"accent"`   // auto = the theme's own
 	Welcomed      bool    `json:"welcomed"` // the first-run theme picker was shown
@@ -69,7 +69,7 @@ type Settings struct {
 }
 
 var (
-	Themes  = []string{"aurora", "ledger", "frame"}
+	Themes  = []string{"aurora", "ledger", "frame", "sukuna"}
 	Modes   = []string{"dark", "light"}
 	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
 	Links   = []string{"off", "ask", "always"}

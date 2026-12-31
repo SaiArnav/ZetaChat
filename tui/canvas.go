@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -104,6 +105,7 @@ type Canvas struct {
 	pics   []placed
 	pane   string  // what is being drawn now
 	made   *loader // makes the badges, nil = only blocks
+	fire   *flames // edges burn, nil = they are lines
 	square bool    // boxes have straight corners
 	cuts   []int   // columns where rows may be cut into parts, see graphics.Seg
 }
@@ -412,12 +414,13 @@ func wrap(s string, w int) []string {
 func (c *Canvas) encode(p termenv.Profile) string {
 	var b strings.Builder
 	b.Grow(c.W * c.H * 4)
+	cuts := slices.Compact(slices.Sorted(slices.Values(c.cuts)))
 	for y := 0; y < c.H; y++ {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
 		from := 0
-		for _, x := range c.cuts {
+		for _, x := range cuts {
 			if x <= from || x >= c.W {
 				continue
 			}

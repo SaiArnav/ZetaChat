@@ -69,7 +69,7 @@ cd32ca| ▜     Show chats: Groups                                              
 75bcbd| ▜     Go to WhatsApp                                                         ┃ 
 bf01fe|▄▄▄▄   Go to Local                                                          ▄▄▄▄
 36f87b|                                                                                
-8718de|      27 entries   enter chooses   esc closes                                   
+8718de|      30 entries   enter chooses   esc closes                                   
 ca1f69|                                                                                
 e9153b|▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 53f515|  enter send   alt+enter new line   up messages   ctrl+o file                   

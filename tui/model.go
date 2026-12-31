@@ -219,6 +219,9 @@ func (m *Model) now() time.Time { return m.opt.Now() }
 // applySettings makes every setting that can be seen take effect now.
 func (m *Model) applySettings() {
 	s := m.set
+	if s.Theme == cursed {
+		s.Mode = "dark"
+	}
 	m.theme = newTheme(s.Theme, s.Mode, s.Accent)
 	for _, a := range m.plats {
 		if r, ok := a.(interface{ SetReadReceipts(bool) }); ok {

@@ -112,6 +112,7 @@ Each server is a folder of its channels and threads: `u` in the chat list goes t
 | ctrl+t, or `:tada:` while writing | any emoji; tab completes a code that you began |
 | ctrl+r | record a voice message (needs `ffmpeg`) |
 | `u`, `/`, `P` in the chat list | unread or groups only, find a chat, show the profile photo |
+| ctrl+b, ctrl+p | hide or show the chats, the details; the chat gets the room |
 | `,` | settings |
 | ctrl+g, ctrl+c | home, quit |
 
@@ -124,7 +125,8 @@ Messages written while offline wait, also through a restart, and go out once whe
 
 ## Looks
 
-Three themes, Aurora, Ledger and Frame, each dark and light. All of them have the same layout, so nothing moves when you change it.
+Aurora, Ledger and Frame, each dark and light, and Sukuna, where every edge burns. All of them have the same layout, so
+nothing moves when you change it. The fire stands still with Reduced motion and while the window is not in front.
 Pinch the crab lives on the message box: it brings new messages, puts on sunglasses when you send one, sleeps when
 nothing happens and cries without a connection. Turn it off in the settings.
 

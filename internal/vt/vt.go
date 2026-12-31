@@ -35,6 +35,7 @@ type Term struct {
 	Scrolls  int // lines lost at the top
 	Wraps    int
 	Pictures int             // drawn so far
+	Bytes    int             // read so far
 	Kitty    map[string]bool // pictures the terminal holds
 	Missing  int             // placeholders for a picture it does not hold
 
@@ -250,6 +251,7 @@ func (t *Term) apc(b []byte) {
 }
 
 func (t *Term) Write(b []byte) (int, error) {
+	t.Bytes += len(b)
 	n := len(b)
 	for len(b) > 0 {
 		switch c := b[0]; {

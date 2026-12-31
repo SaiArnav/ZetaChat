@@ -122,7 +122,7 @@ func drawRail(c *Canvas, g Regions, v chromeView) {
 		st := fg(t.Muted)
 		if baseOrAll(v.plat) == p {
 			c.fill(r, t.Surface)
-			c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
+			c.bar(r, t)
 			st = fg(t.Text).bold()
 		}
 		y, n := r.Y, v.unread[p]
@@ -249,7 +249,7 @@ func drawRow(c *Canvas, r Rect, v rowView) {
 	t := v.t
 	if v.sel || v.open {
 		c.fill(r, t.Sel)
-		c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
+		c.bar(r, t)
 	}
 	on := c.at(r.X+1, r.Y)
 	f := faceIn(r)
@@ -527,7 +527,28 @@ func (t *Theme) stripe() string {
 	return "▐"
 }
 
-func (c *Canvas) edgeH(x, y, w int, st Style) { c.hline(x, y, w, "─", st) }
+// bar marks what is chosen, at its left side.
+func (c *Canvas) bar(r Rect, t *Theme) {
+	if c.fire == nil {
+		c.vline(r.X, r.Y, r.H, "▌", fg(t.Accent))
+		return
+	}
+	still := *c.fire // photos stand beside it
+	still.phase = 7
+	old := c.fire
+	c.fire = &still
+	c.flameV(r.X, r.Y, r.H, false, true)
+	c.fire = old
+}
+
+func (c *Canvas) edgeH(x, y, w int, st Style) {
+	if c.fire != nil {
+		c.flameH(x, y, w, st.FG != c.fire.calm)
+		return
+	}
+	c.hline(x, y, w, "─", st)
+}
+
 func (c *Canvas) edgeV(x, y, h int, st Style) { c.vline(x, y, h, "│", st) }
 
 func (k cardView) color(t *Theme) Color {

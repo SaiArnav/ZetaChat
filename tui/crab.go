@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 )
@@ -57,6 +58,24 @@ var crabColours = map[byte]color.RGBA{
 	'O': {0xf0, 0x6a, 0x3c, 255}, 'D': {0xc9, 0x45, 0x2b, 255}, 'H': {0xff, 0xc9, 0x96, 255},
 	'P': {0xff, 0x9d, 0x8a, 255}, 'R': {0xe0, 0x2f, 0x3f, 255}, 'M': {0xff, 0xf3, 0xdf, 255},
 	'V': {0xe2, 0xb9, 0x7d, 255}, 'T': {0x4d, 0xb5, 0xff, 255},
+}
+
+// In the Sukuna theme it is cursed: blood red, golden eyes, marks on its cheeks.
+var (
+	cursedCrab = map[byte]color.RGBA{
+		'K': {0x26, 0x04, 0x0a, 255}, 'E': {0x10, 0x02, 0x05, 255}, 'W': {0xff, 0xd0, 0x4a, 255},
+		'O': {0xd8, 0x18, 0x2c, 255}, 'D': {0x8a, 0x0c, 0x1c, 255}, 'H': {0xff, 0x7a, 0x4a, 255},
+		'P': {0xff, 0x5a, 0x3c, 255}, 'R': {0xff, 0x9a, 0x3d, 255}, 'M': {0xff, 0xe2, 0xc4, 255},
+		'V': {0x8a, 0x0c, 0x1c, 255}, 'T': {0xff, 0x9a, 0x3d, 255},
+	}
+	cursedMarks = []part{{2, 7, sprite{"KKK", "..."}}, {2, 9, sprite{"KK"}}, {15, 7, sprite{"KKK"}}, {16, 9, sprite{"KK"}}}
+)
+
+func (t *Theme) crab() map[byte]color.RGBA {
+	if t.Border == BorderFire {
+		return cursedCrab
+	}
+	return crabColours
 }
 
 // Without colour: letters.
@@ -115,6 +134,10 @@ func (f pose) pixels() [][]byte {
 // crab draws a frame with its lowest pixel at the lower edge of r, less off
 // pixels. Only what fits into r is drawn.
 func (c *Canvas) crab(r Rect, f pose, off int, t *Theme) {
+	colours := t.crab()
+	if t.Border == BorderFire {
+		f.parts = append(slices.Clone(cursedMarks), f.parts...)
+	}
 	px := f.pixels()
 	at := func(w, h int, back color.RGBA) *image.RGBA {
 		im := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -123,7 +146,7 @@ func (c *Canvas) crab(r Rect, f pose, off int, t *Theme) {
 			for x := range w {
 				col := back
 				if gy := y*gh/h - (gh - off - len(px)); gy >= 0 && gy < len(px) {
-					if q, ok := crabColours[px[gy][x*crabW/w]]; ok {
+					if q, ok := colours[px[gy][x*crabW/w]]; ok {
 						col = q
 					}
 				}
@@ -137,7 +160,7 @@ func (c *Canvas) crab(r Rect, f pose, off int, t *Theme) {
 	// says more.
 	rank := func(q color.RGBA) int {
 		for i, k := range "KDOHPVMTRWE" {
-			if q == crabColours[byte(k)] {
+			if q == colours[byte(k)] {
 				return i + 1
 			}
 		}

@@ -91,18 +91,18 @@ c862b9|  ▝▜  ▛▘    ▗▟  ▙▖ Dev K   Go to Inbox
 3fbe62|            ▝▜  T▌         Go to WhatsApp                                                                               
 80db62|            ▗▟  ▙▖ Desig   Go to Local                                                                                  
 759869|  ▗▟  ▙▖      DC   Mina:   Go to Discord                                                                                
-89c044|    L       ▝▜  T▌         Settings                                                          ,                          
-ad109e|  ▝▜  ▛▘    ▗▟  ▙▖ Leo     Theme: Aurora dark ✓                                                 1                       
-e30eab|  Local       L    Headi   Theme: Aurora light                                                                          
-427562|  5 new     ▝▜  L▌         Theme: Ledger dark                                                                           
-7204c5|            ▗▟  ▙▖ Priya   Theme: Ledger light                                                                          
-25f2fa|  ▗▟  ▙▖      PN   File:   Theme: Frame dark                                                             Leo is nearby  
-c47662|    D       ▝▜  W▌         Theme: Frame light                                                               ▐▟▌▗▚▗▚▐▙▌  
-6e7a39|  ▝▜  ▛▘    ▗▟  ▙▖ Book    Hide Pinch the crab                                                              ▗▟▀    ▄▙▖  
-5d2a70| Discord      BC   You:    All keys                                                          ?              ▐▀▀▀▘▝▀▀▀▌  
-a0bd80|            ▝▜  W▌         About ZetaChat                                                       ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
+b989a2|    L       ▝▜  T▌         Hide or show the chats                                       ctrl+b                          
+da39a4|  ▝▜  ▛▘    ▗▟  ▙▖ Leo     Hide or show the details                                     ctrl+p  1                       
+25190d|  Local       L    Headi   Settings                                                          ,                          
+f0e6d2|  5 new     ▝▜  L▌         Theme: Aurora dark ✓                                                                         
+7204c5|            ▗▟  ▙▖ Priya   Theme: Aurora light                                                                          
+061506|  ▗▟  ▙▖      PN   File:   Theme: Ledger dark                                                            Leo is nearby  
+86985e|    D       ▝▜  W▌         Theme: Ledger light                                                              ▐▟▌▗▚▗▚▐▙▌  
+36d09a|  ▝▜  ▛▘    ▗▟  ▙▖ Book    Theme: Frame dark                                                                ▗▟▀    ▄▙▖  
+9e7985| Discord      BC   You:    Theme: Frame light                                                               ▐▀▀▀▘▝▀▀▀▌  
+191669|            ▝▜  W▌         Theme: Sukuna                                                        ▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄
 642a66|            ▗▟  ▙▖ Flat                                                                                                 
-b64bca|              F4   Boile  27 entries   enter chooses   esc closes                                                       
+b64bca|              F4   Boile  30 entries   enter chooses   esc closes                                                       
 2d1c7a|            ▝▜  T▌                                                                                                      
 d647f9|  « hide                                      ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 6940df|  enter send   alt+enter new line   up messages   ctrl+o file   ctrl+k commands   tab chats   esc back                  

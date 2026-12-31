@@ -124,8 +124,8 @@ func (c *Canvas) logo(x, y int, p core.Platform, size Rect, t *Theme) {
 
 // mark is ZetaChat's own.
 func (c *Canvas) mark(r Rect, t *Theme) {
-	c.disc(r, "mark", "", 0, t, func(w, h int, _, _ color.RGBA, _ bool) *image.RGBA {
-		im := badge.Mark(w, h)
+	c.disc(r, "mark"+t.Name[:1], "", 0, t, func(w, h int, _, _ color.RGBA, _ bool) *image.RGBA {
+		im := badge.Mark(w, h, t.Border == BorderFire)
 		if c.mono { // its shape in one colour
 			for i := 0; i < len(im.Pix); i += 4 {
 				copy(im.Pix[i:], []uint8{im.Pix[i+3], im.Pix[i+3], im.Pix[i+3]})

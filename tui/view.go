@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -78,6 +79,7 @@ func (m *Model) drawScreen() *Canvas {
 	t := m.theme
 	c := newCanvas(m.w, m.h, t.Bg)
 	c.mono, c.made, c.square = m.opt.Profile == termenv.Ascii, m.pics, t.Border == BorderLine
+	c.fire = m.fire()
 	m.canvas = c
 	if m.w < minW || m.h < minH {
 		r := c.all()
@@ -94,6 +96,7 @@ func (m *Model) drawScreen() *Canvas {
 			body, ground := r.splitBottom(1)
 			m.pet.drawPerched(c, body, ground, t, m.now())
 		}
+		c.blaze(Rect{0, m.h - 4, m.w, 3}, t)
 		m.drawHeader(c)
 		m.drawFooter(c)
 		return c
@@ -162,6 +165,7 @@ func (m *Model) drawMain(c *Canvas, g Regions) {
 		y := g.Body.Y + g.Body.H/2 - 1
 		c.middle(g.Body, y, "Choose a chat", fg(t.Text).bold())
 		c.middle(g.Body, y+1, "arrows move, enter opens", fg(t.Muted))
+		c.blaze(Rect{g.Body.X, g.mainBox.Y + g.mainBox.H - 6, g.Body.W, 5}, t)
 		return
 	}
 	cv := m.open
@@ -298,6 +302,11 @@ func (m *Model) drawHeader(c *Canvas) {
 	t := m.theme
 	r := Rect{0, 0, c.W, 1}
 	c.fill(r, t.Bar)
+	if c.fire != nil { // the glow of a fire that dies away
+		for x := range c.W {
+			c.fill(Rect{x, 0, 1, 1}, mix(t.Bar, t.Bg, math.Abs(2*float64(x)/float64(c.W)-1)))
+		}
+	}
 	x := 2
 	if m.link != nil || !m.home && shapeFor(m.w) == Single {
 		n := c.text(1, 0, "‹ Back", fg(t.Muted))
@@ -328,6 +337,7 @@ func (m *Model) drawHeader(c *Canvas) {
 		end -= 3
 		end -= c.right(end, 0, dot, fg(col)) + 2
 	}
+	c.cuts = append(c.cuts, end) // the words are drawn with every change, see graphics.Screen
 	msgs, _ := m.unreadTotals()
 	if u := msgs[core.PlatformAll]; u > 0 {
 		s := countText(u) + " unread"

@@ -67,16 +67,20 @@ func (c *Canvas) box(r Rect, st Style, title string, titleStyle Style) {
 	if r.W < 2 || r.H < 2 {
 		return
 	}
-	c.edgeH(r.X+1, r.Y, r.W-2, st)
-	c.edgeH(r.X+1, r.Y+r.H-1, r.W-2, st)
-	c.edgeV(r.X, r.Y+1, r.H-2, st)
-	c.edgeV(r.X+r.W-1, r.Y+1, r.H-2, st)
-	k := "╭╮╰╯"
-	if c.square {
-		k = "┌┐└┘"
-	}
-	for i, g := range []rune(k) {
-		c.text(r.X+i%2*(r.W-1), r.Y+i/2*(r.H-1), string(g), st)
+	if c.fire != nil {
+		c.flameBox(r, st.FG != c.fire.calm)
+	} else {
+		c.edgeH(r.X+1, r.Y, r.W-2, st)
+		c.edgeH(r.X+1, r.Y+r.H-1, r.W-2, st)
+		c.edgeV(r.X, r.Y+1, r.H-2, st)
+		c.edgeV(r.X+r.W-1, r.Y+1, r.H-2, st)
+		k := "╭╮╰╯"
+		if c.square {
+			k = "┌┐└┘"
+		}
+		for i, g := range []rune(k) {
+			c.text(r.X+i%2*(r.W-1), r.Y+i/2*(r.H-1), string(g), st)
+		}
 	}
 	if title != "" && r.W > 6 {
 		c.text(r.X+2, r.Y, " "+cut(title, r.W-6)+" ", titleStyle)

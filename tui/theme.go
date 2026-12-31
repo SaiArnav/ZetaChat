@@ -13,6 +13,7 @@ const (
 	BorderNone  Border = iota // aurora: planes of colour
 	BorderLine                // ledger: thin lines
 	BorderRound               // frame: rounded boxes
+	BorderFire                // sukuna: flames, see fire.go
 )
 
 // Theme is everything that makes one look: lines, corners and colours,
@@ -54,6 +55,9 @@ var palettes = map[[2]string]palette{
 	{"frame", "light"}:  {bg: 0xf1f8f5, surface: 0xf1f8f5, raised: 0xe2efea, sel: 0xc9e4da, bar: 0xf1f8f5, text: 0x10302a, muted: 0x4b6f66, faint: 0x9dbdb3, accent: 0x0a7a55, good: 0x0a7a55, warn: 0x8f5a00, link: 0x0b62b0, mine: 0xc3e6d8, theirs: 0xffffff},
 }
 
+// The one theme without a light side.
+var cursedPalette = palette{bg: 0x0b0406, surface: 0x12060a, raised: 0x1d080d, sel: 0x4a0b17, bar: 0x2b060d, text: 0xffe9e0, muted: 0xc48a86, faint: 0x7a1a26, accent: 0xff4030, good: 0xffb066, warn: 0xffd166, link: 0xffa58f, mine: 0x560d1a, theirs: 0x1f0a10}
+
 var accents = map[string][2]Color{ // dark, light
 	"krill":  {rgb(0xff8fa3), rgb(0xc92f55)},
 	"ice":    {rgb(0x7fd4f5), rgb(0x0b6e99)},
@@ -62,7 +66,7 @@ var accents = map[string][2]Color{ // dark, light
 	"violet": {rgb(0xb9a5ff), rgb(0x6a48c8)},
 }
 
-// newTheme builds one of the six looks. Unknown names give the default.
+// newTheme builds one of the looks. Unknown names give the default.
 // accent "auto" is the theme's own.
 func newTheme(name, mode, accent string) *Theme {
 	light := mode == "light"
@@ -70,7 +74,9 @@ func newTheme(name, mode, accent string) *Theme {
 		mode = "dark"
 	}
 	p, ok := palettes[[2]string{name, mode}]
-	if !ok {
+	if name == cursed {
+		p, mode, light = cursedPalette, "dark", false
+	} else if !ok {
 		name = "aurora"
 		p = palettes[[2]string{name, mode}]
 	}
@@ -80,7 +86,10 @@ func newTheme(name, mode, accent string) *Theme {
 		Text: rgb(p.text), Faint: rgb(p.faint), Mine: rgb(p.mine), Theirs: rgb(p.theirs),
 		Avatars: []Color{rgb(0x3f73b5), rgb(0x1a7f74), rgb(0x9a559e), rgb(0xb0582f), rgb(0x5d7833), rgb(0x6266c2), rgb(0xb04468), rgb(0x2f7d9b)},
 	}
-	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound}[name]
+	t.Border = map[string]Border{"ledger": BorderLine, "frame": BorderRound, cursed: BorderFire}[name]
+	if name == cursed {
+		t.Avatars = []Color{rgb(0x8f1d2c), rgb(0xa8371b), rgb(0x7a1f4b), rgb(0x99501f), rgb(0x6b1616), rgb(0x9c2f5a), rgb(0x7d3a14), rgb(0x5c2350)}
+	}
 	bad, i := rgb(0xff7b72), 0
 	if light {
 		bad, i = rgb(0xb42318), 1

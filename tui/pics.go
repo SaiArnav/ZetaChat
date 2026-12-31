@@ -218,6 +218,9 @@ func (c *Canvas) place(s *graphics.Screen, key string, r Rect, blocks *image.RGB
 		return
 	}
 	c.pics = append(c.pics, placed{s, key, r, c.pane})
+	if c.fire != nil && (c.pane == "chrome" || c.pane == "home") { // it stands in a row that burns
+		c.cuts = append(c.cuts, r.X, r.X+r.W)
+	}
 	for y := r.Y; y < min(r.Y+r.H, c.H-1); y++ { // the last row would scroll
 		for x := r.X; x < r.X+r.W; x++ {
 			if p := c.at(x, y); p != nil {

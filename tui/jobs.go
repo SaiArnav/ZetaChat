@@ -277,12 +277,15 @@ func heartbeat() tea.Cmd {
 
 // animate keeps exactly one timer running, and none when nothing moves.
 func (m *Model) animate() tea.Cmd {
-	if !m.petVisible() {
-		return nil
-	}
 	now := m.now()
-	m.pet.home = m.home
-	d := m.pet.next(now)
+	d := time.Duration(0)
+	if m.petVisible() {
+		m.pet.home = m.home
+		d = m.pet.next(now)
+	}
+	if m.burning() && (d == 0 || d > fireStep) {
+		d = fireStep
+	}
 	if d == 0 || m.tickAt.After(now) && !m.tickAt.After(now.Add(d+10*time.Millisecond)) {
 		return nil
 	}

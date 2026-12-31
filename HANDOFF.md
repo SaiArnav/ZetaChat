@@ -20,7 +20,9 @@ Labels as below. The next open box is where to go on.
 - [x] Pinch the crab (`tui/crab.go`) in place of the penguins, a sharp picture
   where the terminal shows them
 - [x] The ZetaChat mark (`internal/badge/mark.go`), preview sent to the owner
-- [ ] The Sukuna theme
+- [x] The Sukuna theme (`tui/fire.go`): fire on every edge, 6 frames a second of
+  at most 21 KB at 150x45, no photo sent again (`TestFireIsCheap`). Own art;
+  the figure itself is not drawn
 - [ ] Settings in sections; name, about, photo and privacy at the services
 - [ ] Look at every screen in every theme, long random test, review of the diff
 

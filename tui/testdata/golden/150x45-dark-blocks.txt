@@ -112,24 +112,24 @@ b176c9|            ▝▜  T▌                        Go to Telegram           
 c7f84c|            ▗▟  ▙▖ Design crit muted      Go to WhatsApp                                                              M▌ Mina                  owner  
 e88f3b|  ▗▟  ▙▖      DC   Mina: Voice message    Go to Local                                                                 T▌ Tomas                 admin  
 e6deca|    L       ▝▜  T▌                        Go to Discord                                                               A▌ Asha                         
-a88a0b|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                    Settings                                                          ,         P▌ Priya                        
-eac52c|  Local       L    Heading out, back to   Theme: Aurora dark ✓                                                        D▌ Dev                          
-edf416|  5 new     ▝▜  L▌                        Theme: Aurora light                                                                                         
-d31845|            ▗▟  ▙▖ Priya N                Theme: Ledger dark                                                                                          
-f9fbc7|  ▗▟  ▙▖      PN   File: lease-final.pd   Theme: Ledger light                                                                                         
-7185ef|    D       ▝▜  W▌                        Theme: Frame dark                                                                                           
-bc82b3|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted        Theme: Frame light                                                                                          
-f4bf1f| Discord      BC   You: chapter 9 by Fr   Hide Pinch the crab                                                                                         
-be12b9|            ▝▜  W▌                        All keys                                                          ?                                         
-54abd7|            ▗▟  ▙▖ Flat 4B                About ZetaChat                                                                                              
-ee0c24|              F4   Boiler is fixed now    Home screen                                                  ctrl+g                                         
-1a48f4|            ▝▜  T▌                        Quit                                                         ctrl+c                                         
-2c5ba6|            ▗▟  ▙▖ Sam Ortiz                                                                                                                          
-82b3b0|              SO   You: Thank you!       enter chooses   esc closes                                                                                   
-74e354|            ▝▜  T▌                                                                                             rby                                    
-83ad1b|            ▗▟  ▙▖ Hostel Lena           Fri                                                            ▐▟▌▗▚▗▚▐▙▌                                    
-2d560c|              HL   Two beds are free                                                                    ▗▟▀    ▄▙▖                                    
-1f3670|            ▝▜  W▌                                                                                      ▐▀▀▀▘▝▀▀▀▌                                    
+c496bc|  ▝▜  ▛▘    ▗▟  ▙▖ Leo                    Hide or show the chats                                       ctrl+b         P▌ Priya                        
+fcbf56|  Local       L    Heading out, back to   Hide or show the details                                     ctrl+p         D▌ Dev                          
+f00f25|  5 new     ▝▜  L▌                        Settings                                                          ,                                         
+2ffab0|            ▗▟  ▙▖ Priya N                Theme: Aurora dark ✓                                                                                        
+f9fbc7|  ▗▟  ▙▖      PN   File: lease-final.pd   Theme: Aurora light                                                                                         
+374225|    D       ▝▜  W▌                        Theme: Ledger dark                                                                                          
+3357c9|  ▝▜  ▛▘    ▗▟  ▙▖ Book club muted        Theme: Ledger light                                                                                         
+e6e57a| Discord      BC   You: chapter 9 by Fr   Theme: Frame dark                                                                                           
+acc33e|            ▝▜  W▌                        Theme: Frame light                                                                                          
+457bbf|            ▗▟  ▙▖ Flat 4B                Theme: Sukuna                                                                                               
+cd6593|              F4   Boiler is fixed now    Hide Pinch the crab                                                                                         
+35dc26|            ▝▜  T▌                        All keys                                                          ?                                         
+5b88eb|            ▗▟  ▙▖ Sam Ortiz              About ZetaChat                                                                                              
+bd147b|              SO   You: Thank you!        Home screen                                                  ctrl+g                                         
+4f83c9|            ▝▜  T▌                        Quit                                                         ctrl+c  rby                                    
+c42363|            ▗▟  ▙▖ Hostel Lena                                                                                 ▐▙▌                                    
+b2e78d|              HL   Two beds are free     enter chooses   esc closes                                            ▄▙▖                                    
+1a2365|            ▝▜  W▌                                                                                             ▀▀▌                                    
 7042dc|            ▗▟  ▙▖ Climbing muted        Fri  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▀▄▀▄▄▀▄▀▄▄▄                                  
 49d6a6|              C    Mina: Tuesday at 7?            Write a message                                                                                     
 0dd262|            ▝▜  W▌                                                                                                                                    

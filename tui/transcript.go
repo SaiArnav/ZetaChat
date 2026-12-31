@@ -368,7 +368,7 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 			case it.hole:
 				c.middle(row, y, "Messages are missing here; scroll up and they are fetched", fg(t.Warn))
 			case it.news > 0:
-				c.hline(r.X+1, y, w-2, "─", fg(t.Accent))
+				c.edgeH(r.X+1, y, w-2, fg(t.Accent))
 				c.middle(row, y, " "+plural(it.news, "new message", "new messages")+" ", fg(t.accentText()).bold())
 			default:
 				drawMessage(c, row, *it.msg)

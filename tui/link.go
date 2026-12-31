@@ -505,7 +505,7 @@ func (m *Model) drawLink(c *Canvas) {
 		c.fill(left, t.Surface)
 	case BorderLine:
 		c.hline(left.X, left.Y, left.W, "─", fg(t.Faint))
-	case BorderRound:
+	default:
 		c.box(left, fg(t.Faint), "", Style{})
 	}
 	c.within(in, func() {

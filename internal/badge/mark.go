@@ -24,8 +24,14 @@ var (
 
 var bolt = []pt{{.37, -.74}, {-.25, .09}, {.01, .09}, {-.37, .74}, {.25, -.09}, {-.01, -.09}}
 
-// Mark draws the logo in the middle of w by h pixels, clear around it.
-func Mark(w, h int) *image.RGBA {
+// Mark draws the logo in the middle of w by h pixels, clear around it. A cursed
+// one is all blood and fire.
+func Mark(w, h int, cursed bool) *image.RGBA {
+	ember, tide := ember, tide
+	if cursed {
+		ember = shade{color.RGBA{0xff, 0x2a, 0x2a, 255}, color.RGBA{0xff, 0x9a, 0x3d, 255}}
+		tide = shade{color.RGBA{0x7a, 0x06, 0x18, 255}, color.RGBA{0xe0, 0x16, 0x2b, 255}}
+	}
 	W, H := w*super, h*super
 	r := float64(min(W, H)) / 2 * .97
 	out := image.NewRGBA(image.Rect(0, 0, W, H))

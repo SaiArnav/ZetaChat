@@ -72,9 +72,13 @@ func (m *Model) commands() []choice {
 			add("What the "+platformTitle(p)+" bot can see, and its invitation", "", func() tea.Cmd { return m.askGuide(g) })
 		}
 	}
+	add("Hide or show the chats", m.key("chats"), func() tea.Cmd { m.shutList(); return nil })
+	if m.open != nil {
+		add("Hide or show the details", m.key("details"), func() tea.Cmd { m.shutInfo(); return nil })
+	}
 	add("Settings", m.key("settings"), m.openSettings)
 	for _, l := range looks() {
-		out = append(out, choice{label: "Theme: " + titleCase(l.theme) + " " + l.mode, on: l == look{m.set.Theme, m.set.Mode}, run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
+		out = append(out, choice{label: "Theme: " + l.String(), on: l == look{m.set.Theme, m.set.Mode}, run: func() tea.Cmd { m.setTheme(l.theme, l.mode); return nil }})
 	}
 	if m.set.Pet.On {
 		add("Hide Pinch the crab", "", func() tea.Cmd { cmd, _ := m.slash("/pet off"); return cmd })
