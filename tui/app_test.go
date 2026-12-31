@@ -556,3 +556,6 @@ func TestMessageHeightMatchesDrawing(t *testing.T) {
 		}
 	})
 }
+
+// The computer that runs the tests may ask for few animations.
+func init() { settings.CalmSystem = func() bool { return false } }

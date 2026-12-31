@@ -140,7 +140,7 @@ To see a picture of your own as the figure, put it here (`.png` or `.gif`; the p
 | Sukuna | `C:\Users\YOU\.zetachat\sukuna.png` or `sukuna.gif` | `~/.zetachat/sukuna.png` |
 | Gojo | `C:\Users\YOU\.zetachat\gojo.png` or `gojo.gif` | `~/.zetachat/gojo.png` |
 
-Best: 480 x 480 pixels, upright, with a transparent background. Choose the theme again after changing the file.
+Best: 480 x 480 pixels, upright, with a transparent background. ZetaChat takes it within a few seconds, also a new one.
 
 Settings, Animation has three steps: **full**, **reduced** (a still scene, the figure answers only to what you do) and **off**.
 Everything stands still by itself while you scroll, while a window is open over the chat and while ZetaChat is not in front.
