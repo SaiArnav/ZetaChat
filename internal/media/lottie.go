@@ -25,8 +25,8 @@ import (
 // number of shapes and the time.
 
 const (
-	maxLottie      = 4 << 20 // unpacked
-	maxBrackets    = 36      // inside each other: every one is read again by the one around it
+	maxLottie      = 4 << 20  // unpacked
+	maxNested      = 48 << 20 // every byte times the brackets around it: each of them reads it again
 	maxLottieDepth = 12
 	maxLottieTime  = 6 * time.Second
 )
@@ -975,10 +975,12 @@ func upTo(r io.Reader) ([]byte, error) {
 	return out, err
 }
 
-// deepest is how many brackets of a JSON text lie inside each other.
-func deepest(b []byte) int {
-	n, most, text := 0, 0, false
+// nested is what it costs to read a JSON text whose parts are read again by
+// all that is around them.
+func nested(b []byte) int {
+	n, sum, text := 0, 0, false
 	for i := 0; i < len(b); i++ {
+		sum += n
 		switch c := b[i]; {
 		case text && c == '\\':
 			i++
@@ -987,12 +989,11 @@ func deepest(b []byte) int {
 		case text:
 		case c == '{' || c == '[':
 			n++
-			most = max(most, n)
 		case c == '}' || c == ']':
 			n--
 		}
 	}
-	return most
+	return sum
 }
 
 func lottieClip(b []byte, size, most int) (c *Clip, err error) {
@@ -1002,7 +1003,7 @@ func lottieClip(b []byte, size, most int) (c *Clip, err error) {
 	if b = bytes.TrimSpace(b); len(b) == 0 || b[0] != '{' {
 		return nil, ErrStill
 	}
-	if deepest(b) > maxBrackets {
+	if nested(b) > maxNested {
 		return nil, ErrStill
 	}
 	defer func() { // a file no one expected must not end the program

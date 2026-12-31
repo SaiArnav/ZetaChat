@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/settings"
 )
 
 // Somebody hits every key and clicks everywhere, on every platform, in every
@@ -59,7 +60,7 @@ func TestMonkey(t *testing.T) {
 						p, id = a.m.open.chat.Platform, a.m.open.chat.ID
 					}
 				}
-				switch n := r.Intn(20); {
+				switch n := r.Intn(24); {
 				case n < 9:
 					what = keys[r.Intn(len(keys))]
 					a.keys(what)
@@ -93,6 +94,30 @@ func TestMonkey(t *testing.T) {
 						a.send(tea.BlurMsg{})
 					} else {
 						a.send(tea.FocusMsg{})
+					}
+				case n == 19:
+					what = "online"
+					a.demo[p].SetOnline(r.Intn(3) > 0)
+					a.settle()
+				case n == 20:
+					a.m.set.Animation = settings.Moves[r.Intn(len(settings.Moves))]
+					what = "animation " + a.m.set.Animation
+					a.m.applySettings()
+				case n == 21:
+					what = "many messages"
+					for range 30 {
+						a.demo[p].Say(id, "Bo", words[r.Intn(len(words))])
+					}
+					a.settle()
+				case n == 22:
+					what = "runs out"
+					q := core.Message{ID: fmt.Sprint("x", steps), Platform: p, ChatID: id, Text: words[r.Intn(len(words))], Timestamp: a.clock, Expires: a.clock.Add(time.Second)}
+					_ = a.m.store.SaveMessages([]core.Message{q})
+					a.send(incomingMsg{plat: p, m: q})
+					a.clock = a.clock.Add(time.Duration(r.Intn(3)) * time.Second)
+					a.run(a.m.dropExpired())
+					if a.m.open != nil && r.Intn(2) == 0 {
+						a.send(adMsg{a.m.openKey(), &core.Ad{ID: q.ID, Text: q.Text, Title: q.Text}})
 					}
 				default:
 					what = "time"

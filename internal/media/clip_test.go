@@ -255,7 +255,7 @@ func TestSmallFilesCannotCostMuch(t *testing.T) {
 	for name, b := range map[string][]byte{"big.webp": stormWebP(40, 6000, 900), "deep.json": []byte(deep), "wide.json": []byte(wide)} {
 		begin := time.Now()
 		_, _ = ReadClip(put(t, name, b), 100, 32)
-		if d := time.Since(begin); d > 20*time.Second {
+		if d := time.Since(begin); d > 10*time.Second {
 			t.Errorf("%s: %d KB took %v", name, len(b)>>10, d)
 		} else {
 			t.Logf("%s: %d KB took %v", name, len(b)>>10, d)

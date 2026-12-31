@@ -30,7 +30,7 @@ const (
 type reel struct {
 	small []*image.RGBA // for terminals without pictures, and as a start
 	step  time.Duration
-	made  time.Time
+	made  time.Time // or rather asked for
 }
 
 type reels struct {
@@ -132,13 +132,16 @@ func (m *Model) reel(key string, j picJob, find func() string) *reel {
 		return nil // asked again when it is drawn again
 	}
 	rs.busy[key] = true
+	asked := m.now()
 	m.loading.Add(1)
 	go func() {
 		defer m.loading.Done()
 		var r *reel
 		select {
 		case rs.line <- struct{}{}:
-			r = m.makeReel(key, j, find)
+			if r = m.makeReel(key, j, find); r != nil {
+				r.made = asked
+			}
 			<-rs.line
 		case <-m.ctx.Done():
 		}
@@ -191,7 +194,7 @@ func (m *Model) makeReel(key string, j picJob, find func() string) *reel {
 	if err != nil || len(clip.Frames) < 2 {
 		return nil // it does not move; the still picture is there
 	}
-	r := &reel{step: clip.Step, made: m.now()}
+	r := &reel{step: clip.Step}
 	part := centre(clip.Frames[0].Rect, float64(j.cols*cw)/float64(j.rows*ch))
 	for i, f := range clip.Frames {
 		if m.ctx.Err() != nil {
