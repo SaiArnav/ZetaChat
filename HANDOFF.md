@@ -58,6 +58,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 
 **Next:** the owner's yes for `main`. Then keys, tag and release as in [docs/releasing.md](docs/releasing.md).
 | 23 | README, releasing, HANDOFF | done ([docs/releasing.md](docs/releasing.md)): install, updates, security notes, reporting, release steps, trying the updater on Windows |
+| 24 | **new, medium**: a WebP of 41 bytes kept the processor busy for 10 seconds, at the largest allowed size over a minute | found by the new CI job that damages pictures, fixed, test first. WebP is read into memory before it is unpacked; 0.4 seconds now |
 
 ## Bugs, speed, two domains, security, the official route
 

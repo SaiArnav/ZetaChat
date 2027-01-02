@@ -1,6 +1,8 @@
 package media
 
 import (
+	"bytes"
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,6 +25,11 @@ func FuzzPictures(f *testing.F) {
 	f.Add([]byte("RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00\x2f\x00\x00\x00\x10\x07\x10\x11\x11\x88\x88\xfe\x07\x00"))
 	dir := f.TempDir()
 	f.Fuzz(func(t *testing.T, b []byte) {
+		// Large ones take their time, more so while the fuzzer measures; the
+		// limits for them have tests of their own.
+		if c, _, err := image.DecodeConfig(bytes.NewReader(b)); err == nil && c.Width*c.Height > 5_000_000 {
+			return
+		}
 		for _, ext := range []string{".gif", ".webp", ".json", ".png"} {
 			p := filepath.Join(dir, "x"+ext)
 			_ = os.WriteFile(p, b, 0o600)

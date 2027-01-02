@@ -9,8 +9,11 @@ import (
 	"image/color"
 	"image/gif"
 	"image/jpeg"
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/SaiArnav/ZetaChat/core"
 )
@@ -124,5 +127,28 @@ func TestMovingPicturesAreLimited(t *testing.T) {
 	}
 	if _, err := firstFrame(bytes.NewReader(append(webp, make([]byte, 20)...))); !errors.Is(err, ErrTooLarge) {
 		t.Fatal(err)
+	}
+}
+
+// Found by FuzzPictures: a picture of 4 megapixels in 41 bytes. At the end
+// of the file the library asked the disk again for every pixel.
+func TestWebPThatEndsTooEarlyIsQuick(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "x.webp")
+	if err := os.WriteFile(p, []byte("RIFF\x1a\x00\x00\x00WEBPVP8L\r\x00\x00\x00/\a\x10\x11\x11\x88\x88\x18\x88"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, ok := quickly(f, "webp").(*os.File); ok {
+		t.Error("reads from the disk, one piece for every pixel")
+	}
+	began := time.Now()
+	_, _ = Decode(p)
+	_, _ = Inspect(p)
+	if d := time.Since(began); d > 6*time.Second { // under 1 second; 10 before
+		t.Fatalf("took %v", d)
 	}
 }

@@ -104,7 +104,7 @@ func inspect(path string, own bool) (_ Info, err error) {
 			break // a photo, but not one to unpack
 		}
 		defer alone(unpacked(cfg, kind))()
-		if im, _, err := image.Decode(rewind(f)); err == nil {
+		if im, _, err := image.Decode(quickly(f, kind)); err == nil {
 			in.Thumb = thumbnail(upright(im, o))
 		} else {
 			in.Kind = core.KindFile
@@ -154,6 +154,20 @@ func isMedia(m string) bool {
 func rewind(f *os.File) io.Reader {
 	_, _ = f.Seek(0, io.SeekStart)
 	return f
+}
+
+// quickly is rewind for a whole picture. The WebP library reads single bytes,
+// and at the end of a cut file it asks again for every pixel: from the disk
+// that takes minutes, from memory a moment.
+func quickly(f *os.File, kind string) io.Reader {
+	if kind != "webp" {
+		return rewind(f)
+	}
+	b, err := io.ReadAll(io.LimitReader(rewind(f), maxFile))
+	if err != nil {
+		return rewind(f)
+	}
+	return bytes.NewReader(b)
 }
 
 // gifFrames counts image descriptors without decoding pixels.
@@ -276,7 +290,7 @@ func decode(path string, own bool) (_ image.Image, err error) {
 		}
 	}
 	defer alone(unpacked(cfg, kind))()
-	im, format, err := image.Decode(rewind(f))
+	im, format, err := image.Decode(quickly(f, kind))
 	if err != nil && kind == "webp" {
 		return firstFrame(rewind(f))
 	}
