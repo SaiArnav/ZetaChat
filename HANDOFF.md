@@ -27,14 +27,37 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 14 | 13 sign-ins on disk, first step | done, tests (`internal/vault`): Windows with real DPAPI only in CI, Mac Keychain and your real Telegram session untested. WhatsApp later |
 | 15 | 23 one key for both directions, 24 IPv6 addresses | done, tests (`adapters/local/wire.go`). Breaks with older versions, both sides say so; two real computers: untested live |
 | 16 | 17 `--json`, 18 parts of a character, 19 clipboard | done, tests (`internal/safe`). A copied text keeps line breaks inside it, not at its end |
-| 17 | 20 notification text, 21 arguments, 22 mark on the Mac | done, tests; the two Mac parts run on a real Mac only in CI, a notification on a real screen: untested live. Linux: documented |
+| 17 | 20 notification text, 21 arguments, 22 mark on the Mac | done, tests; the two Mac parts ran on a real Mac in CI (green), a notification on a real screen: untested live. Linux: documented |
 | 18 | 28 settings that do nothing | done, tests. `TestPIN` went with the PIN, as planned; `check_updates` gets its job in step 21 |
 | 19 | 16 updater: look, download, check | done, tests with a pretend GitHub (`internal/update`). Against the real GitHub: untested, there is no release yet. **Needs your public key** in `internal/update/keys.go` |
-| 20 | 16 updater: swap, restart, way back | done, tests with a real program that replaces itself (Linux here; Windows only in CI). Your Windows Terminal and virus scanner: untested live |
+| 20 | 16 updater: swap, restart, way back | done, tests with a real program that replaces itself (Linux here; real Windows and Mac in CI, green). Your Windows Terminal and virus scanner: untested live |
 | 20b | two red tests on Windows in CI | fixed: a database in use could not be deleted, and a long folder hid the name of a saved log |
 | 21 | 16 notice, dialog, settings, going back | done, tests. **Verified live here on Linux** with the real program: "Updated to", the question after a crash, going back, and "Look now" against the real GitHub (no release yet). The whole update through the dialog was **run here on Linux** with two real builds, a throwaway key and a pretend GitHub: download, check, swap, restart, "Updated to 0.9.1" |
 | 21b | two tests too strict for a slow or Windows computer | fixed. The Windows folder itself was right: only your account and the system are named (CI log). A job for the Mac parts was missing and is added |
 | 22 | 16 releases: tool, workflow, CHANGELOG | done, tests (`cmd/release`: what it packs and signs is accepted by the updater; two builds are the same). The workflow itself has **never run**: it needs a tag, your key and the `release` environment |
+
+### What is verified how
+
+| | |
+|---|---|
+| **Live with a real account** | nothing of this work. From before: linking WhatsApp, chats, history, unread counts, reactions, on Windows, 2026-12-29 |
+| **Live on a real system, without accounts** | Linux, here: keys in a real GNOME keyring; the whole update with two real builds, a throwaway key and a pretend GitHub; "Updated to"; going back after an early end; asking the real GitHub, which has no release yet |
+| **Real Windows or Mac in CI, no person watching** | Windows: DPAPI, the folder's rights, a program replacing itself. Mac: reading the notification text, the quarantine mark, a program replacing itself |
+| **Tests with made-up files and services only** | everything else in the table |
+| **Untested live** | Telegram with the encrypted session; Discord; Local between two computers (file question, safety code, new format); the Mac's Keychain; notifications on a real screen; the update in Windows Terminal, with SmartScreen and a virus scanner; the release workflow |
+
+### Left open
+
+- **13, second step (medium):** the WhatsApp session and the saved chats are not encrypted on disk. A job of its own after the
+  first release; the README and SECURITY.md say so.
+- **15, 27 (medium, low):** switches on GitHub that only the owner has: Part 6 of the plan.
+- **11 (medium), the rest:** ffmpeg still runs with the user's rights, now only for people one has written to.
+- **21 (low), the rest:** on Linux `notify-send` takes the text as an argument; documented.
+- **22 on Linux:** there is no such mark.
+- No signature of Windows or Apple; SignPath after the first release.
+
+**Next:** the owner's yes for `main`. Then keys, tag and release as in [docs/releasing.md](docs/releasing.md).
+| 23 | README, releasing, HANDOFF | done ([docs/releasing.md](docs/releasing.md)): install, updates, security notes, reporting, release steps, trying the updater on Windows |
 
 ## Bugs, speed, two domains, security, the official route
 

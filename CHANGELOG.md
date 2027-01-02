@@ -12,4 +12,5 @@ text that ZetaChat shows after ctrl+y. New entries go under "Next"; for a releas
 - Videos play by themselves only from people you have written to.
 - The first start asks whether notifications may show message texts.
 - Settings, Storage, "Save a log for support" shows a cleaned log before it saves it.
+- The PIN and link preview settings, which did nothing, are gone.
 - Many fixes against messages and files made to do harm.

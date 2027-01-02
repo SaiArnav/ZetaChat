@@ -76,6 +76,23 @@ jobs:
 
       - run: go test -v -run 'TestSavedFilesCarryTheMark' ./tui
 
+  # Made-up damage to pictures and stickers, other each time.
+  damaged:
+    name: Damaged pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      - run: go test ./internal/media -run '^$' -fuzz FuzzPictures -fuzztime 30s
+
+      - run: go test ./internal/media -run '^$' -fuzz FuzzClip -fuzztime 30s
+
   # Red when a library or Go itself has a known hole that ZetaChat can reach,
   # even if nobody changed anything here.
   vulnerabilities:

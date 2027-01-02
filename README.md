@@ -25,9 +25,38 @@ counts and reactions. **Everything else has only been tested with pretend servic
 two computers, and the newer pictures, downloads, profile photos and emoji.
 [HANDOFF.md](HANDOFF.md) lists exactly what was and was not tested.
 
-## Run it
+## Install
 
-You need [Go](https://go.dev/dl/) 1.26.12 or newer to build it; an older one from 1.21 on fetches that by itself. In the ZetaChat folder:
+From the first release on (until then, build it yourself as below):
+
+1. Download the zip for your computer from https://github.com/SaiArnav/ZetaChat/releases. Most Windows computers need
+   `windows_amd64`, Macs since 2020 `darwin_arm64`, older ones `darwin_amd64`, most Linux computers `linux_amd64`.
+2. Unpack it into a folder of your own, such as `ZetaChat` in your home folder. Not into Program Files: ZetaChat could not
+   update itself there.
+3. Windows: start `ZetaChat.exe`. Mac and Linux: open a terminal in the folder and type `./zetachat`.
+
+The programs carry no paid signature of Windows or Apple yet. If Windows says "Windows protected your PC", click
+**More info**, then **Run anyway**. On a Mac: System Settings, Privacy & Security, **Open Anyway**. To check a download by
+hand, compare it with `checksums.txt` of the release, or ask GitHub where it was built:
+
+```bash
+gh attestation verify zetachat_v0.9.0_linux_amd64.zip --repo SaiArnav/ZetaChat
+```
+
+## Updates
+
+Once a day ZetaChat asks GitHub whether there is a new version, and says so in one line. Press `ctrl+y` to see what is new,
+then choose **Update and restart**, **Later** or **Skip this version**. Nothing is downloaded before you choose. The
+download is taken only from GitHub and only with the signature of ZetaChat's makers; if anything is wrong with it, your
+version stays as it is. To turn the question off: Settings, About, "Look for updates".
+
+If a new version ends within 20 seconds, the next start asks whether to go back. If it does not start at all, or the power
+went off in the middle of an update, rename `ZetaChat.exe.old` (`zetachat.old`) in the same folder back by hand.
+
+## Build it yourself
+
+You need [Go](https://go.dev/dl/) 1.26.12 or newer; an older one from 1.21 on fetches that by itself. A copy built this way
+does not look for updates; use `git pull` and build again. In the ZetaChat folder:
 
 macOS and Linux:
 
@@ -44,8 +73,6 @@ Windows: double-click `ZetaChat.bat`. It builds `ZetaChat.exe` the first time an
 ```bash
 go build -o ZetaChat.exe ./cmd/zetachat
 ```
-
-The exe is not signed. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
 
 To look around without any account:
 
@@ -203,6 +230,8 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | `cache.db` | chats and messages |
 | `faces` | profile photos |
 | `settings.json` | settings |
+| `update.json` | when ZetaChat last asked for a new version, and which one you skipped |
+| `local-people.json` | the keys of people you wrote with in Local, and whom you compared the safety code with |
 | `zetachat.log` | technical log, without numbers, addresses, keys or file names. To show it to somebody, use Settings, Storage, "Save a log for support": you read the text before it is saved, and nothing is sent |
 
 Windows encrypts the Telegram sign-in, the keys and the Local identity for your account; on a Mac and on Linux the key for
@@ -248,6 +277,12 @@ storage/        SQLite: chats, messages, waiting messages
 outbox/         sends waiting messages, in order and once
 settings/       settings.json
 ```
+
+## Security
+
+[SECURITY.md](SECURITY.md) says what ZetaChat protects and what it does not. Found a weakness? Please use **Report a
+vulnerability** on https://github.com/SaiArnav/ZetaChat/security, not a public issue, and leave out real messages, numbers
+and tokens.
 
 ## Privacy, terms, becoming official
 

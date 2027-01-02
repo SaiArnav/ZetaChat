@@ -25,6 +25,10 @@ What ZetaChat does:
   itself: a stranger on your network can use any name, in a chat of their own, until you compare the safety code. The whole
   key of everybody you wrote with is kept, and another one is refused. Someone who controls the network can
   cut a connection, but not read or change what goes over it.
+- Updates: nothing is downloaded before you choose it. A new version is taken only from GitHub's own addresses, only with the
+  signature of ZetaChat's makers (Ed25519, the public key is in the program) on a list of checksums, only if it is newer, and
+  only if it starts. Whoever takes over the owner's GitHub account could still release something bad; a release needs an
+  approval there and two-factor login. The programs have no signature of Windows or Apple yet.
 - What is deleted or has run out is overwritten in the database, not only marked as free.
 - A `.env` file in the folder where ZetaChat is started sets only harmless values: no key, no token, no proxy and no
   certificate. Those count in `~/.zetachat/.env`, which comes first.
