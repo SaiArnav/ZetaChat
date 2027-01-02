@@ -165,6 +165,9 @@ foot and xterm with sixel (so far seen only in xterm). Elsewhere, and inside tmu
 is coarse; `o` in the photo opens the original. To choose yourself, set `ZETACHAT_GRAPHICS` to `sixel`, `kitty`, `iterm2`
 or `blocks`. The setting "Photos inside chats" turns the small ones off. Video posters need `ffmpeg`.
 
+A video (or a sticker that is one) from somebody you never wrote to gets a picture of its own only after you open it: such
+files are the favourite way to attack a computer. "Previews of videos" turns those pictures off for everybody.
+
 Stickers that move do so three times when they come into view and again when you choose them. The video kind (WebM, on
 Telegram) needs `ffmpeg`; without it such a sticker is a still picture.
 

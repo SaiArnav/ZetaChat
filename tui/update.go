@@ -240,6 +240,9 @@ func (m *Model) onIncoming(in incomingMsg) tea.Cmd {
 		delete(t, msg.Sender.DisplayName)
 	}
 	c := m.chat(k)
+	if c == nil {
+		return m.loadChats(in.plat)
+	}
 	note := m.notify(msg, c)
 	if !msg.Out && !c.Muted(m.now()) && !c.Archived {
 		n := 1

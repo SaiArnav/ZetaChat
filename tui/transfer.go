@@ -141,6 +141,9 @@ func (m *Model) fetchMedia(q core.Message, dir string) tea.Cmd {
 		m.say(false, "%s is on its way", name)
 		return nil
 	}
+	if dir == "" {
+		m.opened[key] = true
+	}
 	dl, _ := m.plats[q.Platform].(core.Downloader)
 	media, downloads := m.store.MediaDir(), m.set.Downloads
 	path, have := m.stored(a), true
@@ -202,7 +205,7 @@ func deliverFile(q core.Message, path, name, dir, downloads string) tea.Msg {
 		return save(dir)
 	}
 	if isPicture(q.Attachments[0]) {
-		if im, err := still(path, q.Out); err == nil {
+		if im, err := still(path, q.Out, true); err == nil {
 			return mediaMsg{path: path, name: name, img: im, msg: q}
 		} else if errors.Is(err, media.ErrTooLarge) {
 			return errMsg{name, fmt.Errorf("%w. Save it to open it with another program", err)}

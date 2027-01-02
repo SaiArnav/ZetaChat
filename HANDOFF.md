@@ -22,6 +22,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 9 | 5 flooding in Local | done, tests (`adapters/local/limits.go`): text 64 KB, quote 1 KB, dates 5 minutes ahead, 200 strangers nearby and 200 who wrote within a week; who only walks past is forgotten |
 | 10 | 7 Local on by itself | done, tests (`tui/local.go`). Who used Local before keeps it on |
 | 11 | 6 who is it? | done, tests (`adapters/local/people.go`, `tui/safety.go`). Two real screens side by side: untested live |
+| 12 | 11 ffmpeg | done, tests with a real ffmpeg (`mayPlay` in `tui/preview.go`). In a group it counts that you wrote there, not to whom |
 
 ## Bugs, speed, two domains, security, the official route
 

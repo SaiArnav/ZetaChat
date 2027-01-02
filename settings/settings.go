@@ -56,6 +56,7 @@ type Settings struct {
 	Panes     Panes   `json:"panes"`
 	Downloads string  `json:"downloads"`
 	Photos    bool    `json:"photos"` // show pictures inside chats
+	Videos    bool    `json:"videos"` // previews of videos, and stickers that are videos
 	Emoji     struct {
 		Recent []string `json:"recent,omitempty"`
 		Tone   int      `json:"tone,omitempty"` // 1 light to 5 dark, 0 plain
@@ -84,7 +85,7 @@ var CalmSystem = calm
 
 func Default() *Settings {
 	s := &Settings{
-		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Animation: "full", Updates: true, Photos: true,
+		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Animation: "full", Updates: true, Photos: true, Videos: true,
 		Notify:  Notify{On: true, Preview: true},
 		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
 		Pet:     Pet{On: true, Bubbles: true},

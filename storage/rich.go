@@ -412,3 +412,9 @@ func (s *Store) State(key string) string {
 	_ = s.db.QueryRow(`SELECT value FROM ui_state WHERE key = ?`, key).Scan(&v)
 	return v
 }
+
+// Wrote says whether the user has sent something in this chat.
+func (s *Store) Wrote(p core.Platform, chatID string) bool {
+	var one int
+	return s.db.QueryRow(`SELECT 1 FROM messages WHERE platform = ? AND chat_id = ? AND is_out = 1 LIMIT 1`, string(p), chatID).Scan(&one) == nil
+}

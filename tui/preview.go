@@ -82,6 +82,9 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 	if a.Once || !isPicture(a) && a.Kind != core.KindVideo {
 		return nil
 	}
+	if a.Kind == core.KindVideo && !m.set.Videos {
+		return nil
+	}
 	src, _ := m.plats[q.Platform].(core.Previewer)
 	if a.URL == "" && src == nil {
 		return nil
@@ -91,22 +94,40 @@ func (m *Model) preview(q core.Message, maxCols, maxRows int) *preview {
 	}
 	cols, rows := m.previewSize(a, maxCols, maxRows)
 	key := fmt.Sprintf("chat %s %dx%d", mediaKey(q), cols, rows)
+	play := m.mayPlay(q)
+	if !play {
+		key += " waits" // another picture once it may
+	}
 	if m.photos.failed(key) {
 		return nil
 	}
 	cw, ch := m.opt.Screen.Cell()
 	aspect := float64(cols*cw) / float64(rows*ch)
 	p := &preview{l: m.photos, shown: m.faceShown, picJob: picJob{key: key, cols: cols, rows: rows, load: func() (image.Image, image.Rectangle, error) {
-		im, err := m.loadPreview(src, q)
+		im, err := m.loadPreview(src, q, play)
 		if err != nil {
 			return nil, image.Rectangle{}, err
 		}
 		return im, centre(im.Bounds(), aspect), nil
 	}}}
 	if moves(a) {
-		p.m, p.find = m, func() string { return m.fullFile(q) }
+		p.m, p.find = m, func() string {
+			if f := m.fullFile(q); play || !media.IsVideo(f) {
+				return f
+			}
+			return ""
+		}
 	}
 	return p
+}
+
+// mayPlay says whether ffmpeg may work on a received file by itself: only if
+// the user has written in this chat, or has opened this very file.
+func (m *Model) mayPlay(q core.Message) bool {
+	if !m.set.Videos {
+		return false
+	}
+	return q.Out || m.opened[mediaKey(q)] || m.open != nil && m.open.wrote
 }
 
 // centre is the largest part of r with this shape, from its middle.
@@ -128,13 +149,13 @@ func (m *Model) mediaPath(q core.Message) string {
 
 // still is the first picture of a file. Some moving stickers have no other way
 // to be seen.
-func still(path string, own bool) (image.Image, error) {
+func still(path string, own, play bool) (image.Image, error) {
 	open := media.Decode
 	if own {
 		open = media.DecodeOwn
 	}
 	im, err := open(path)
-	if err != nil {
+	if err != nil && (play || !media.IsVideo(path)) {
 		if c, e := media.ReadClip(path, 512, 2); e == nil {
 			return c.Frames[0], nil
 		}
@@ -144,11 +165,11 @@ func still(path string, own bool) (image.Image, error) {
 
 // loadPreview runs beside the interface. The full file comes first, then what
 // was kept before, then the service.
-func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, error) {
+func (m *Model) loadPreview(src core.Previewer, q core.Message, play bool) (image.Image, error) {
 	a := q.Attachments[0]
 	full := m.fullFile(q)
 	if full != "" && a.Kind != core.KindVideo {
-		if im, err := still(full, q.Out); err == nil {
+		if im, err := still(full, q.Out, play); err == nil {
 			return im, nil
 		}
 	}
@@ -160,7 +181,7 @@ func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, er
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	if full != "" && a.Kind == core.KindVideo {
+	if full != "" && a.Kind == core.KindVideo && play {
 		if b := media.VideoPoster(full, 640); b != nil {
 			_ = os.WriteFile(small, b, 0o600)
 			return media.Decode(small)
@@ -180,7 +201,7 @@ func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, er
 		}
 		return nil, err
 	}
-	im, err := still(part, q.Out)
+	im, err := still(part, q.Out, play)
 	if err != nil {
 		return nil, err
 	}

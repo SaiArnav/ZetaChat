@@ -123,6 +123,7 @@ func (m *Model) openChatSettings(back func()) tea.Cmd {
 	m.page("Chats", back, func() []choice {
 		return []choice{
 			m.toggle("Photos inside chats", &s.Photos),
+			m.toggle("Previews of videos", &s.Videos),
 			open("List of chats beside a chat", &s.Panes.ListShut),
 			open("Details beside a chat", &s.Panes.InfoShut),
 		}

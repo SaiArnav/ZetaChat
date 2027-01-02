@@ -56,7 +56,7 @@ func ReadClip(path string, size, most int) (_ *Clip, err error) {
 		return webpClip(b, size, most)
 	case bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")):
 		return pngClip(b, size, most)
-	case bytes.HasPrefix(b, []byte("\x1a\x45\xdf\xa3")) || len(b) > 12 && string(b[4:8]) == "ftyp":
+	case isVideo(b):
 		return videoClip(path, size, most)
 	case bytes.HasPrefix(b, []byte("\xff\xd8")):
 		return nil, ErrStill
@@ -316,4 +316,20 @@ func pngClip(b []byte, size, most int) (*Clip, error) {
 		}
 	}
 	return t.done()
+}
+
+// IsVideo: would this file need ffmpeg?
+func IsVideo(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b := make([]byte, 16)
+	n, _ := io.ReadFull(f, b)
+	return isVideo(b[:n])
+}
+
+func isVideo(b []byte) bool {
+	return bytes.HasPrefix(b, []byte("\x1a\x45\xdf\xa3")) || len(b) > 12 && string(b[4:8]) == "ftyp"
 }

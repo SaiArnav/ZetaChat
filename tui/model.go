@@ -96,6 +96,7 @@ type conversation struct {
 	adShown    bool         // all of it has been on the screen
 	adTold     bool         // and the service knows
 	newShort   int          // unread messages that are not here yet
+	wrote      bool         // the user has written here
 }
 
 type Model struct {
@@ -114,7 +115,9 @@ type Model struct {
 	stage stage
 	reels reels
 	slots [2]slot
-	w, h  int
+
+	opened map[string]bool // files the user opened, by mediaKey
+	w, h   int
 
 	home    bool
 	card    int
@@ -198,7 +201,7 @@ func New(o Options) *Model {
 		opt: o, set: o.Settings, store: o.Store, plats: o.Adapters, ctx: ctx, stop: stop,
 		home: true, plat: core.PlatformAll, focused: true, pet: newPet(o.Now()),
 		drafts: map[chatKey]storage.Draft{}, conn: map[core.Platform]connState{}, names: map[core.Platform]string{},
-		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, sending: &sends{}, faceShown: map[string]string{},
+		typing: map[chatKey]map[string]time.Time{}, online: map[chatKey]core.Event{}, groups: map[chatKey]core.GroupInfo{}, noted: map[chatKey]time.Time{}, transfers: map[string]*transfer{}, opened: map[string]bool{}, sending: &sends{}, faceShown: map[string]string{},
 	}
 	m.reels.began, m.reels.rested, m.reels.drawn = map[string]time.Duration{}, map[string]bool{}, map[string]bool{}
 	m.stage.last = o.Now()
@@ -415,6 +418,7 @@ func (m *Model) reload() {
 		m.say(true, "The chat could not be read: %v", err)
 		return
 	}
+	cv.wrote = cv.wrote || m.store.Wrote(cv.chat.Platform, cv.chat.ID)
 	cv.holes, _ = m.store.Holes(cv.chat.Platform, cv.chat.ID)
 	waiting, _ := m.store.OutboxForChat(cv.chat.Platform, cv.chat.ID)
 	for _, it := range waiting {
