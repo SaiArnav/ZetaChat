@@ -153,6 +153,9 @@ func (m *Model) openStorage(back func()) tea.Cmd {
 			}
 			cs = append(cs, choice{label: d[0] + " on this computer", note: n})
 		}
+		if m.opt.Config != nil {
+			cs = append(cs, choice{label: "Save a log for support…", note: "shown first", run: func() tea.Cmd { return m.openReport(func() { m.openStorage(back) }) }})
+		}
 		return append(cs, choice{label: "Delete all chats and files kept here…", run: func() tea.Cmd { m.askClear(); return nil }})
 	})
 	return func() tea.Msg {

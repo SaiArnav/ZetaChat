@@ -200,7 +200,7 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | `cache.db` | chats and messages |
 | `faces` | profile photos |
 | `settings.json` | settings |
-| `zetachat.log` | technical log, without phone numbers or tokens. Files from before 2026-12-31 can contain numbers: delete them |
+| `zetachat.log` | technical log, without numbers, addresses, keys or file names. To show it to somebody, use Settings, Storage, "Save a log for support": you read the text before it is saved, and nothing is sent |
 
 To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 
