@@ -27,7 +27,7 @@ func (m *Model) openReport(back func()) tea.Cmd {
 			m.say(true, "The log could not be saved: %v", err)
 			return nil
 		}
-		m.say(false, "Saved as %s", to)
+		m.say(false, "Saved %s in %s", filepath.Base(to), filepath.Dir(to)) // a long folder is cut, the name is not
 		return nil
 	}}}
 	w := max(20, min(70, m.w-12))

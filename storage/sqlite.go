@@ -503,7 +503,12 @@ func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil
 	}
-	return s.db.Close()
+	err := s.db.Close()
+	// What is being asked right now keeps the file open a little longer.
+	for end := time.Now().Add(2 * time.Second); s.db.Stats().OpenConnections > 0 && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return err
 }
 
 func boolInt(b bool) int {

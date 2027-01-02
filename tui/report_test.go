@@ -11,7 +11,10 @@ import (
 
 func TestLogForSupportIsShownFirst(t *testing.T) {
 	a := newApp(t, 100, 30, allPlatforms...)
-	dir, down := t.TempDir(), t.TempDir()
+	dir, down := t.TempDir(), filepath.Join(t.TempDir(), strings.Repeat("long", 30))
+	if err := os.Mkdir(down, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	a.m.opt.Config, a.m.set.Downloads = &config.Config{DataDir: dir}, down
 	long := strings.Repeat("a long line ", 20) + "its end"
 	if err := os.WriteFile(filepath.Join(dir, "zetachat.log"), []byte("first\nno answer from 1234567@s.whatsapp.net\n"+long+"\n"), 0o600); err != nil {
