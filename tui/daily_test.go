@@ -66,6 +66,7 @@ func TestReactEditDelete(t *testing.T) {
 	q := a.pickMsg("train leaves")
 	a.keys("+")
 	a.choosing("🔥")
+	a.until(func() bool { got, _ := a.m.store.Message(wa, "trek", q.ID); return len(got.Reactions) > 0 })
 	if got, _ := a.m.store.Message(wa, "trek", q.ID); len(got.Reactions) != 1 || got.Reactions[0].Emoji != "🔥" {
 		t.Fatalf("reaction: %+v", got.Reactions)
 	}
@@ -73,7 +74,8 @@ func TestReactEditDelete(t *testing.T) {
 	a.pickMsg("train leaves")
 	a.keys("+")
 	a.choosing("🔥") // takes it back
-	if got, _ := a.m.store.Message(wa, "trek", q.ID); len(got.Reactions) != 0 {
+	if !a.until(func() bool { got, _ := a.m.store.Message(wa, "trek", q.ID); return len(got.Reactions) == 0 }) {
+		got, _ := a.m.store.Message(wa, "trek", q.ID)
 		t.Fatalf("still there: %+v", got.Reactions)
 	}
 
@@ -83,6 +85,7 @@ func TestReactEditDelete(t *testing.T) {
 	a.mustShow("Editing")
 	a.typeText("!")
 	a.keys("enter")
+	a.until(func() bool { got, _ := a.m.store.Message(wa, "trek", mine.ID); return got.Edited && a.m.editing == nil })
 	if got, _ := a.m.store.Message(wa, "trek", mine.ID); got.Text != mine.Text+"!" || !got.Edited {
 		t.Fatalf("edit: %+v", got)
 	}
@@ -113,7 +116,7 @@ func TestReactEditDelete(t *testing.T) {
 		}
 	}
 	a.choosing("Delete only for me")
-	if len(a.m.open.msgs) != n-1 {
+	if !a.until(func() bool { return len(a.m.open.msgs) == n-1 }) {
 		t.Fatalf("%d messages, want %d", len(a.m.open.msgs), n-1)
 	}
 }

@@ -57,6 +57,25 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: go test -race ./...
 
+  # Only what is made for the Mac; everything else is the same code as above.
+  mac:
+    name: Mac parts
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      - run: go vet ./...
+
+      - run: go test -v ./internal/notify ./internal/update ./internal/vault ./config
+
+      - run: go test -v -run 'TestSavedFilesCarryTheMark' ./tui
+
   # Red when a library or Go itself has a known hole that ZetaChat can reach,
   # even if nobody changed anything here.
   vulnerabilities:

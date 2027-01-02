@@ -31,7 +31,22 @@ func TestFolderIsOnlyForThisAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := sd.String()
-		if n := strings.Count(s, "(A;"); n != 2 || !strings.Contains(s, me.User.Sid.String()) && !strings.Contains(s, ";LA)") || !strings.Contains(s, ";SY)") {
+		// Windows may write one entry as two, so what counts is who is named.
+		mine, system := false, false
+		for _, e := range strings.Split(s, "(")[1:] {
+			who := strings.TrimSuffix(e[strings.LastIndex(e, ";")+1:], ")")
+			switch {
+			case !strings.HasPrefix(e, "A;"):
+				t.Errorf("%s: %s", filepath.Base(p), s)
+			case who == me.User.Sid.String() || who == "LA" && strings.HasSuffix(me.User.Sid.String(), "-500"):
+				mine = true
+			case who == "SY":
+				system = true
+			default:
+				t.Errorf("%s: %s may read it: %s", filepath.Base(p), who, s)
+			}
+		}
+		if !mine || !system {
 			t.Errorf("%s: %s", filepath.Base(p), s)
 		}
 		if b, err := os.ReadFile(p); p != dir && (err != nil || len(b) != 1) {

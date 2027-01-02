@@ -33,6 +33,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 20 | 16 updater: swap, restart, way back | done, tests with a real program that replaces itself (Linux here; Windows only in CI). Your Windows Terminal and virus scanner: untested live |
 | 20b | two red tests on Windows in CI | fixed: a database in use could not be deleted, and a long folder hid the name of a saved log |
 | 21 | 16 notice, dialog, settings, going back | done, tests. **Verified live here on Linux** with the real program: "Updated to", the question after a crash, going back, and "Look now" against the real GitHub (no release yet). Download through the dialog: only against a pretend GitHub |
+| 21b | two tests too strict for a slow or Windows computer | fixed. The Windows folder itself was right: only your account and the system are named (CI log). A job for the Mac parts was missing and is added |
 
 ## Bugs, speed, two domains, security, the official route
 

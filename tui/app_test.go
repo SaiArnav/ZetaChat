@@ -94,7 +94,7 @@ func (a *app) lateResults() (some bool) {
 		select {
 		case msg := <-c:
 			switch msg.(type) {
-			case chatsMsg, foldersMsg, olderMsg, aroundMsg, foundMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg, laterMsg:
+			case chatsMsg, foldersMsg, olderMsg, aroundMsg, foundMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg, laterMsg, eventAppliedMsg, noteMsg, errMsg:
 				if _, ok := msg.(sentMsg); ok {
 					a.heard++
 				}
@@ -139,6 +139,14 @@ func (a *app) settle() {
 	for end := time.Now().Add(5 * time.Second); (a.onTheWay() || a.heard == heard) && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		a.settleOnce()
 	}
+}
+
+// until waits for something that a slow computer does a little later.
+func (a *app) until(ok func() bool) bool {
+	for end := time.Now().Add(5 * time.Second); !ok() && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		a.settleOnce()
+	}
+	return ok()
 }
 
 // onTheWay says whether a message is being sent, which a slow computer has
