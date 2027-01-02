@@ -365,7 +365,7 @@ func (m *Model) ownPicture(k figure.Kind) (*media.Clip, string) {
 					clip, err := media.ReadClip(path, 480, 24)
 					if err != nil {
 						var im image.Image
-						if im, err = media.Decode(path); err == nil {
+						if im, err = media.DecodeOwn(path); err == nil {
 							b := im.Bounds()
 							w, h := media.Fit(b.Dx(), b.Dy(), 480)
 							clip = &media.Clip{Frames: []*image.RGBA{media.ScaleOn(im, b, w, h, color.Transparent)}, Step: time.Second}

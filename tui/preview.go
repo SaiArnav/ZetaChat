@@ -128,8 +128,12 @@ func (m *Model) mediaPath(q core.Message) string {
 
 // still is the first picture of a file. Some moving stickers have no other way
 // to be seen.
-func still(path string) (image.Image, error) {
-	im, err := media.Decode(path)
+func still(path string, own bool) (image.Image, error) {
+	open := media.Decode
+	if own {
+		open = media.DecodeOwn
+	}
+	im, err := open(path)
 	if err != nil {
 		if c, e := media.ReadClip(path, 512, 2); e == nil {
 			return c.Frames[0], nil
@@ -144,7 +148,7 @@ func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, er
 	a := q.Attachments[0]
 	full := m.fullFile(q)
 	if full != "" && a.Kind != core.KindVideo {
-		if im, err := still(full); err == nil {
+		if im, err := still(full, q.Out); err == nil {
 			return im, nil
 		}
 	}
@@ -176,7 +180,7 @@ func (m *Model) loadPreview(src core.Previewer, q core.Message) (image.Image, er
 		}
 		return nil, err
 	}
-	im, err := still(part)
+	im, err := still(part, q.Out)
 	if err != nil {
 		return nil, err
 	}

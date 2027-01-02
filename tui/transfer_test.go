@@ -220,3 +220,17 @@ func TestOnlyTheRealEndingIsOpened(t *testing.T) {
 		t.Errorf("a PDF is not opened: %+v", r)
 	}
 }
+
+func TestPictureTooLargeToShow(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "id-x.gif")
+	_ = os.WriteFile(path, []byte("GIF89a\x28\x23\x28\x23\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"), 0o600) // 9000 x 9000
+	q := core.Message{Platform: core.PlatformLocal, Attachments: []core.Attachment{{Kind: core.KindPhoto, FileName: "x.gif", URL: path}}}
+	e, ok := deliverFile(q, path, "x.gif", "", filepath.Join(dir, "saved")).(errMsg)
+	if !ok || !strings.Contains(e.err.Error(), "too large to show here") {
+		t.Fatalf("%+v", e)
+	}
+	if r, _ := deliverFile(q, path, "x.gif", filepath.Join(dir, "saved"), "").(mediaMsg); !r.saved {
+		t.Fatal("it can still be saved")
+	}
+}

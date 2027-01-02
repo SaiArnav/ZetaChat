@@ -907,7 +907,7 @@ func safeFile(name string) string {
 
 func attachment(path, name string) core.Attachment {
 	at := core.Attachment{FileName: name, URL: path, Kind: core.KindFile}
-	if in, err := media.Inspect(path); err == nil {
+	if in, err := media.InspectReceived(path); err == nil {
 		at.Kind, at.MimeType, at.SizeBytes = in.Kind, in.Mime, in.Size
 		at.Width, at.Height, at.Seconds = in.Width, in.Height, int(in.Duration.Seconds()+0.5)
 	}

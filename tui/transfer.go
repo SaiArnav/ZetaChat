@@ -202,8 +202,10 @@ func deliverFile(q core.Message, path, name, dir, downloads string) tea.Msg {
 		return save(dir)
 	}
 	if isPicture(q.Attachments[0]) {
-		if im, err := media.Decode(path); err == nil {
+		if im, err := still(path, q.Out); err == nil {
 			return mediaMsg{path: path, name: name, img: im, msg: q}
+		} else if errors.Is(err, media.ErrTooLarge) {
+			return errMsg{name, fmt.Errorf("%w. Save it to open it with another program", err)}
 		} else {
 			log.Printf("download: %s %s arrived, but cannot be shown here: %s", q.Platform.Base(), q.Attachments[0].Kind, logText(err))
 		}

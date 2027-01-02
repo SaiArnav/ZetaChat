@@ -21,10 +21,11 @@ func firstFrame(r io.Reader) (image.Image, error) {
 		return nil, image.ErrFormat
 	}
 	page := image.Rect(0, 0, 1+u24le(b[24:]), 1+u24le(b[27:]))
-	if page.Dx()*page.Dy() > maxPixels {
-		return nil, image.ErrFormat
+	if page.Dx()*page.Dy() > maxShown {
+		return nil, ErrTooLarge
 	}
 	var last image.Image
+	worked := 0
 	for at := 30; at+8 <= len(b); {
 		n := int(binary.LittleEndian.Uint32(b[at+4:]))
 		body := b[at+8:]
@@ -32,6 +33,9 @@ func firstFrame(r io.Reader) (image.Image, error) {
 			break
 		}
 		if string(b[at:at+4]) == "ANMF" && n > 16 {
+			if worked += page.Dx() * page.Dy(); worked > clipPixels {
+				break
+			}
 			pos := image.Pt(2*u24le(body), 2*u24le(body[3:]))
 			size := image.Rect(0, 0, 1+u24le(body[6:]), 1+u24le(body[9:])).Add(pos)
 			if im, err := stillWebP(body[16:n], size.Dx(), size.Dy()); err == nil && size.In(page) {
@@ -52,7 +56,7 @@ func firstFrame(r io.Reader) (image.Image, error) {
 
 // stillWebP decodes the inside of one frame as a file of its own.
 func stillWebP(frame []byte, w, h int) (image.Image, error) {
-	if w*h > maxPixels || len(frame) < 8 {
+	if w*h > maxShown || len(frame) < 8 {
 		return nil, image.ErrFormat
 	}
 	f := []byte("RIFF\x00\x00\x00\x00WEBP")
@@ -62,6 +66,10 @@ func stillWebP(frame []byte, w, h int) (image.Image, error) {
 	}
 	f = append(f, frame...)
 	binary.LittleEndian.PutUint32(f[4:], uint32(len(f)-8))
+	// What is inside may be larger than the frame says.
+	if c, err := webp.DecodeConfig(bytes.NewReader(f)); err == nil && c.Width*c.Height > maxShown {
+		return nil, ErrTooLarge
+	}
 	return webp.Decode(bytes.NewReader(f))
 }
 

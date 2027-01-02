@@ -144,7 +144,7 @@ func gifClip(b []byte, size, most int) (*Clip, error) {
 	if n < 2 {
 		return nil, ErrStill
 	}
-	if n > maxClipFrames || cfg.Width*cfg.Height > maxPixels || n*cfg.Width*cfg.Height > clipPixels/4 {
+	if n > maxClipFrames || cfg.Width*cfg.Height > maxShown || n*cfg.Width*cfg.Height > clipPixels/4 {
 		return nil, ErrStill // too big to be worth it; it is shown as a still
 	}
 	g, err := gif.DecodeAll(bytes.NewReader(b))
@@ -173,8 +173,8 @@ func webpClip(b []byte, size, most int) (*Clip, error) {
 		return nil, ErrStill
 	}
 	r := image.Rect(0, 0, 1+u24le(b[24:]), 1+u24le(b[27:]))
-	if r.Dx()*r.Dy() > maxPixels {
-		return nil, image.ErrFormat
+	if r.Dx()*r.Dy() > maxShown {
+		return nil, ErrTooLarge
 	}
 	total, frames := time.Duration(0), 0
 	each := func(f func(body []byte) bool) {
@@ -264,8 +264,11 @@ func pngClip(b []byte, size, most int) (*Clip, error) {
 	}
 	u32 := func(b []byte) int { return int(binary.BigEndian.Uint32(b)) }
 	w, h := u32(head), u32(head[4:])
-	if w <= 0 || h <= 0 || w > maxPixels/h {
+	if w <= 0 || h <= 0 {
 		return nil, image.ErrFormat
+	}
+	if per := 4 * max(1, int(head[8])/8); w > maxShown/h || w*h*per > maxBytes {
+		return nil, ErrTooLarge
 	}
 	delay := func(c []byte) time.Duration {
 		num, den := int(binary.BigEndian.Uint16(c[20:])), int(binary.BigEndian.Uint16(c[22:]))

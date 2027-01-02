@@ -57,8 +57,13 @@ type Info struct {
 	Animated bool   // GIF with more than one frame
 }
 
-// Inspect reads just enough of the file to classify it.
-func Inspect(path string) (_ Info, err error) {
+// Inspect reads just enough of the user's own file to classify it.
+func Inspect(path string) (Info, error) { return inspect(path, true) }
+
+// InspectReceived is Inspect for a file that somebody else made.
+func InspectReceived(path string) (Info, error) { return inspect(path, false) }
+
+func inspect(path string, own bool) (_ Info, err error) {
 	defer guard(&err)
 	f, err := os.Open(path)
 	if err != nil {
@@ -80,7 +85,7 @@ func Inspect(path string) (_ Info, err error) {
 		in.Kind, in.Width, in.Height = core.KindSticker, stickerSize, stickerSize
 		in.Animated = head[12+3] == 'X' && head[20]&2 != 0
 	case strings.HasPrefix(in.Mime, "image/"):
-		cfg, _, err := image.DecodeConfig(rewind(f))
+		cfg, kind, err := image.DecodeConfig(rewind(f))
 		if err != nil || cfg.Width*cfg.Height > maxPixels {
 			break // bmp, ico, broken or absurdly large: send as a file
 		}
@@ -95,6 +100,10 @@ func Inspect(path string) (_ Info, err error) {
 		if o >= 5 {
 			in.Width, in.Height = in.Height, in.Width
 		}
+		if !own && fits(f, cfg, kind) != nil {
+			break // a photo, but not one to unpack
+		}
+		defer alone(unpacked(cfg, kind))()
 		if im, _, err := image.Decode(rewind(f)); err == nil {
 			in.Thumb = thumbnail(upright(im, o))
 		} else {
@@ -241,8 +250,13 @@ func thumbnail(im image.Image) []byte {
 	return b.Bytes()
 }
 
-// Decode opens an image file, refusing absurd dimensions.
-func Decode(path string) (_ image.Image, err error) {
+// Decode opens a picture that somebody else may have made.
+func Decode(path string) (image.Image, error) { return decode(path, false) }
+
+// DecodeOwn opens a picture of the user's own, refusing only absurd dimensions.
+func DecodeOwn(path string) (image.Image, error) { return decode(path, true) }
+
+func decode(path string, own bool) (_ image.Image, err error) {
 	defer guard(&err)
 	f, err := os.Open(path)
 	if err != nil {
@@ -254,8 +268,14 @@ func Decode(path string) (_ image.Image, err error) {
 		return nil, err
 	}
 	if cfg.Width*cfg.Height > maxPixels {
-		return nil, image.ErrFormat
+		return nil, ErrTooLarge
 	}
+	if !own {
+		if err := fits(f, cfg, kind); err != nil {
+			return nil, err
+		}
+	}
+	defer alone(unpacked(cfg, kind))()
 	im, format, err := image.Decode(rewind(f))
 	if err != nil && kind == "webp" {
 		return firstFrame(rewind(f))
@@ -269,7 +289,7 @@ func Decode(path string) (_ image.Image, err error) {
 // JPEG converts any supported image to a JPEG no larger than max pixels on
 // its long side. WhatsApp phones only show JPEG reliably as a photo.
 func JPEG(path string, max int) (data []byte, w, h int, err error) {
-	im, err := Decode(path)
+	im, err := DecodeOwn(path)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -430,7 +450,7 @@ func Round(im *image.RGBA, on color.RGBA) {
 // Portrait makes a profile photo out of a picture: a JPEG with no side longer
 // than side, and none of the hidden data of the original.
 func Portrait(path string, side int) ([]byte, error) {
-	im, err := Decode(path)
+	im, err := DecodeOwn(path)
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +460,7 @@ func Portrait(path string, side int) ([]byte, error) {
 
 // Square is Portrait for services that take only squares: it keeps the middle.
 func Square(path string, side int) ([]byte, error) {
-	im, err := Decode(path)
+	im, err := DecodeOwn(path)
 	if err != nil {
 		return nil, err
 	}
