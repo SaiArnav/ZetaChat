@@ -16,7 +16,8 @@ What ZetaChat does:
   itself: a stranger on your network can use any name, in a chat of their own. Someone who controls the network can
   hold back or repeat packets inside a running connection, but not read or change them; a repeated message shows once.
 - What is deleted or has run out is overwritten in the database, not only marked as free.
-- A `.env` file in the folder where ZetaChat is started can set ZetaChat's own values only, no proxy and no certificate.
+- A `.env` file in the folder where ZetaChat is started sets only harmless values: no key, no token, no proxy and no
+  certificate. Those count in `~/.zetachat/.env`, which comes first.
 - Pictures and stickers from strangers have limits for size, depth and time.
 - Damaged files are put aside and do not stop the start.
 - The log passes a filter that takes out telephone numbers, tokens and the addresses of files.

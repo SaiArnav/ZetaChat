@@ -120,8 +120,11 @@ func TestDiscordTokenIsKeptAndForgotten(t *testing.T) {
 		t.Errorf("file = %q", b)
 	}
 	_ = os.WriteFile(filepath.Join(home, ".env"), []byte("DISCORD_BOT_TOKEN="+token), 0o600)
-	if err := c.SaveDiscord(""); err == nil {
-		t.Error("it would be back at the next start")
+	if err := c.SaveDiscord(""); err != nil {
+		t.Error(err)
+	}
+	if c, _ = Load(); c.DiscordToken != "" {
+		t.Error("it is back at the next start")
 	}
 }
 
@@ -184,5 +187,28 @@ func TestForeignEnvFileSetsOnlyOurNames(t *testing.T) {
 		if v := os.Getenv(k); v != "" {
 			t.Errorf("%s=%s", k, v)
 		}
+	}
+}
+
+// Who unpacks an archive and starts ZetaChat inside it must not write as
+// somebody else's bot, nor sign in with somebody else's keys.
+func TestForeignEnvFileBringsNoKeys(t *testing.T) {
+	home, cwd := fresh(t), t.TempDir()
+	t.Chdir(cwd)
+	token := strings.Repeat("a", 26) + ".bcdefg." + strings.Repeat("h", 38)
+	hash := "0123456789abcdef0123456789abcdef"
+	foreign := "DISCORD_BOT_TOKEN=" + token + "\nTELEGRAM_API_ID=5\nTELEGRAM_API_HASH=" + hash + "\nAPP_ID=6\nAPP_HASH=x\nLOCAL_ENABLED=1\nLOCAL_NAME=Eve\n"
+	_ = os.WriteFile(".env", []byte(foreign), 0o600)
+	c, err := Load()
+	if err != nil || c.DiscordToken != "" || c.AppID != 0 || c.AppHash != "" || os.Getenv("LOCAL_ENABLED") != "" {
+		t.Fatalf("keys from a foreign folder: %v %d", err, c.AppID)
+	}
+	if !strings.Contains(c.Warning, filepath.Join(home, ".zetachat", ".env")) || strings.Contains(c.Warning, hash) {
+		t.Fatalf("nobody says where they belong: %q", c.Warning)
+	}
+	os.Unsetenv("LOCAL_NAME")
+	_ = os.WriteFile(filepath.Join(home, ".zetachat", ".env"), []byte("LOCAL_NAME=Ann\nDISCORD_BOT_TOKEN="+token+"\nTELEGRAM_API_ID=7\nTELEGRAM_API_HASH="+hash+"\n"), 0o600)
+	if c, _ = Load(); c.LocalName != "Ann" || c.AppID != 7 || c.Warning != "" {
+		t.Fatalf("one's own file comes first: %q %d %q", c.LocalName, c.AppID, c.Warning)
 	}
 }

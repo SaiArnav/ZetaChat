@@ -71,7 +71,7 @@ func Default() (*Config, error) {
 // never in the source.
 var builtinID, builtinHash string
 
-// Load reads .env (if present) for TELEGRAM_API_ID / TELEGRAM_API_HASH,
+// Load reads .env files (findDotEnv) for TELEGRAM_API_ID / TELEGRAM_API_HASH,
 // then falls back to environment variables APP_ID / APP_HASH for
 // backward compatibility with the original .env format.
 func Load() (*Config, error) {
@@ -81,8 +81,11 @@ func Load() (*Config, error) {
 	}
 
 	_ = os.Chmod(filepath.Join(cfg.DataDir, ".env"), 0o600) // it may have been written by hand
-	env := findDotEnv()
+	env, passed := findDotEnv()
 	mergeEnv(env)
+	if passed {
+		cfg.Warning = "The keys in the file .env of this folder are no longer used, because anybody can put such a file into a folder. If they are yours, move them to " + filepath.Join(cfg.DataDir, ".env")
+	}
 
 	appID, err := envInt("TELEGRAM_API_ID", "APP_ID")
 	if err != nil {
@@ -140,7 +143,7 @@ func (c *Config) SaveDiscord(token string) error {
 		return err
 	}
 	c.DiscordToken = token
-	if token == "" && findDotEnv()["DISCORD_BOT_TOKEN"] != "" {
+	if env, _ := findDotEnv(); token == "" && env["DISCORD_BOT_TOKEN"] != "" {
 		return errors.New("The token also stands in another file named .env, next to ZetaChat. Take the line DISCORD_BOT_TOKEN out of it")
 	}
 	return nil
@@ -182,36 +185,46 @@ func (c *Config) save(set map[string]string) error {
 	return os.Rename(tmp, path)
 }
 
-// findDotEnv merges the .env files in the current directory, next to the
-// executable and in ~/.zetachat. The first one to set a value wins.
-func findDotEnv() map[string]string {
-	var candidates []string
-	if pwd, err := os.Getwd(); err == nil {
-		candidates = append(candidates, filepath.Join(pwd, ".env"))
+// findDotEnv merges the .env files in ~/.zetachat, next to the executable and
+// in the current directory. The first one to set a value wins. The current
+// directory can belong to anybody, so a file there sets only harmless values;
+// passed is true if it holds keys that are needed and were passed over.
+func findDotEnv() (out map[string]string, passed bool) {
+	var own []map[string]string
+	if home, err := os.UserHomeDir(); err == nil {
+		own = append(own, readDotEnv(filepath.Join(home, ".zetachat", ".env")))
 	}
 	if exe, err := os.Executable(); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(exe), ".env"))
+		own = append(own, readDotEnv(filepath.Join(filepath.Dir(exe), ".env")))
 	}
-	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".zetachat", ".env"))
-	}
-	out := map[string]string{}
-	for _, p := range candidates {
-		for k, v := range readDotEnv(p) {
+	out = map[string]string{}
+	for _, f := range own {
+		for k, v := range f {
 			if _, ok := out[k]; !ok {
 				out[k] = v
 			}
 		}
 	}
 	// A half-filled or example file must not hide keys that work.
-	for _, p := range candidates {
-		f := readDotEnv(p)
-		if id, hash := f["TELEGRAM_API_ID"], f["TELEGRAM_API_HASH"]; CheckTelegram(id, hash) == nil {
-			out["TELEGRAM_API_ID"], out["TELEGRAM_API_HASH"] = id, hash
+	works := func(f map[string]string) bool {
+		return CheckTelegram(f["TELEGRAM_API_ID"], f["TELEGRAM_API_HASH"]) == nil
+	}
+	for _, f := range own {
+		if works(f) {
+			out["TELEGRAM_API_ID"], out["TELEGRAM_API_HASH"] = f["TELEGRAM_API_ID"], f["TELEGRAM_API_HASH"]
 			break
 		}
 	}
-	return out
+	here := readDotEnv(".env")
+	for _, k := range harmless {
+		if v, ok := here[k]; ok && out[k] == "" {
+			out[k] = v
+		}
+	}
+	if _, err := CheckDiscord(here["DISCORD_BOT_TOKEN"]); err == nil && out["DISCORD_BOT_TOKEN"] == "" {
+		passed = true
+	}
+	return out, passed || works(here) && !works(out)
 }
 
 // CheckTelegram says what is wrong with API credentials, if anything.
@@ -248,10 +261,12 @@ func readDotEnv(path string) map[string]string {
 	return env
 }
 
-// ours are the names that a .env file may set. It can lie in a folder that
-// belongs to someone else, so it must not name a proxy or a certificate.
+// ours are the names that a .env file may set: no proxy and no certificate.
 var ours = []string{"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "APP_ID", "APP_HASH", "DISCORD_BOT_TOKEN",
 	"WHATSAPP_ENABLED", "LOCAL_ENABLED", "LOCAL_NAME", "ZETACHAT_CONFIRM_SEND", "ZETACHAT_GRAPHICS"}
+
+// harmless are those that a file in any folder may set.
+var harmless = []string{"WHATSAPP_ENABLED", "LOCAL_NAME", "ZETACHAT_CONFIRM_SEND", "ZETACHAT_GRAPHICS"}
 
 // mergeEnv folds .env values into the real environment only when the real
 // environment variable is not already set (dotenv never overrides).

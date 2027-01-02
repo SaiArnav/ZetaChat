@@ -197,7 +197,8 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 
 `WHATSAPP_ENABLED=0` and `LOCAL_ENABLED=0` in `.env` turn a service off, and `LOCAL_NAME` sets the name
-others see in Local.
+others see in Local. Keys and tokens count only in this file (or in one next to the program), not in a `.env` of the
+folder you happen to start ZetaChat in.
 
 ## Command line
 
