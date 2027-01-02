@@ -196,11 +196,16 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 | File | What |
 |---|---|
 | `whatsapp.db`, `sessions/telegram.json` | your sign-ins. **Never share these** |
-| `.env` | the Telegram keys and the Discord bot's token. **Never share it** |
+| `keys.sealed` | the Telegram keys and the Discord bot's token, encrypted |
+| `.env` | settings by hand. Keys that you put here move to `keys.sealed`. Where the system has no keyring they stay here: **never share it** |
 | `cache.db` | chats and messages |
 | `faces` | profile photos |
 | `settings.json` | settings |
 | `zetachat.log` | technical log, without numbers, addresses, keys or file names. To show it to somebody, use Settings, Storage, "Save a log for support": you read the text before it is saved, and nothing is sent |
+
+Windows encrypts the Telegram sign-in, the keys and the Local identity for your account; on a Mac and on Linux the key for
+them is in the Keychain or keyring. `whatsapp.db` and `cache.db` are **not encrypted yet**, so turn on BitLocker, FileVault
+or LUKS. On a new computer, or after the keyring was reset, link Telegram again and enter the token again.
 
 To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 

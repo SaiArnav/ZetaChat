@@ -5,8 +5,11 @@ issue, and leave out real messages, numbers and tokens. The newest state of `mai
 
 What ZetaChat does:
 
-- Sign-ins, tokens and chats are in `~/.zetachat`, readable only by your user account, never in the repository. They are not
-  encrypted beyond that. Programs that ZetaChat starts do not get the Telegram keys or the Discord token.
+- Sign-ins, tokens and chats are in `~/.zetachat`, readable only by your user account, never in the repository.
+  The Telegram session, the keys and tokens and the Local identity are also encrypted: by Windows for your account, on a
+  Mac and on Linux with a key in the system's keyring. Without a keyring (servers, WSL) they are not, and the settings say
+  so. **The WhatsApp session and the saved chats are not encrypted yet**: use BitLocker, FileVault or LUKS. None of this
+  stops a program that runs as you. Programs that ZetaChat starts do not get the Telegram keys or the Discord token.
 - A file that someone sends is opened only if it is a picture, sound, video, PDF or plain text. Everything else is only
   saved. Saved files carry Windows' mark for files from the internet.
 - Names and messages cannot send commands to the terminal: control characters and marks that turn text around are dropped

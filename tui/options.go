@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/settings"
 )
 
@@ -153,6 +154,8 @@ func (m *Model) openStorage(back func()) tea.Cmd {
 			}
 			cs = append(cs, choice{label: d[0] + " on this computer", note: n})
 		}
+		_, how := vault.State()
+		cs = append(cs, choice{label: "Sign-ins (WhatsApp: only file rights)", note: how})
 		if m.opt.Config != nil {
 			cs = append(cs, choice{label: "Save a log for support…", note: "shown first", run: func() tea.Cmd { return m.openReport(func() { m.openStorage(back) }) }})
 		}

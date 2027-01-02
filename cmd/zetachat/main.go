@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/applog"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/internal/notify"
+	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
 	"github.com/SaiArnav/ZetaChat/tui"
@@ -52,6 +54,16 @@ func main() {
 	}
 }
 
+// load reads the settings file and the keys, which the system may have to open.
+func load() (*config.Config, error) {
+	slow := time.AfterFunc(2*time.Second, func() {
+		fmt.Fprintln(os.Stderr, "Waiting for the keyring of this computer. It may be asking for its password.")
+	})
+	vault.Start()
+	slow.Stop()
+	return config.Load()
+}
+
 // runUI opens the interface. The demo uses made-up chats and a folder that is
 // deleted afterwards; it never touches real data.
 func runUI(demoMode bool) error {
@@ -65,7 +77,7 @@ func runUI(demoMode bool) error {
 		cfg.DataDir = dir
 	} else {
 		var err error
-		if cfg, err = config.Load(); err != nil {
+		if cfg, err = load(); err != nil {
 			return err
 		}
 	}
@@ -76,6 +88,14 @@ func runUI(demoMode bool) error {
 	defer store.Close()
 	// Every log line goes to a file: the screen belongs to the interface.
 	logOut := applog.Setup(cfg.DataDir)
+	if !demoMode {
+		if err := vault.Folder(cfg.DataDir); err != nil {
+			log.Printf("the rights of the folder could not be set: %v", err)
+		}
+		if err := vault.Problem(); err != nil {
+			log.Printf("sign-ins are not encrypted: %v", err)
+		}
+	}
 	set, setErr := settings.Load(filepath.Join(cfg.DataDir, "settings.json"))
 
 	var adapters map[core.Platform]core.LiveMessenger
@@ -207,7 +227,7 @@ func runCLI(args []string) error {
 		return fmt.Errorf("unknown command %q", cmd)
 	}
 
-	cfg, err := config.Load()
+	cfg, err := load()
 	if err != nil {
 		return err
 	}

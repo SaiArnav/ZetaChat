@@ -82,8 +82,12 @@ func Load() (*Config, error) {
 	}
 
 	_ = os.Chmod(filepath.Join(cfg.DataDir, ".env"), 0o600) // it may have been written by hand
+	cfg.moveKeys()
 	env, passed := findDotEnv()
 	mergeEnv(env)
+	if _, err := readSealed(cfg.DataDir); err != nil {
+		cfg.Warning = "The saved keys for Telegram and Discord cannot be opened: " + err.Error()
+	}
 	if passed {
 		cfg.Warning = "The keys in the file .env of this folder are no longer used, because anybody can put such a file into a folder. If they are yours, move them to " + filepath.Join(cfg.DataDir, ".env")
 	}
@@ -163,8 +167,8 @@ func CheckDiscord(s string) (string, error) {
 	return s, nil
 }
 
-// save puts values into ZetaChat's own .env file, "" takes one out.
-func (c *Config) save(set map[string]string) error {
+// saveEnv puts values into ZetaChat's own .env file, "" takes one out.
+func (c *Config) saveEnv(set map[string]string) error {
 	path := filepath.Join(c.DataDir, ".env")
 	var keep []string
 	if b, err := os.ReadFile(path); err == nil {
@@ -174,6 +178,12 @@ func (c *Config) save(set map[string]string) error {
 				keep = append(keep, l)
 			}
 		}
+	}
+	if len(keep) == 0 && !slices.ContainsFunc(slices.Collect(maps.Values(set)), func(v string) bool { return v != "" }) {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil // nothing is left to say in it
 	}
 	for _, k := range slices.Sorted(maps.Keys(set)) {
 		if set[k] != "" {
@@ -195,7 +205,15 @@ func (c *Config) save(set map[string]string) error {
 func findDotEnv() (out map[string]string, passed bool) {
 	var own []map[string]string
 	if home, err := os.UserHomeDir(); err == nil {
-		own = append(own, readDotEnv(filepath.Join(home, ".zetachat", ".env")))
+		dir := filepath.Join(home, ".zetachat")
+		mine := readDotEnv(filepath.Join(dir, ".env"))
+		sealed, _ := readSealed(dir)
+		for _, k := range sealedNames {
+			if mine[k] == "" && sealed[k] != "" {
+				mine[k] = sealed[k]
+			}
+		}
+		own = append(own, mine)
 	}
 	if exe, err := os.Executable(); err == nil {
 		own = append(own, readDotEnv(filepath.Join(filepath.Dir(exe), ".env")))

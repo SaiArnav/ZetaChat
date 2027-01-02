@@ -37,6 +37,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/media"
+	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
@@ -322,11 +323,11 @@ func (a *Adapter) loadIdentity() error {
 	}
 	path := filepath.Join(dir, identityFile)
 	var idn identity
-	was, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	was, err := vault.Read(path)
+	if err != nil && !vault.Missing(err) && !vault.Lost(err) {
 		return fmt.Errorf("local-identity.json cannot be read: %w", err) // a new one would make this a new person
 	}
-	if err == nil && len(was) > 0 && json.Unmarshal(was, &idn) != nil {
+	if vault.Lost(err) || err == nil && len(was) > 0 && json.Unmarshal(was, &idn) != nil {
 		idn = identity{}
 		if _, err := storage.PutAside(path); err != nil {
 			return err
@@ -362,10 +363,7 @@ func (a *Adapter) loadIdentity() error {
 	idn.Name = a.name
 	data, _ := json.MarshalIndent(idn, "", "  ")
 	if !bytes.Equal(data, was) {
-		if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
-			return err
-		}
-		if err := os.Rename(path+".tmp", path); err != nil {
+		if err := vault.Write(path, data); err != nil {
 			return err
 		}
 	}

@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/gotd/log"
-	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/message"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/storage"
 )
 
@@ -164,17 +164,19 @@ func (a *Adapter) run(ctx context.Context) error {
 	if err := storage.PrivateFile(a.sessionPath); err != nil {
 		return fmt.Errorf("Telegram session file: %w", err)
 	}
-	if b, err := os.ReadFile(a.sessionPath); err == nil && len(b) == 0 {
+	if b, err := vault.Read(a.sessionPath); err == nil && len(b) == 0 {
 		_ = os.Remove(a.sessionPath) // gotd treats an empty file as a corrupt session
-	} else if err == nil && !json.Valid(b) { // it can only be linked again
+	} else if vault.Lost(err) || err == nil && !json.Valid(b) { // it can only be linked again
 		if _, err := storage.PutAside(a.sessionPath); err != nil {
 			return fmt.Errorf("Telegram session file: %w", err)
 		}
+	} else if err != nil {
+		return fmt.Errorf("Telegram session file: %w", err)
 	}
 	client := telegram.NewClient(a.appID, a.appHash, telegram.Options{
 		// Explicit nop: library logs must never reach the TUI terminal.
 		Logger:            log.Nop,
-		SessionStorage:    &session.FileStorage{Path: a.sessionPath},
+		SessionStorage:    &sessionFile{path: a.sessionPath},
 		UpdateHandler:     telegram.UpdateHandlerFunc(a.onUpdate),
 		OnConnectionState: func(s telegram.ConnectionState) { a.connState(ctx, s) },
 	})

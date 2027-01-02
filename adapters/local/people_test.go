@@ -1,12 +1,16 @@
 package local
 
 import (
+	"bytes"
 	"crypto/ecdh"
 	"crypto/rand"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"testing"
+
+	"github.com/SaiArnav/ZetaChat/internal/vault"
 )
 
 func TestSafetyCode(t *testing.T) {
@@ -75,5 +79,31 @@ func TestKeysOfPassersAreNotKept(t *testing.T) {
 	waitMsg(t, b, "hello all")
 	if len(a.people) != 0 || len(b.people) != 0 {
 		t.Fatal(a.people, b.people)
+	}
+}
+
+// Encrypting the key must not make the user somebody new.
+func TestIdentityIsEncryptedAndStays(t *testing.T) {
+	dir := t.TempDir()
+	load := func() (*Adapter, error) {
+		a := New(Options{DataDir: dir, DisableDisc: true})
+		return a, a.loadIdentity()
+	}
+	a, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	vault.Pretend(t)
+	for range 2 {
+		if b, err := load(); err != nil || b.id != a.id {
+			t.Fatal("somebody new", err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, identityFile)); bytes.Contains(b, []byte(a.id)) {
+		t.Fatal("still readable")
+	}
+	vault.Forget()
+	if b, err := load(); err == nil {
+		t.Fatal("a new identity because the keyring was away", b.id)
 	}
 }

@@ -21,8 +21,9 @@ https://github.com/SaiArnav/ZetaChat.
 | Settings, drafts, messages that wait to be sent | | until you change or send them |
 | A log of technical events, without phone numbers, tokens or message texts | to find faults | 5 MB, then it starts again; one older file is kept |
 
-The files can be read only by your user account. They are **not** encrypted beyond that: whoever can use your account
-on this computer can read them. Use a password and disk encryption.
+The files can be read only by your user account. The Telegram sign-in, keys and tokens are encrypted where
+the system offers it (Settings, Storage says so). The WhatsApp sign-in and the chats are **not** encrypted beyond that: whoever
+can use your account on this computer can read them. Use a password and disk encryption.
 
 ## What leaves your computer
 
