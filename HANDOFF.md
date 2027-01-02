@@ -28,6 +28,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 15 | 23 one key for both directions, 24 IPv6 addresses | done, tests (`adapters/local/wire.go`). Breaks with older versions, both sides say so; two real computers: untested live |
 | 16 | 17 `--json`, 18 parts of a character, 19 clipboard | done, tests (`internal/safe`). A copied text keeps line breaks inside it, not at its end |
 | 17 | 20 notification text, 21 arguments, 22 mark on the Mac | done, tests; the two Mac parts run on a real Mac only in CI, a notification on a real screen: untested live. Linux: documented |
+| 18 | 28 settings that do nothing | done, tests. `TestPIN` went with the PIN, as planned; `check_updates` gets its job in step 21 |
 
 ## Bugs, speed, two domains, security, the official route
 

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,20 +75,19 @@ func TestQuietHoursCrossMidnight(t *testing.T) {
 	}
 }
 
-func TestPIN(t *testing.T) {
-	var s Settings
-	if err := s.SetPIN("2468"); err != nil {
+// Settings that did nothing are gone; a file that still has them is read.
+func TestOldPrivacySettingsAreLeftOut(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.json")
+	_ = os.WriteFile(p, []byte(`{"theme":"ledger","privacy":{"read_receipts":false,"link_previews":"always","pin":"a.b"}}`), 0o600)
+	s, err := Load(p)
+	if err != nil || s.Theme != "ledger" || s.Privacy.ReadReceipts {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if s.Privacy.PIN == "" || s.Privacy.PIN == "2468" || !s.CheckPIN("2468") || s.CheckPIN("2469") {
-		t.Fatal("pin")
-	}
-	if err := s.SetPIN("12"); err == nil {
-		t.Fatal("too short a PIN accepted")
-	}
-	_ = s.SetPIN("")
-	if s.Privacy.PIN != "" {
-		t.Fatal("PIN not removed")
+	if b, _ := os.ReadFile(p); strings.Contains(string(b), "link_previews") || strings.Contains(string(b), `"pin"`) {
+		t.Fatal(string(b))
 	}
 }
 

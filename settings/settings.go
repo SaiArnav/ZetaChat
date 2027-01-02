@@ -2,19 +2,13 @@
 package settings
 
 import (
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
-
-	"golang.org/x/crypto/argon2"
 )
 
 type Notify struct {
@@ -26,10 +20,8 @@ type Notify struct {
 }
 
 type Privacy struct {
-	ReadReceipts bool   `json:"read_receipts"`
-	Typing       bool   `json:"typing"`
-	LinkPreviews string `json:"link_previews"` // off, ask, always
-	PIN          string `json:"pin,omitempty"` // salted hash
+	ReadReceipts bool `json:"read_receipts"`
+	Typing       bool `json:"typing"`
 }
 
 type Pet struct {
@@ -74,7 +66,6 @@ var (
 	Themes  = []string{"aurora", "ledger", "frame", "sukuna", "gojo"}
 	Modes   = []string{"dark", "light"}
 	Accents = []string{"auto", "krill", "ice", "aurora", "amber", "violet"}
-	Links   = []string{"off", "ask", "always"}
 	Icons   = []string{"unicode", "ascii"}
 	Moves   = []string{"full", "reduced", "off"}
 )
@@ -87,7 +78,7 @@ func Default() *Settings {
 	s := &Settings{
 		Theme: "aurora", Mode: "dark", Accent: "auto", Icons: "unicode", Animation: "full", Updates: true, Photos: true, Videos: true,
 		Notify:  Notify{On: true, Preview: true},
-		Privacy: Privacy{ReadReceipts: true, Typing: true, LinkPreviews: "ask"},
+		Privacy: Privacy{ReadReceipts: true, Typing: true},
 		Pet:     Pet{On: true, Bubbles: true},
 	}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -142,7 +133,6 @@ func (s *Settings) repair() {
 	pick(&s.Theme, Themes, d.Theme)
 	pick(&s.Mode, Modes, d.Mode)
 	pick(&s.Accent, Accents, d.Accent)
-	pick(&s.Privacy.LinkPreviews, Links, d.Privacy.LinkPreviews)
 	pick(&s.Icons, Icons, d.Icons)
 	pick(&s.Animation, Moves, d.Animation)
 	for _, v := range []*string{&s.Notify.QuietFrom, &s.Notify.QuietTo} {
@@ -186,34 +176,4 @@ func (n Notify) Quiet(t time.Time) bool {
 		return now >= n.QuietFrom && now < n.QuietTo
 	}
 	return now >= n.QuietFrom || now < n.QuietTo
-}
-
-func hashPIN(pin string, salt []byte) []byte {
-	return argon2.IDKey([]byte(pin), salt, 3, 64<<10, 2, 32)
-}
-
-// SetPIN stores a salted hash; an empty pin removes the lock.
-func (s *Settings) SetPIN(pin string) error {
-	if pin == "" {
-		s.Privacy.PIN = ""
-		return nil
-	}
-	if len(pin) < 4 {
-		return errors.New("use at least 4 characters")
-	}
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return err
-	}
-	e := base64.RawStdEncoding.EncodeToString
-	s.Privacy.PIN = e(salt) + "." + e(hashPIN(pin, salt))
-	return nil
-}
-
-func (s *Settings) CheckPIN(pin string) bool {
-	a, b, ok := strings.Cut(s.Privacy.PIN, ".")
-	salt, err1 := base64.RawStdEncoding.DecodeString(a)
-	want, err2 := base64.RawStdEncoding.DecodeString(b)
-	return ok && err1 == nil && err2 == nil && len(want) == 32 &&
-		subtle.ConstantTimeCompare(hashPIN(pin, salt), want) == 1
 }
