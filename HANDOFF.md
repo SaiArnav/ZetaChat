@@ -29,6 +29,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 16 | 17 `--json`, 18 parts of a character, 19 clipboard | done, tests (`internal/safe`). A copied text keeps line breaks inside it, not at its end |
 | 17 | 20 notification text, 21 arguments, 22 mark on the Mac | done, tests; the two Mac parts run on a real Mac only in CI, a notification on a real screen: untested live. Linux: documented |
 | 18 | 28 settings that do nothing | done, tests. `TestPIN` went with the PIN, as planned; `check_updates` gets its job in step 21 |
+| 19 | 16 updater: look, download, check | done, tests with a pretend GitHub (`internal/update`). Against the real GitHub: untested, there is no release yet. **Needs your public key** in `internal/update/keys.go` |
 
 ## Bugs, speed, two domains, security, the official route
 
