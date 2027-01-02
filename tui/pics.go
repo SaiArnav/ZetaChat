@@ -5,6 +5,7 @@ import (
 	"github.com/muesli/termenv"
 	"image"
 	"image/color"
+	"log"
 	"maps"
 	"strings"
 	"sync"
@@ -128,33 +129,7 @@ func (l *loader) work() {
 		l.jobs = l.jobs[:n-1]
 		l.mu.Unlock()
 
-		var small *image.RGBA
-		if im, part, err := j.load(); err == nil {
-			shape := func(w, h int) *image.RGBA {
-				on := color.RGBA{255, 255, 255, 255}
-				if j.on != 0 {
-					on = rgba(j.on)
-				}
-				p := media.ScaleOn(im, part, w, h, on)
-				if j.round {
-					media.Round(p, on)
-				}
-				return p
-			}
-			small = shape(2*j.cols, 2*j.rows)
-			if l.screen.Proto != graphics.None {
-				cw, ch := l.screen.Cell()
-				p := shape(j.cols*cw, j.rows*ch)
-				if j.over != nil {
-					j.over(p)
-				}
-				if j.drawn {
-					_ = l.screen.PrepareDrawn(j.key, p, j.cols, j.rows)
-				} else {
-					_ = l.screen.Prepare(j.key, p, j.cols, j.rows)
-				}
-			}
-		}
+		small := l.make(j)
 		l.mu.Lock()
 		if len(l.have) > picKept {
 			clear(l.have)
@@ -175,6 +150,44 @@ func (l *loader) work() {
 		default:
 		}
 	}
+}
+
+// make loads one picture and prepares it. It returns nil when it cannot be
+// shown, also when the work on it crashes.
+func (l *loader) make(j picJob) (small *image.RGBA) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("a picture could not be made, the work on it crashed: %v", p)
+			small = nil
+		}
+	}()
+	if im, part, err := j.load(); err == nil {
+		shape := func(w, h int) *image.RGBA {
+			on := color.RGBA{255, 255, 255, 255}
+			if j.on != 0 {
+				on = rgba(j.on)
+			}
+			p := media.ScaleOn(im, part, w, h, on)
+			if j.round {
+				media.Round(p, on)
+			}
+			return p
+		}
+		small = shape(2*j.cols, 2*j.rows)
+		if l.screen.Proto != graphics.None {
+			cw, ch := l.screen.Cell()
+			p := shape(j.cols*cw, j.rows*ch)
+			if j.over != nil {
+				j.over(p)
+			}
+			if j.drawn {
+				_ = l.screen.PrepareDrawn(j.key, p, j.cols, j.rows)
+			} else {
+				_ = l.screen.Prepare(j.key, p, j.cols, j.rows)
+			}
+		}
+	}
+	return small
 }
 
 func stopped(c <-chan struct{}) bool {

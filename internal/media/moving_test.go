@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -66,5 +67,38 @@ func TestMovingStickerShowsAPicture(t *testing.T) {
 	for n := range len(b) / 97 { // broken files end in an error, not in a crash
 		_ = os.WriteFile(p, b[:n*97], 0o600)
 		_, _ = Decode(p)
+	}
+}
+
+// A moving sticker with a frame too short for its header, in files of many
+// lengths: how long the file is decides how much memory lies behind it.
+func TestShortFrameInAMovingSticker(t *testing.T) {
+	dir := t.TempDir()
+	for pad := 0; pad < 4000; pad += 2 {
+		for n := 17; n < 20; n++ {
+			head := bytes.Join([][]byte{{2, 0, 0, 0}, u24(15), u24(15)}, nil)
+			all := append([]byte("WEBP"), riffChunk("VP8X", head)...)
+			all = append(all, riffChunk("JUNK", make([]byte, pad))...)
+			all = append(all, riffChunk("ANMF", make([]byte, n))[:8+n]...)
+			p := filepath.Join(dir, "a.webp")
+			_ = os.WriteFile(p, append(append([]byte("RIFF"), binary.LittleEndian.AppendUint32(nil, uint32(len(all)+1))...), all...), 0o600)
+			if _, err := Decode(p); err == nil {
+				t.Fatalf("pad %d, frame %d: a picture out of nothing", pad, n)
+			}
+			if _, err := stillWebP(make([]byte, n-16), 16, 16); err == nil {
+				t.Fatal("a frame out of nothing")
+			}
+		}
+	}
+}
+
+// Whatever a decoder does, it is an error for the caller and not the end.
+func TestDecoderCrashIsAnError(t *testing.T) {
+	image.RegisterFormat("crash", "CRASH", func(io.Reader) (image.Image, error) { panic("decoder") },
+		func(io.Reader) (image.Config, error) { return image.Config{Width: 1, Height: 1}, nil })
+	p := filepath.Join(t.TempDir(), "a.png")
+	_ = os.WriteFile(p, []byte("CRASH"), 0o600)
+	if im, err := Decode(p); err == nil || im != nil {
+		t.Fatal(im, err)
 	}
 }

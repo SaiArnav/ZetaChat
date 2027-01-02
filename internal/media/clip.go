@@ -36,7 +36,8 @@ const (
 // ReadClip reads what moves in a file: GIF, WebP, PNG, Lottie (also packed as
 // .tgs or .was), and video if ffmpeg is there. No side is longer than size, and
 // there are at most most frames.
-func ReadClip(path string, size, most int) (*Clip, error) {
+func ReadClip(path string, size, most int) (_ *Clip, err error) {
+	defer guard(&err)
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, err

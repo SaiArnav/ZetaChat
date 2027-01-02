@@ -52,7 +52,7 @@ func firstFrame(r io.Reader) (image.Image, error) {
 
 // stillWebP decodes the inside of one frame as a file of its own.
 func stillWebP(frame []byte, w, h int) (image.Image, error) {
-	if w*h > maxPixels {
+	if w*h > maxPixels || len(frame) < 8 {
 		return nil, image.ErrFormat
 	}
 	f := []byte("RIFF\x00\x00\x00\x00WEBP")

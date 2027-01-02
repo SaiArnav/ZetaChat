@@ -124,6 +124,7 @@ func upright(im image.Image, o int) image.Image {
 // the camera wrote into it, such as the place. The picture itself is not
 // compressed again unless it has to be turned.
 func CleanJPEG(path string) (data []byte, w, h int, err error) {
+	defer guard(&err)
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, 0, 0, err

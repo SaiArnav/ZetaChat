@@ -6,6 +6,7 @@ package media
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -13,6 +14,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"log"
 	"math"
 	"mime"
 	"net/http"
@@ -32,6 +34,17 @@ import (
 // maxPixels guards against decompression bombs.
 const maxPixels = 100 << 20
 
+var errCrash = errors.New("this file is damaged in a way that nobody expected")
+
+// guard turns a crash while reading a file into an error: strangers send
+// files, and one of them must not end the program.
+func guard(err *error) {
+	if p := recover(); p != nil {
+		log.Printf("a file could not be read, the reader crashed: %v", p)
+		*err = errCrash
+	}
+}
+
 type Info struct {
 	Kind     core.AttachmentKind
 	Mime     string
@@ -45,7 +58,8 @@ type Info struct {
 }
 
 // Inspect reads just enough of the file to classify it.
-func Inspect(path string) (Info, error) {
+func Inspect(path string) (_ Info, err error) {
+	defer guard(&err)
 	f, err := os.Open(path)
 	if err != nil {
 		return Info{}, err
@@ -228,7 +242,8 @@ func thumbnail(im image.Image) []byte {
 }
 
 // Decode opens an image file, refusing absurd dimensions.
-func Decode(path string) (image.Image, error) {
+func Decode(path string) (_ image.Image, err error) {
+	defer guard(&err)
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

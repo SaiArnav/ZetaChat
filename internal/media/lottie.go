@@ -1006,11 +1006,7 @@ func lottieClip(b []byte, size, most int) (c *Clip, err error) {
 	if nested(b) > maxNested {
 		return nil, ErrStill
 	}
-	defer func() { // a file no one expected must not end the program
-		if recover() != nil {
-			c, err = nil, image.ErrFormat
-		}
-	}()
+	defer guard(&err) // a file no one expected must not end the program
 	l := &lottie{comps: map[string][]lottieLayer{}, until: time.Now().Add(maxLottieTime)}
 	if err := json.Unmarshal(b, l); err != nil {
 		return nil, err

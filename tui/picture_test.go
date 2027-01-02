@@ -265,3 +265,18 @@ func TestSentPhotoOpensTheOriginal(t *testing.T) {
 		t.Fatalf("%+v\n%s", a.m.view, a.screen())
 	}
 }
+
+// One picture that makes the program stumble must not end it, and the others
+// are still made.
+func TestPictureThatCrashesIsOnlyMissing(t *testing.T) {
+	a := newApp(t, 100, 30)
+	l := a.m.pics
+	good := func() (image.Image, image.Rectangle, error) {
+		im := image.NewRGBA(image.Rect(0, 0, 8, 8))
+		return im, im.Rect, nil
+	}
+	l.need(picJob{key: "bad", cols: 2, rows: 1, load: func() (image.Image, image.Rectangle, error) { panic("bad file") }})
+	l.need(picJob{key: "worse", cols: 2, rows: 1, load: good, over: func(*image.RGBA) { panic("late") }})
+	l.need(picJob{key: "good", cols: 2, rows: 1, load: good})
+	a.wait("the good picture", func() bool { return l.old("good") != nil && l.failed("bad") })
+}
