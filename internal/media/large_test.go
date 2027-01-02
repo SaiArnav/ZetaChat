@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/image/webp"
+
 	"github.com/SaiArnav/ZetaChat/core"
 )
 
@@ -134,7 +136,8 @@ func TestMovingPicturesAreLimited(t *testing.T) {
 // of the file the library asked the disk again for every pixel.
 func TestWebPThatEndsTooEarlyIsQuick(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "x.webp")
-	if err := os.WriteFile(p, []byte("RIFF\x1a\x00\x00\x00WEBPVP8L\r\x00\x00\x00/\a\x10\x11\x11\x88\x88\x18\x88"), 0o600); err != nil {
+	b := []byte("RIFF\x1a\x00\x00\x00WEBPVP8L\r\x00\x00\x00/\a\x10\x11\x11\x88\x88\x18\x88")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open(p)
@@ -145,10 +148,15 @@ func TestWebPThatEndsTooEarlyIsQuick(t *testing.T) {
 	if _, ok := quickly(f, "webp").(*os.File); ok {
 		t.Error("reads from the disk, one piece for every pixel")
 	}
+	// Measured against the library alone on the same computer, which may be
+	// slow: it is unpacked twice here. It was about 30 times as long before.
 	began := time.Now()
+	_, _ = webp.Decode(bytes.NewReader(b))
+	once := time.Since(began)
+	began = time.Now()
 	_, _ = Decode(p)
 	_, _ = Inspect(p)
-	if d := time.Since(began); d > 6*time.Second { // under 1 second; 10 before
-		t.Fatalf("took %v", d)
+	if d := time.Since(began); d > 8*once {
+		t.Fatalf("took %v, the library alone %v", d, once)
 	}
 }

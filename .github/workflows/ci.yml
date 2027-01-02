@@ -55,7 +55,7 @@ jobs:
 
       - name: Test with the race detector
         if: matrix.os == 'ubuntu-latest'
-        run: go test -race ./...
+        run: go test -race -timeout 25m ./... # the interface alone needs about 10 minutes
 
   # Only what is made for the Mac; everything else is the same code as above.
   mac:
