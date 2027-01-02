@@ -86,6 +86,8 @@ stored before that.
 ctrl+k and "Compare the safety code": if both of you see the same number, mark it as checked. Compare it face to face or by
 phone, not in the chat.
 
+Both sides need ZetaChat 0.9.0 or newer: older copies show up, but cannot exchange messages with it.
+
 If nobody appears: office and campus Wi-Fi often keeps devices apart, and so do VPNs; a phone hotspot helps.
 Allow ZetaChat on **private** networks when Windows Firewall asks, and local network access on macOS.
 

@@ -25,6 +25,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 12 | 11 ffmpeg | done, tests with a real ffmpeg (`mayPlay` in `tui/preview.go`). In a group it counts that you wrote there, not to whom |
 | 13 | 14 log | done, tests (`internal/applog`, `tui/report.go`). A name with spaces and no quotes around it can leave a word behind, so the text is shown before it is saved |
 | 14 | 13 sign-ins on disk, first step | done, tests (`internal/vault`): Windows with real DPAPI only in CI, Mac Keychain and your real Telegram session untested. WhatsApp later |
+| 15 | 23 one key for both directions, 24 IPv6 addresses | done, tests (`adapters/local/wire.go`). Breaks with older versions, both sides say so; two real computers: untested live |
 
 ## Bugs, speed, two domains, security, the official route
 

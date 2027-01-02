@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/SaiArnav/ZetaChat/adapters/demo"
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/outbox"
+	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 // lan has no listeners that would race with the test.
@@ -92,4 +95,11 @@ func TestFirstRunAsksForLocal(t *testing.T) {
 	if len(*made) != 1 {
 		t.Fatal("not switched on")
 	}
+}
+
+func TestOtherVersionIsSaid(t *testing.T) {
+	a := newApp(t, 120, 35, allPlatforms...)
+	c := a.m.chats[0]
+	a.m.onSent(sentMsg{results: []outbox.Result{{Item: storage.OutboxItem{Platform: c.Platform, ChatID: c.ID}, Err: fmt.Errorf("local: delivery failed: %w", core.ErrOtherVersion)}}})
+	a.mustShow("another version of ZetaChat")
 }

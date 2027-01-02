@@ -15,11 +15,12 @@ What ZetaChat does:
 - Names and messages cannot send commands to the terminal: control characters and marks that turn text around are dropped
   before anything is drawn, also in the command line's output.
 - Local is off until the user switches it on, and suggests a name that says nothing about them.
-- Local: every connection has new keys (ECDH P-256) tied to the long-term identity of both sides, and AES-GCM.
+- Local: every connection has new keys (ECDH P-256) tied to the long-term identity of both sides, and AES-GCM,
+  with a key for each direction. Frames are numbered, so a repeated, missing or moved one ends the connection.
   A chat belongs to a key, so nobody can write in somebody else's. The name is only what the other side calls
   itself: a stranger on your network can use any name, in a chat of their own, until you compare the safety code. The whole
   key of everybody you wrote with is kept, and another one is refused. Someone who controls the network can
-  hold back or repeat packets inside a running connection, but not read or change them; a repeated message shows once.
+  cut a connection, but not read or change what goes over it.
 - What is deleted or has run out is overwritten in the database, not only marked as free.
 - A `.env` file in the folder where ZetaChat is started sets only harmless values: no key, no token, no proxy and no
   certificate. Those count in `~/.zetachat/.env`, which comes first.

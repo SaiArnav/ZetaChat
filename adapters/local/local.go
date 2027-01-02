@@ -10,18 +10,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"math/big"
 	"net"
@@ -47,9 +43,8 @@ const (
 	defaultDisc  = 47821
 	maxFrame     = 24 << 20 // 24 MiB encrypted frame cap (files included)
 	maxFile      = 1 << 30
-	maxInline    = 16 << 20 // what a ZetaChat without parts takes
-	maxConns     = 64       // served at the same time
-	maxFrom      = 16       // of one address
+	maxConns     = 64 // served at the same time
+	maxFrom      = 16 // of one address
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
 	announceTick = 3 * time.Second
@@ -566,8 +561,8 @@ type hello struct {
 	Pub  string `json:"pub"` // base64
 	Eph  string `json:"eph"` // base64 one-time key, new for every connection
 	TCP  int    `json:"tcp,omitempty"`
-	// Parts says that this side takes files in parts.
-	Parts bool `json:"parts,omitempty"`
+	// V is the wireVersion, 0 before there was one.
+	V int `json:"v"`
 	// Face is the version of the profile photo, noFace without one.
 	Face string `json:"face,omitempty"`
 }
@@ -602,88 +597,16 @@ type wireMsg struct {
 	On   bool   `json:"on,omitempty"`
 }
 
-// sessionKey mixes both long-term keys (who) with both one-time keys (this
-// connection), so recorded traffic can neither be replayed nor decrypted
-// with a long-term key stolen later.
-func (a *Adapter) sessionKey(peerPub []byte, peerID string, eph *ecdh.PrivateKey, peerEph []byte) (cipher.AEAD, error) {
-	pub, err := ecdh.P256().NewPublicKey(peerPub)
-	if err != nil {
-		return nil, err
-	}
-	epub, err := ecdh.P256().NewPublicKey(peerEph)
-	if err != nil {
-		return nil, err
-	}
-	who, err := a.priv.ECDH(pub)
-	if err != nil {
-		return nil, err
-	}
-	once, err := eph.ECDH(epub)
-	if err != nil {
-		return nil, err
-	}
-	sides := []string{a.id + ":" + hex.EncodeToString(eph.PublicKey().Bytes()), peerID + ":" + hex.EncodeToString(peerEph)}
-	sort.Strings(sides)
-	h := sha256.New()
-	h.Write([]byte("zetachat-local-2"))
-	h.Write(who)
-	h.Write(once)
-	h.Write([]byte(strings.Join(sides, "|")))
-	block, err := aes.NewCipher(h.Sum(nil))
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(block)
-}
-
-func writeFrame(w io.Writer, gcm cipher.AEAD, payload []byte) error {
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return err
-	}
-	sealed := gcm.Seal(nonce, nonce, payload, nil)
-	var hdr [4]byte
-	binary.BigEndian.PutUint32(hdr[:], uint32(len(sealed)))
-	if _, err := w.Write(hdr[:]); err != nil {
-		return err
-	}
-	_, err := w.Write(sealed)
-	return err
-}
-
-func readFrame(r io.Reader, gcm cipher.AEAD) ([]byte, error) {
-	var hdr [4]byte
-	if _, err := io.ReadFull(r, hdr[:]); err != nil {
-		return nil, err
-	}
-	n := binary.BigEndian.Uint32(hdr[:])
-	if n > maxFrame {
-		return nil, errors.New("local: frame too large")
-	}
-	// The memory grows with what really arrives.
-	buf, err := io.ReadAll(io.LimitReader(r, int64(n)))
-	if err != nil {
-		return nil, err
-	}
-	if len(buf) < int(n) {
-		return nil, io.ErrUnexpectedEOF
-	}
-	if len(buf) < gcm.NonceSize() {
-		return nil, errors.New("local: short frame")
-	}
-	return gcm.Open(nil, buf[:gcm.NonceSize()], buf[gcm.NonceSize():], nil)
-}
-
 // handshake exchanges hellos (plaintext identity only) and returns the
 // encrypted session. Message content is never sent in plaintext.
-func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, error) {
+func (a *Adapter) handshake(conn net.Conn) (hello, *frames, *bufio.Reader, error) {
 	eph, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
 	_, face := a.myFace()
 	a.mu.Lock()
-	me := hello{Parts: true, Face: face, ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
+	me := hello{V: wireVersion, Face: face, ID: a.id, Name: a.name, Pub: base64.StdEncoding.EncodeToString(a.priv.PublicKey().Bytes()),
 		Eph: base64.StdEncoding.EncodeToString(eph.PublicKey().Bytes())}
 	if a.tcpLn != nil {
 		me.TCP = a.tcpLn.Addr().(*net.TCPAddr).Port
@@ -706,6 +629,12 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	if err := json.Unmarshal(peerLine, &peer); err != nil {
 		return hello{}, nil, nil, err
 	}
+	if peer.V != wireVersion {
+		return hello{}, nil, nil, versionError(peer.V)
+	}
+	if peer.ID == me.ID {
+		return hello{}, nil, nil, errors.New("local: this is ourselves")
+	}
 	pub, err := base64.StdEncoding.DecodeString(peer.Pub)
 	if err != nil {
 		return hello{}, nil, nil, err
@@ -721,12 +650,12 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 		return hello{}, nil, nil, err
 	}
 	peer.Name = cleanName(peer.Name)
-	gcm, err := a.sessionKey(pub, peer.ID, eph, peerEph)
+	fr, err := a.newFrames(line, bytes.TrimSuffix(peerLine, []byte("\n")), pub, peerEph, eph)
 	if err != nil {
 		return hello{}, nil, nil, err
 	}
 	conn.SetDeadline(time.Time{})
-	return peer, gcm, br, nil
+	return peer, fr, br, nil
 }
 
 // admit counts the connections that are served, all together and for each
@@ -759,7 +688,7 @@ func (a *Adapter) acceptLoop(ln net.Listener) {
 			return
 		}
 		from, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
-		done, ok := a.admit(from)
+		done, ok := a.admit(device(from))
 		if !ok {
 			conn.Close()
 			continue
@@ -773,7 +702,7 @@ func (a *Adapter) acceptLoop(ln net.Listener) {
 
 func (a *Adapter) serveConn(conn net.Conn) {
 	defer conn.Close()
-	peerHello, gcm, br, err := a.handshake(conn)
+	peerHello, fr, br, err := a.handshake(conn)
 	if err != nil {
 		return
 	}
@@ -782,7 +711,7 @@ func (a *Adapter) serveConn(conn net.Conn) {
 	proved := false
 	for {
 		conn.SetDeadline(time.Now().Add(time.Minute))
-		payload, err := readFrame(br, gcm)
+		payload, err := readFrame(br, fr)
 		if err != nil {
 			return
 		}
@@ -819,7 +748,7 @@ func (a *Adapter) serveConn(conn net.Conn) {
 			continue
 		}
 		ack, _ := json.Marshal(answer)
-		if writeFrame(conn, gcm, ack) != nil {
+		if writeFrame(conn, fr, ack) != nil {
 			return
 		}
 	}
@@ -1091,7 +1020,7 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 }
 
 // dial connects to someone and makes sure that it is them.
-func (a *Adapter) dial(p *peer) (conn net.Conn, h hello, gcm cipher.AEAD, br *bufio.Reader, err error) {
+func (a *Adapter) dial(p *peer) (conn net.Conn, h hello, fr *frames, br *bufio.Reader, err error) {
 	if a.opts.Dial != nil {
 		conn, err = a.opts.Dial(p.Addr)
 	} else {
@@ -1100,39 +1029,29 @@ func (a *Adapter) dial(p *peer) (conn net.Conn, h hello, gcm cipher.AEAD, br *bu
 	if err != nil {
 		return nil, h, nil, nil, fmt.Errorf("%w: %v", core.ErrOffline, err)
 	}
-	if h, gcm, br, err = a.handshake(conn); err == nil && h.ID != p.ID { // the address now belongs to someone else
+	if h, fr, br, err = a.handshake(conn); err == nil && h.ID != p.ID { // the address now belongs to someone else
 		err = errors.New("local: a different device answered")
 	}
 	if err != nil {
 		conn.Close()
 		return nil, h, nil, nil, err
 	}
-	return conn, h, gcm, br, nil
+	return conn, h, fr, br, nil
 }
 
 func (a *Adapter) deliver(p *peer, wm wireMsg, file *outFile, tell func(done int64), limit time.Duration) error {
-	conn, h, gcm, br, err := a.dial(p)
+	conn, _, fr, br, err := a.dial(p)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	switch {
-	case file == nil:
-	case h.Parts:
-		if err := sendParts(conn, br, gcm, wm, file, tell); err != nil {
+	if file != nil {
+		if err := sendParts(conn, br, fr, wm, file, tell); err != nil {
 			return err
 		}
 		wm.Total, wm.Sum = file.size, file.sum
-	case file.size > maxInline:
-		return fmt.Errorf("unsupported: the ZetaChat on the other computer is older and takes files up to %d MB", maxInline>>20)
-	default:
-		data, err := os.ReadFile(file.path)
-		if err != nil {
-			return err
-		}
-		wm.Data = base64.StdEncoding.EncodeToString(data)
 	}
-	_, err = ask(conn, br, gcm, wm, limit)
+	_, err = ask(conn, br, fr, wm, limit)
 	return err
 }
 

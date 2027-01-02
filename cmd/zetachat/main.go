@@ -232,7 +232,10 @@ func runCLI(args []string) error {
 		return err
 	}
 	if cfg.AppID == 0 || cfg.AppHash == "" {
-		return errors.New("Telegram is not set up: these commands need an API ID and hash in the .env file")
+		if cfg.Warning != "" {
+			return errors.New(cfg.Warning)
+		}
+		return errors.New("Telegram is not set up: start ZetaChat without a command and open Telegram")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

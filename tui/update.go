@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"log"
 	"slices"
 	"time"
@@ -418,6 +419,8 @@ func (m *Model) onSent(s sentMsg) {
 			if c != nil && c.LastMessage != nil && c.LastMessage.ClientID == r.Item.ID {
 				c.LastMessage.Status = core.StatusFailed
 			}
+		case errors.Is(r.Err, core.ErrOtherVersion):
+			m.say(true, "%s has another version of ZetaChat. Your message waits until both have the newest one", name)
 		}
 	}
 	m.reload()

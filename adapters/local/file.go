@@ -3,7 +3,6 @@ package local
 import (
 	"bufio"
 	"cmp"
-	"crypto/cipher"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -55,17 +54,17 @@ func dropped(err error) error {
 }
 
 // ask sends one frame and waits for its answer.
-func ask(conn net.Conn, br *bufio.Reader, gcm cipher.AEAD, wm wireMsg, limit time.Duration) (wireMsg, error) {
+func ask(conn net.Conn, br *bufio.Reader, fr *frames, wm wireMsg, limit time.Duration) (wireMsg, error) {
 	payload, err := json.Marshal(wm)
 	if err != nil {
 		return wireMsg{}, err
 	}
 	// Room for slow Wi-Fi: at least 100 KB/s.
 	_ = conn.SetDeadline(time.Now().Add(limit + time.Duration(len(payload)/100_000)*time.Second))
-	if err := writeFrame(conn, gcm, payload); err != nil {
+	if err := writeFrame(conn, fr, payload); err != nil {
 		return wireMsg{}, dropped(err)
 	}
-	b, err := readFrame(br, gcm)
+	b, err := readFrame(br, fr)
 	if err != nil {
 		return wireMsg{}, dropped(err)
 	}
@@ -82,13 +81,13 @@ func ask(conn net.Conn, br *bufio.Reader, gcm cipher.AEAD, wm wireMsg, limit tim
 	return ack, nil
 }
 
-func sendParts(conn net.Conn, br *bufio.Reader, gcm cipher.AEAD, wm wireMsg, file *outFile, tell func(done int64)) error {
+func sendParts(conn net.Conn, br *bufio.Reader, fr *frames, wm wireMsg, file *outFile, tell func(done int64)) error {
 	f, err := os.Open(file.path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	ack, err := ask(conn, br, gcm, wireMsg{Type: "part", ID: wm.ID, Total: file.size, FileName: wm.FileName, Room: wm.Room}, 15*time.Second)
+	ack, err := ask(conn, br, fr, wireMsg{Type: "part", ID: wm.ID, Total: file.size, FileName: wm.FileName, Room: wm.Room}, 15*time.Second)
 	if err != nil {
 		return err
 	}
@@ -99,7 +98,7 @@ func sendParts(conn net.Conn, br *bufio.Reader, gcm cipher.AEAD, wm wireMsg, fil
 		if n == 0 {
 			return fmt.Errorf("local: read attachment: %w", err)
 		}
-		ack, err := ask(conn, br, gcm, wireMsg{Type: "part", ID: wm.ID, Total: file.size, Off: at, Data: base64.StdEncoding.EncodeToString(buf[:n])}, 30*time.Second)
+		ack, err := ask(conn, br, fr, wireMsg{Type: "part", ID: wm.ID, Total: file.size, Off: at, Data: base64.StdEncoding.EncodeToString(buf[:n])}, 30*time.Second)
 		if err != nil {
 			return err
 		}

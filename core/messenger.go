@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 )
@@ -133,6 +134,9 @@ type Deliverer interface {
 // ErrOffline means "not now": the platform is not connected, or the peer is
 // away. The outbox waits without counting it as a failed attempt.
 var ErrOffline = errors.New("offline")
+
+// ErrOtherVersion is an ErrOffline that lasts until somebody updates.
+var ErrOtherVersion = fmt.Errorf("%w: the other computer has another version of ZetaChat", ErrOffline)
 
 // ErrNeedsLink is reported by AuthErr when the account is not linked yet.
 var ErrNeedsLink = errors.New("not linked yet")

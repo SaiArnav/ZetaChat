@@ -89,7 +89,7 @@ func TestEverySessionHasItsOwnKey(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return gcm.Seal(nil, make([]byte, gcm.NonceSize()), []byte("x"), nil)
+		return gcm.out.Seal(nil, make([]byte, gcm.out.NonceSize()), []byte("x"), nil)
 	}
 	if string(seal()) == string(seal()) {
 		t.Fatal("two sessions used the same key")
