@@ -56,6 +56,9 @@ func (m *Model) commands() []choice {
 		}
 		if c := m.chat(m.openKey()); c != nil {
 			out = append(out, m.chatCommands(*c)...)
+			if m.safety(*c) != nil {
+				add("Compare the safety code", "is it really them?", func() tea.Cmd { return m.openSafety(*c) })
+			}
 		}
 	}
 	for _, v := range m.viewChoices("Show chats: ")[1:] {

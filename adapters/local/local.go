@@ -109,6 +109,7 @@ type Adapter struct {
 	chats      map[string]core.Chat
 	messages   map[string][]core.Message
 	seen       map[string]bool   // seenKey
+	people     map[string]person // by ID, mu
 	mine       map[string]bool   // IDs that are on their way from here
 	offers     []offer           // files of strangers, mu
 	later      map[string]later  // files for the room that wait for a yes, mu
@@ -137,7 +138,7 @@ func New(opts Options) *Adapter {
 	return &Adapter{
 		opts: opts, store: opts.Store,
 		peers: map[string]*peer{}, chats: map[string]core.Chat{},
-		messages: map[string][]core.Message{}, seen: map[string]bool{}, mine: map[string]bool{}, faces: map[string]string{},
+		messages: map[string][]core.Message{}, seen: map[string]bool{}, mine: map[string]bool{}, people: map[string]person{}, faces: map[string]string{},
 		ready: make(chan struct{}), updates: make(chan core.Message, 256),
 		presence: make(chan core.PresenceEvent, 64), events: make(chan core.Event, 256),
 	}
@@ -348,6 +349,7 @@ func (a *Adapter) loadIdentity() error {
 		idn.Priv = base64.StdEncoding.EncodeToString(priv.Bytes())
 	}
 	a.id = peerID(a.priv.PublicKey().Bytes())
+	a.loadPeople()
 	idn.ID = a.id
 	name := a.opts.DisplayName
 	if name == "" {
@@ -713,6 +715,9 @@ func (a *Adapter) handshake(conn net.Conn) (hello, cipher.AEAD, *bufio.Reader, e
 	if peerID(pub) != peer.ID {
 		return hello{}, nil, nil, errors.New("local: peer ID does not match its key")
 	}
+	if err := a.sameKey(peer.ID, pub); err != nil {
+		return hello{}, nil, nil, err
+	}
 	peerEph, err := base64.StdEncoding.DecodeString(peer.Eph)
 	if err != nil {
 		return hello{}, nil, nil, err
@@ -798,6 +803,9 @@ func (a *Adapter) serveConn(conn net.Conn) {
 		case "msg":
 			if err := a.receive(wm); err != nil {
 				answer.Err, answer.Wait = err.Error(), errors.Is(err, errWait)
+			} else if !wm.Room {
+				pub, _ := base64.StdEncoding.DecodeString(peerHello.Pub)
+				a.remember(peerHello.ID, pub)
 			}
 		case "part":
 			n, err := a.takePart(wm)
@@ -1047,6 +1055,9 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 			continue
 		}
 		delivered++
+		if !wm.Room {
+			a.remember(p.ID, p.Pub)
+		}
 	}
 	if delivered == 0 {
 		return core.Message{}, fmt.Errorf("local: delivery failed: %w", lastErr)
@@ -1364,6 +1375,9 @@ func (a *Adapter) handleAnnounce(data []byte, srcIP string) {
 
 // learn records where a peer is and tells the UI when that is news.
 func (a *Adapter) learn(id, name, addr string, pub []byte) {
+	if a.sameKey(id, pub) != nil {
+		return
+	}
 	a.mu.Lock()
 	old := a.peers[id]
 	if old == nil && a.crowdedLocked(id) {

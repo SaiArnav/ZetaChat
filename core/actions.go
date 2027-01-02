@@ -186,3 +186,11 @@ type OfferSource interface {
 	Offers() []Offer
 	AnswerOffer(o Offer, yes bool) error
 }
+
+// SafetyChecker lets two people find out whether really they write with each
+// other, where no service vouches for who is who.
+type SafetyChecker interface {
+	SafetyCode(chatID string) (string, error) // digits, the same on both sides
+	Checked(chatID string) bool
+	SetChecked(chatID string, on bool) error
+}

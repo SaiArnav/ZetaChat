@@ -553,6 +553,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		}
 	case "ad":
 		return m.openAd()
+	case "safety":
+		if m.open != nil {
+			return m.openSafety(m.open.chat)
+		}
 	case "offer":
 		if m.open != nil && z.Arg < len(m.open.offers) {
 			return m.openOffer(m.open.offers[z.Arg])

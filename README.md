@@ -82,6 +82,10 @@ on where it stopped. `r` looks again.
 A file from somebody you never wrote to waits for your yes: open the chat and click the question, or press ctrl+k. Nothing is
 stored before that.
 
+**Who is it really?** In Local anybody can call themselves anything, so new people show "not checked". Open the chat, press
+ctrl+k and "Compare the safety code": if both of you see the same number, mark it as checked. Compare it face to face or by
+phone, not in the chat.
+
 If nobody appears: office and campus Wi-Fi often keeps devices apart, and so do VPNs; a phone hotspot helps.
 Allow ZetaChat on **private** networks when Windows Firewall asks, and local network access on macOS.
 

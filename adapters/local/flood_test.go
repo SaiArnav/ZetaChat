@@ -81,7 +81,7 @@ func TestPeopleWhoWalkPastAreForgotten(t *testing.T) {
 	for i := range 3000 {
 		b.learn(fmt.Sprint("forged", i), "Anna", "10.0.0.1:1", nil)
 	}
-	b.learn(friend.id, "friend", "10.0.0.2:1", nil)
+	b.learn(friend.id, "friend", "10.0.0.2:1", friend.priv.PublicKey().Bytes())
 	if b.peers[friend.id] == nil {
 		t.Fatal("strangers kept a friend out")
 	}

@@ -267,6 +267,14 @@ func (m *Model) drawInfo(c *Canvas, r Rect) {
 	if ch.Phone != (rowView{chat: ch}).name() {
 		line("Phone", ch.Phone)
 	}
+	if s := m.safety(ch); s != nil {
+		v := "not checked"
+		if s.Checked(ch.ID) {
+			v = "checked"
+		}
+		c.zone(Rect{r.X, y, r.W, 1}, "safety", 0)
+		line("Identity", v)
+	}
 	if ch.Muted(m.now()) {
 		line("Muted", "yes")
 	}

@@ -350,7 +350,15 @@ func (m *Model) typingText(k chatKey, group bool) string {
 }
 
 // chatStatus is the line under a chat's name.
-func (m *Model) chatStatus(c core.Chat) (s string, good bool) {
+func (m *Model) chatStatus(c core.Chat) (string, bool) {
+	s, good := m.presence(c)
+	if k := m.safety(c); k != nil && s != "" && !k.Checked(c.ID) {
+		s += ", not checked"
+	}
+	return s, good
+}
+
+func (m *Model) presence(c core.Chat) (s string, good bool) {
 	k := m.keyOf(c)
 	if s := m.typingText(k, c.IsGroup); s != "" {
 		return s, true
