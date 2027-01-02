@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
@@ -30,6 +28,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/applog"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/internal/notify"
+	"github.com/SaiArnav/ZetaChat/internal/safe"
 	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -49,7 +48,7 @@ func main() {
 		err = runUI(demoMode)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "zetachat:", err)
+		fmt.Fprintln(os.Stderr, "zetachat:", safe.Line(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -258,7 +257,7 @@ func runCLI(args []string) error {
 	case "send":
 		return cliSend(ctx, adapter, args[1:])
 	case "whoami":
-		fmt.Println(adapter.SelfName())
+		fmt.Println(safe.Line(adapter.SelfName()))
 		return nil
 	default:
 		usage()
@@ -344,23 +343,12 @@ func flagsJSON(args []string) (rest []string, jsonOut bool) {
 }
 
 func printJSON(v interface{}) {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(v)
-}
-
-// line is text from others for a terminal: one line, and nothing in it that
-// the terminal would take as an order or that swaps the letters around.
-func line(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n' || r == '\t' || r == '\r':
-			return ' '
-		case r == utf8.RuneError || !unicode.IsPrint(r) && r != '\u200c' && r != '\u200d' || unicode.Is(unicode.Bidi_Control, r):
-			return -1
-		}
-		return r
-	}, s)
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "zetachat:", safe.Line(err.Error()))
+		return
+	}
+	_, _ = os.Stdout.Write(append(safe.JSON(b), '\n'))
 }
 
 func cliChats(adapter *telegram.Adapter, args []string) error {
@@ -379,7 +367,7 @@ func cliChats(adapter *telegram.Adapter, args []string) error {
 		if c.UnreadCount > 0 {
 			unread = fmt.Sprintf("  [%d unread]", c.UnreadCount)
 		}
-		fmt.Printf("%-8s %s%s\n", c.ID, line(c.Name), unread)
+		fmt.Printf("%-8s %s%s\n", c.ID, safe.Line(c.Name), unread)
 	}
 	return nil
 }
@@ -407,7 +395,7 @@ func cliOpen(adapter *telegram.Adapter, args []string) error {
 		if m.Out {
 			mark = "❯"
 		}
-		fmt.Printf("%s %-20s %s\n", mark, line(m.Sender.DisplayName), line(m.Text))
+		fmt.Printf("%s %-20s %s\n", mark, safe.Line(m.Sender.DisplayName), safe.Line(m.Text))
 	}
 	return nil
 }
@@ -430,7 +418,7 @@ func cliSearch(adapter *telegram.Adapter, args []string) error {
 		return nil
 	}
 	for _, m := range msgs {
-		fmt.Printf("%-20s %s\n", line(m.Sender.DisplayName), line(m.Text))
+		fmt.Printf("%-20s %s\n", safe.Line(m.Sender.DisplayName), safe.Line(m.Text))
 	}
 	return nil
 }
@@ -545,15 +533,15 @@ func cliOutbox(args []string) error {
 		if it.Status == core.StatusFailed {
 			mark = "!"
 		}
-		fmt.Printf("%s %-8s %-24s %s", mark, it.Platform, it.ChatID, line(it.Text))
+		fmt.Printf("%s %-8s %-24s %s", mark, it.Platform, it.ChatID, safe.Line(it.Text))
 		if it.Attachment != "" {
-			fmt.Printf(" [file: %s]", line(filepath.Base(it.Attachment)))
+			fmt.Printf(" [file: %s]", safe.Line(filepath.Base(it.Attachment)))
 		}
 		if it.Attempts > 0 {
 			fmt.Printf(" (attempts %d)", it.Attempts)
 		}
 		if it.LastError != "" {
-			fmt.Printf(" — %s", line(it.LastError))
+			fmt.Printf(" — %s", safe.Line(it.LastError))
 		}
 		fmt.Println()
 	}

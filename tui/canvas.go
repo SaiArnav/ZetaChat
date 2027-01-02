@@ -14,6 +14,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
+	"github.com/SaiArnav/ZetaChat/internal/safe"
 )
 
 // Color is 0 for "inherit", otherwise 0x1RRGGBB.
@@ -302,8 +303,10 @@ func eachGlyph(s string, f func(g string, w int) bool) {
 		r, _ := utf8.DecodeRuneInString(g)
 		if r == '\t' || r == '\n' || r == '\r' {
 			g = " "
-		} else if !unicode.IsPrint(r) && r != '\u200d' && !newEmoji(r) || r == 0xfffd || unicode.In(r, unicode.Bidi_Control, unicode.Mn, unicode.Me) {
+		} else if !unicode.IsPrint(r) && r != '\u200d' && !safe.NewEmoji(r) || r == 0xfffd || unicode.In(r, unicode.Bidi_Control, unicode.Mn, unicode.Me) {
 			continue // also a mark without its letter: it would land on the one before
+		} else {
+			g = safe.Part(g)
 		}
 		w := glyphWidth(g)
 		if w == 0 {
@@ -326,7 +329,7 @@ func glyphWidth(g string) int {
 		switch {
 		case r < 0x300:
 			w++
-		case r == 0xfe0f || newEmoji(r): // shown as an emoji
+		case r == 0xfe0f || safe.NewEmoji(r): // shown as an emoji
 			w += 2
 		case unicode.Is(unicode.Mc, r):
 			w++
@@ -336,12 +339,6 @@ func glyphWidth(g string) int {
 		}
 	}
 	return min(2, w)
-}
-
-// newEmoji finds emoji that this Go does not know yet and takes for
-// unprintable, in the blocks where Unicode adds some every year.
-func newEmoji(r rune) bool {
-	return !unicode.IsPrint(r) && (r >= 0x1f6d0 && r <= 0x1f6ff || r >= 0x1fa70 && r <= 0x1faff)
 }
 
 // narrow pins "ambiguous" characters to one column, whatever the locale.

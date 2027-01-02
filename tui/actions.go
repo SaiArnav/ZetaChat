@@ -8,6 +8,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/safe"
 )
 
 // What can be done with one message. A platform that lacks something does not
@@ -124,6 +125,7 @@ func (m *Model) actionKey(s string) (tea.Cmd, bool) {
 }
 
 func (m *Model) copyText(s string) tea.Cmd {
+	s = safe.Text(s)
 	m.say(false, "Copied")
 	if m.opt.Copy != nil {
 		m.opt.Copy(s)

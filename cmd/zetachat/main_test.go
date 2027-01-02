@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SaiArnav/ZetaChat/config"
+	"github.com/SaiArnav/ZetaChat/internal/safe"
 	"github.com/SaiArnav/ZetaChat/settings"
 )
 
@@ -19,7 +20,7 @@ func TestLineIsOnlyText(t *testing.T) {
 		"می\u200cخواهم":           "می\u200cخواهم",
 		"bad \xff byte":           "bad  byte",
 	} {
-		if got := line(in); got != want {
+		if got := safe.Line(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
