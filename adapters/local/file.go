@@ -128,7 +128,7 @@ func (a *Adapter) takePart(wm wireMsg) (int64, error) {
 		return 0, errors.New("the file is too big")
 	}
 	a.mu.Lock()
-	dup := a.seen[wm.ID]
+	dup := a.seen[seenKey(wm.FromID, wm.ID)]
 	a.mu.Unlock()
 	if dup {
 		return wm.Total, nil // it arrived, only the answer was lost
@@ -186,7 +186,7 @@ func (a *Adapter) finishFile(wm wireMsg) (string, error) {
 		_ = os.Remove(path)
 		return "", errors.New("the file was damaged on the way, it has to be sent again")
 	}
-	to := filepath.Join(a.filesDir(), peerID([]byte(wm.ID))+"-"+safeFile(wm.FileName))
+	to := filepath.Join(a.filesDir(), peerID([]byte(wm.FromID+"\x00"+wm.ID))+"-"+safeFile(wm.FileName))
 	if err := os.Rename(path, to); err != nil {
 		return "", errors.New("it cannot be stored")
 	}

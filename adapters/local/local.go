@@ -108,7 +108,8 @@ type Adapter struct {
 	peers      map[string]*peer
 	chats      map[string]core.Chat
 	messages   map[string][]core.Message
-	seen       map[string]bool
+	seen       map[string]bool   // seenKey
+	mine       map[string]bool   // IDs that are on their way from here
 	offers     []offer           // files of strangers, mu
 	later      map[string]later  // files for the room that wait for a yes, mu
 	faces      map[string]string // person -> version of their photo
@@ -136,7 +137,7 @@ func New(opts Options) *Adapter {
 	return &Adapter{
 		opts: opts, store: opts.Store,
 		peers: map[string]*peer{}, chats: map[string]core.Chat{},
-		messages: map[string][]core.Message{}, seen: map[string]bool{}, faces: map[string]string{},
+		messages: map[string][]core.Message{}, seen: map[string]bool{}, mine: map[string]bool{}, faces: map[string]string{},
 		ready: make(chan struct{}), updates: make(chan core.Message, 256),
 		presence: make(chan core.PresenceEvent, 64), events: make(chan core.Event, 256),
 	}
@@ -416,11 +417,16 @@ func (a *Adapter) restoreCache() {
 		if msgs, err := a.store.CachedMessagesFor(core.PlatformLocal, c.ID); err == nil {
 			a.messages[c.ID] = msgs
 			for _, m := range msgs {
-				a.seen[m.ID] = true
+				id, _, _ := strings.Cut(m.ID, "~")
+				a.seen[seenKey(m.Sender.ID, id)] = true
 			}
 		}
 	}
 }
+
+// seenKey: an ID counts only together with who sent it, because others can see
+// and use it.
+func seenKey(from, id string) string { return from + "\x00" + id }
 
 func (a *Adapter) ensureChatLocked(id, name string, group bool) core.Chat {
 	c, ok := a.chats[id]
@@ -835,9 +841,9 @@ func (a *Adapter) receive(wm wireMsg) error {
 		msg.MentionsMe = msg.MentionsMe || m.ID == a.id
 	}
 	a.mu.Lock()
-	dup := a.seen[msg.ID]
+	dup := a.seen[seenKey(wm.FromID, wm.ID)]
 	a.mu.Unlock()
-	if dup || len(msg.ID) > 100 {
+	if dup || len(wm.ID) > 100 || strings.Contains(wm.ID, "~") {
 		return nil
 	}
 	if wm.Sum != "" || wm.Data != "" {
@@ -863,18 +869,21 @@ func (a *Adapter) receive(wm wireMsg) error {
 			dir := a.filesDir()
 			_ = os.MkdirAll(dir, 0o700)
 			safe := safeFile(wm.FileName)
-			path := filepath.Join(dir, peerID([]byte(wm.ID))+"-"+safe)
+			path := filepath.Join(dir, peerID([]byte(wm.FromID+"\x00"+wm.ID))+"-"+safe)
 			if os.WriteFile(path, data, 0o600) == nil {
 				msg.Attachments = []core.Attachment{attachment(path, safe)}
 			}
 		}
 	}
 	a.mu.Lock()
-	if a.seen[msg.ID] {
+	if a.seen[seenKey(wm.FromID, wm.ID)] {
 		a.mu.Unlock()
 		return nil
 	}
-	a.seen[msg.ID] = true
+	a.seen[seenKey(wm.FromID, wm.ID)] = true
+	if a.mine[wm.ID] || slices.ContainsFunc(a.messages[chatID], func(m core.Message) bool { return m.ID == wm.ID }) {
+		msg.ID += "~" + wm.FromID // the ID is somebody else's already
+	}
 	if i := a.offerLocked(wm.FromID, wm.ID); i >= 0 {
 		a.offers = slices.Delete(a.offers, i, i+1)
 	}
@@ -993,6 +1002,9 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	if err != nil {
 		return core.Message{}, err
 	}
+	a.mu.Lock()
+	a.mine[id] = true // before anybody can answer with it
+	a.mu.Unlock()
 	delivered := 0
 	var lastErr error
 	for i, p := range targets {
@@ -1023,8 +1035,8 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.seen[id] {
-		a.seen[id] = true
+	if k := seenKey(a.id, id); !a.seen[k] {
+		a.seen[k] = true
 		name := ""
 		if !wm.Room {
 			name = targets[0].Name

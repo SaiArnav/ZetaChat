@@ -134,6 +134,9 @@ func (a *Adapter) receiveEvent(wm wireMsg) {
 		}
 		return
 	}
+	if m, ok := a.find(chatID, wm.ID+"~"+wm.FromID); ok && m.Sender.ID == wm.FromID && wm.Kind != "react" {
+		wm.ID = m.ID
+	}
 	m, ok := a.find(chatID, wm.ID)
 	if !ok {
 		return

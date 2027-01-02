@@ -18,6 +18,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 5 | 8 huge pictures | done, tests (`internal/media/large.go`). Received: 40 megapixels, 160 MB unpacked, 100 scans, one large one at a time; own pictures as before |
 | 6 | 10, 25 downloads without an end | done, tests with fakes (`internal/media/capped.go`). WhatsApp and Discord: 5 MB unasked, else the announced size plus 1 MB. Real servers: untested live |
 | 7 | 12 foreign `.env` | done, tests. Keys in the folder one starts in are passed over, with a notice |
+| 8 | 4 vanished room messages | done, tests (`adapters/local/repeat_test.go`) |
 
 ## Bugs, speed, two domains, security, the official route
 
