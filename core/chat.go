@@ -33,3 +33,10 @@ var MuteForever = time.Unix(1<<31-1, 0).UTC()
 
 // Muted reports whether notifications are silenced at t.
 func (c Chat) Muted(t time.Time) bool { return c.MutedUntil.After(t) }
+
+// Passing reports whether this is only somebody nearby in Local: nobody wrote
+// yet, and the user did nothing with the chat.
+func (c Chat) Passing() bool {
+	return c.Platform == PlatformLocal && !c.IsGroup && c.UpdatedAt.IsZero() && c.LastMessage == nil &&
+		!c.Pinned && !c.Archived && !c.MarkedUnread && c.MutedUntil.IsZero()
+}

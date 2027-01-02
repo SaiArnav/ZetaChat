@@ -48,7 +48,6 @@ const (
 	maxInline    = 16 << 20 // what a ZetaChat without parts takes
 	maxConns     = 64       // served at the same time
 	maxFrom      = 16       // of one address
-	maxPeers     = 500      // forged announcements must not grow the list forever
 	peerExpiry   = 12 * time.Second
 	netCheckTick = 2 * time.Second
 	announceTick = 3 * time.Second
@@ -470,6 +469,7 @@ func (a *Adapter) emitLeaves(removed []*peer) {
 	chats := make([]core.Chat, 0, len(removed))
 	for _, p := range removed {
 		chats = append(chats, a.ensureChatLocked(chatPrefix+p.ID, p.Name, false))
+		a.passedLocked(p.ID)
 	}
 	a.mu.Unlock()
 	for _, c := range chats {
@@ -503,7 +503,9 @@ func (a *Adapter) peerReaper() {
 func (a *Adapter) Chats() ([]core.Chat, error) {
 	a.mu.Lock()
 	removed := a.pruneLocked()
-	defer a.emitLeaves(removed)
+	a.mu.Unlock()
+	a.emitLeaves(removed)
+	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.ensureChatLocked(RoomChatID, "Local room", true)
 	for _, p := range a.peers {
@@ -823,6 +825,10 @@ func (a *Adapter) inbound(h hello, conn net.Conn) {
 }
 
 func (a *Adapter) receive(wm wireMsg) error {
+	wm, err := limited(wm)
+	if err != nil {
+		return err
+	}
 	chatID := chatPrefix + wm.FromID
 	name := wm.FromName
 	group := false
@@ -845,6 +851,14 @@ func (a *Adapter) receive(wm wireMsg) error {
 	a.mu.Unlock()
 	if dup || len(wm.ID) > 100 || strings.Contains(wm.ID, "~") {
 		return nil
+	}
+	if !wm.Room {
+		a.mu.Lock()
+		err := a.placeLocked(wm.FromID)
+		a.mu.Unlock()
+		if err != nil {
+			return err
+		}
 	}
 	if wm.Sum != "" || wm.Data != "" {
 		size := wm.Total
@@ -965,6 +979,9 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 	}
 	if strings.TrimSpace(o.Text) == "" && o.Attachment == "" {
 		return core.Message{}, errors.New("local: empty message")
+	}
+	if len(o.Text) > maxText {
+		return core.Message{}, errTooLong
 	}
 	id := o.ClientID
 	if id == "" {
@@ -1340,7 +1357,7 @@ func (a *Adapter) handleAnnounce(data []byte, srcIP string) {
 func (a *Adapter) learn(id, name, addr string, pub []byte) {
 	a.mu.Lock()
 	old := a.peers[id]
-	if old == nil && len(a.peers) >= maxPeers {
+	if old == nil && a.crowdedLocked(id) {
 		a.mu.Unlock()
 		return
 	}

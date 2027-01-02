@@ -157,7 +157,18 @@ func TestPeopleNearbyComeAndGo(t *testing.T) {
 	a.mustShow("Friend")
 	ev.Online, ev.PeerCount = false, 2
 	a.m.onPresence(ev)
-	a.mustShow("Friend") // the conversation stays
+	for _, s := range a.m.chats {
+		if s.ID == "friend" {
+			t.Fatal("somebody who only walked past stays in the list")
+		}
+	}
+	// With whom something was written, that stays.
+	ev.Chat.LastMessage = &core.Message{ID: "1", Platform: lan, ChatID: "friend", Text: "see you", Timestamp: a.clock}
+	ev.Chat.UpdatedAt, ev.Online = a.clock, true
+	a.m.onPresence(ev)
+	ev.Online = false
+	a.m.onPresence(ev)
+	a.mustShow("Friend")
 	if a.m.online[chatKey{Platform: lan, ChatID: "friend"}].On {
 		t.Fatal("still online")
 	}

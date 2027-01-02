@@ -192,6 +192,15 @@ func migrate(db *sql.DB) error {
 	if err != nil {
 		return err
 	}
+	// People who were only nearby and with whom nothing was ever written
+	// (core.Chat.Passing) come back by themselves when they are near.
+	if _, err := db.Exec(`DELETE FROM chats WHERE platform = 'local' AND is_group = 0 AND updated_at <= 0 AND last_text = '' AND last_sender = ''
+		AND flags = 0 AND mute_until = 0 AND cleared_at = 0
+		AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.platform = chats.platform AND m.chat_id = chats.id)
+		AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.platform = chats.platform AND o.chat_id = chats.id)
+		AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.platform = chats.platform AND d.chat_id = chats.id)`); err != nil {
+		return err
+	}
 	// Before version 1, deleted text stayed in the free parts of the file.
 	var v int
 	if db.QueryRow(`PRAGMA user_version`).Scan(&v) == nil && v < 1 {

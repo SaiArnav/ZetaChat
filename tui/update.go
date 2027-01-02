@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/storage"
 )
 
 func (m *Model) Init() tea.Cmd {
@@ -261,9 +262,26 @@ func (m *Model) onPresence(ev core.PresenceEvent) {
 	}
 	ev.Chat.Platform = k.Platform
 	m.putChats(ev.Chat)
+	if !ev.Online {
+		m.dropPassers()
+	}
 	if ev.Online && !was {
 		m.pet.event(petPeer, cut(ev.Chat.Name, 12)+" is nearby", m.now())
 	}
+}
+
+// dropPassers takes people out of the list who left and with whom nothing was
+// written.
+func (m *Model) dropPassers() {
+	n := len(m.chats)
+	m.chats = slices.DeleteFunc(m.chats, func(c core.Chat) bool {
+		k := m.keyOf(c)
+		_, draft := m.drafts[k]
+		return c.Passing() && !m.online[k].On && !draft && m.openKey() != k &&
+			!slices.ContainsFunc(m.queue, func(it storage.OutboxItem) bool { return it.Platform == c.Platform && it.ChatID == c.ID }) &&
+			!slices.ContainsFunc(m.allOffers(), func(o core.Offer) bool { return o.ChatID == c.ID })
+	})
+	m.follow = m.follow || n != len(m.chats)
 }
 
 func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
