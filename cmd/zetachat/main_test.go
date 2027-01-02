@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SaiArnav/ZetaChat/config"
+	"github.com/SaiArnav/ZetaChat/settings"
+)
 
 // What strangers wrote goes to the terminal as it is with the commands that
 // print. It must not be able to give the terminal orders or swap letters.
@@ -16,6 +21,18 @@ func TestLineIsOnlyText(t *testing.T) {
 	} {
 		if got := line(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestLocalNeedsAYes(t *testing.T) {
+	for _, x := range []struct {
+		enabled, forced bool
+		set             string
+		want            bool
+	}{{true, false, "", false}, {true, false, "off", false}, {true, false, "on", true}, {false, false, "on", false}, {true, true, "off", true}} {
+		if got := localOn(&config.Config{LocalEnabled: x.enabled, LocalForced: x.forced}, &settings.Settings{Local: x.set}); got != x.want {
+			t.Errorf("%+v: %v", x, got)
 		}
 	}
 }

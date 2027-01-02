@@ -61,6 +61,7 @@ type Settings struct {
 		Tone   int      `json:"tone,omitempty"` // 1 light to 5 dark, 0 plain
 	} `json:"emoji"`
 	Updates   bool              `json:"check_updates"`
+	Local     string            `json:"local,omitempty"` // on, off; empty = not asked yet
 	LocalName string            `json:"local_name"`
 	Keys      map[string]string `json:"keys,omitempty"`     // action -> key
 	Accounts  map[string]int    `json:"accounts,omitempty"` // platform -> number of accounts

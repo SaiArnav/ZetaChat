@@ -74,7 +74,8 @@ Then type your phone number, the code Telegram sends you and, if you set one, yo
 
 ## Local
 
-Press `4`. People who run ZetaChat on the same Wi-Fi or hotspot appear by themselves, with no internet and no
+Press `4`, choose a name and switch it on. Until then ZetaChat opens nothing to your network. While it is on, everybody on
+the same network can see that name and that you use ZetaChat; ctrl+k, "Turn Local off" ends that. People who run ZetaChat on the same Wi-Fi or hotspot appear by themselves, with no internet and no
 account. Messages and files (up to 1 GB) are encrypted between the two computers. A file that was interrupted goes
 on where it stopped. `r` looks again.
 
@@ -196,7 +197,7 @@ Everything is in the folder `.zetachat` in your home folder, and readable only b
 
 To sign out, use ctrl+k, "Unlink WhatsApp", "Unlink Telegram" or "Unlink Discord" (which forgets the token).
 
-`WHATSAPP_ENABLED=0` and `LOCAL_ENABLED=0` in `.env` turn a service off, and `LOCAL_NAME` sets the name
+`WHATSAPP_ENABLED=0` and `LOCAL_ENABLED=0` in `.env` turn a service off for good, and `LOCAL_NAME` sets the name
 others see in Local. Keys and tokens count only in this file (or in one next to the program), not in a `.env` of the
 folder you happen to start ZetaChat in.
 

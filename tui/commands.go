@@ -74,6 +74,9 @@ func (m *Model) commands() []choice {
 		if _, ok := m.plats[p].(core.Linker); ok && m.conn[p].on {
 			add("Unlink "+platformTitle(p), "", func() tea.Cmd { return m.askUnlink(p) })
 		}
+		if p == core.PlatformLocal && m.opt.NewLocal != nil {
+			add("Turn Local off", "nobody can find you", m.turnLocalOff)
+		}
 		if g, ok := m.plats[p].(core.Guided); ok {
 			add("What the "+platformTitle(p)+" bot can see, and its invitation", "", func() tea.Cmd { return m.askGuide(g) })
 		}

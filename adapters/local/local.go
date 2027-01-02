@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -318,7 +319,7 @@ func (a *Adapter) loadIdentity() error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "local-identity.json")
+	path := filepath.Join(dir, identityFile)
 	var idn identity
 	was, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -353,13 +354,7 @@ func (a *Adapter) loadIdentity() error {
 		name = idn.Name
 	}
 	if name == "" {
-		if u := os.Getenv("USER"); u != "" {
-			name = u
-		} else if h, err := os.Hostname(); err == nil && h != "" {
-			name = h
-		} else {
-			name = "ZetaChat user"
-		}
+		name = SuggestName()
 	}
 	a.name = cleanName(name)
 	idn.Name = a.name
@@ -373,6 +368,20 @@ func (a *Adapter) loadIdentity() error {
 		}
 	}
 	return os.Chmod(path, 0o600)
+}
+
+const identityFile = "local-identity.json"
+
+// Used says whether Local has run with this data folder.
+func Used(dataDir string) bool {
+	_, err := os.Stat(filepath.Join(dataDir, identityFile))
+	return err == nil
+}
+
+// SuggestName is a name that says nothing about the user or the computer.
+func SuggestName() string {
+	n, _ := rand.Int(rand.Reader, big.NewInt(9000))
+	return fmt.Sprint("ZetaChat user ", 1000+n.Int64())
 }
 
 // peerID derives the ID from the key, so nobody can claim another's ID.

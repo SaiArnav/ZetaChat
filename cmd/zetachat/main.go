@@ -88,7 +88,11 @@ func runUI(demoMode bool) error {
 		if set.LocalName != "" {
 			cfg.LocalName = set.LocalName
 		}
-		adapters = buildAdapters(cfg, store)
+		if set.Local == "" && local.Used(cfg.DataDir) { // on by itself in older versions
+			set.Local = "on"
+			_ = set.Save()
+		}
+		adapters = buildAdapters(cfg, store, localOn(cfg, set))
 	}
 	if a, ok := adapters[core.PlatformWhatsApp].(*whatsapp.Adapter); ok {
 		a.SetLogWriter(logOut)
@@ -111,6 +115,12 @@ func runUI(demoMode bool) error {
 	if !demoMode {
 		opt.Notify = notify.Send
 		opt.NewTelegram = func(id int, hash string) core.LiveMessenger { return telegram.New(id, hash, cfg.SessionPath) }
+		if opt.LocalName = cfg.LocalName; opt.LocalName == "" {
+			opt.LocalName = local.SuggestName()
+		}
+		if cfg.LocalEnabled {
+			opt.NewLocal = func(name string) core.LiveMessenger { return newLocal(name, cfg, store) }
+		}
 		opt.NewDiscord = func(token string) core.LiveMessenger { return newDiscord(token, cfg, store) }
 	}
 	model := tui.New(opt)
@@ -141,8 +151,18 @@ func newDiscord(token string, cfg *config.Config, store *storage.Store) core.Liv
 	return discord.New(token, store, func() error { return cfg.SaveDiscord("") })
 }
 
+// localOn: Local tells the network that it is there, so only the user switches
+// it on.
+func localOn(cfg *config.Config, set *settings.Settings) bool {
+	return cfg.LocalForced || cfg.LocalEnabled && set.Local == "on"
+}
+
+func newLocal(name string, cfg *config.Config, store *storage.Store) core.LiveMessenger {
+	return local.New(local.Options{DataDir: cfg.DataDir, DisplayName: name, Store: store})
+}
+
 // buildAdapters instantiates every enabled platform adapter.
-func buildAdapters(cfg *config.Config, store *storage.Store) map[core.Platform]core.LiveMessenger {
+func buildAdapters(cfg *config.Config, store *storage.Store, lan bool) map[core.Platform]core.LiveMessenger {
 	out := make(map[core.Platform]core.LiveMessenger, 4)
 
 	if cfg.AppID != 0 && cfg.AppHash != "" {
@@ -153,10 +173,8 @@ func buildAdapters(cfg *config.Config, store *storage.Store) map[core.Platform]c
 	if cfg.DiscordToken != "" {
 		out[core.PlatformDiscord] = newDiscord(cfg.DiscordToken, cfg, store)
 	}
-	if cfg.LocalEnabled {
-		out[core.PlatformLocal] = local.New(local.Options{
-			DataDir: cfg.DataDir, DisplayName: cfg.LocalName, Store: store,
-		})
+	if lan {
+		out[core.PlatformLocal] = newLocal(cfg.LocalName, cfg, store)
 	}
 	if cfg.WhatsAppEnabled {
 		out[core.PlatformWhatsApp] = whatsapp.New(

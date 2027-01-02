@@ -79,6 +79,9 @@ func (m *Model) welcome() {
 		m.set.Welcomed = true
 		m.saveSettings()
 		m.say(false, "Press %s for commands and ? for all keys", m.key("commands"))
+		if m.set.Local == "" && m.canTurnLocalOn() {
+			m.askLocal()
+		}
 	})
 	m.pop.title = "Welcome to ZetaChat. Choose a look"
 }

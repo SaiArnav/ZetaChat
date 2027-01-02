@@ -57,6 +57,11 @@ type Options struct {
 	// NewTelegram makes the service once its keys are known.
 	NewTelegram func(id int, hash string) core.LiveMessenger
 	NewDiscord  func(token string) core.LiveMessenger
+
+	// NewLocal makes the service for the own network once it is switched on.
+	// LocalName is what it suggests to be called.
+	NewLocal  func(name string) core.LiveMessenger
+	LocalName string
 }
 
 type connState struct {
@@ -291,6 +296,9 @@ func (m *Model) platformState(p core.Platform) (ok bool, s string) {
 			return false, "Not set up. Needs a bot"
 		case core.PlatformWhatsApp:
 			return false, "Turned off"
+		}
+		if p == core.PlatformLocal && m.opt.NewLocal != nil {
+			return false, "Off. Open to switch on"
 		}
 		return false, "Turned off"
 	}

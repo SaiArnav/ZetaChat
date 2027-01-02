@@ -26,8 +26,9 @@ type Config struct {
 	// adapter. WhatsApp needs no credentials — it links by QR code.
 	WhatsAppEnabled bool
 
-	// LocalEnabled: offline LAN mode (LOCAL_ENABLED=0 disables).
-	LocalEnabled bool
+	// LocalEnabled: offline LAN mode may be used (LOCAL_ENABLED=0 forbids it).
+	// LocalForced: it is on whatever the settings say (LOCAL_ENABLED=1).
+	LocalEnabled, LocalForced bool
 	// LocalName overrides the Local display name (LOCAL_NAME).
 	LocalName string
 
@@ -111,6 +112,8 @@ func Load() (*Config, error) {
 	switch strings.ToLower(envStr("LOCAL_ENABLED")) {
 	case "0", "false", "no", "off":
 		cfg.LocalEnabled = false
+	case "1", "true", "yes", "on":
+		cfg.LocalEnabled, cfg.LocalForced = true, true
 	default:
 		cfg.LocalEnabled = true
 	}

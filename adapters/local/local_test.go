@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -212,5 +213,24 @@ func TestIdentityPersists(t *testing.T) {
 	id2, name2, _ := b.Identity()
 	if id1 != id2 || name1 != name2 || name2 != "Persisted" {
 		t.Fatalf("identity changed %s/%s -> %s/%s", id1, name1, id2, name2)
+	}
+}
+
+// Everybody on the network reads the name.
+func TestSuggestedNameSaysNothing(t *testing.T) {
+	t.Setenv("USER", "jsmith")
+	a := New(Options{DataDir: t.TempDir(), DisableDisc: true})
+	if Used(a.opts.DataDir) {
+		t.Fatal("never used")
+	}
+	a.Connect(context.Background())
+	<-a.Ready()
+	defer a.Close()
+	host, _ := os.Hostname()
+	if n := a.SelfName(); !regexp.MustCompile(`^ZetaChat user \d{4}$`).MatchString(n) || n == host {
+		t.Fatal(n)
+	}
+	if !Used(a.opts.DataDir) {
+		t.Fatal("used now")
 	}
 }

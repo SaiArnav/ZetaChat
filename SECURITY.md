@@ -11,6 +11,7 @@ What ZetaChat does:
   saved. Saved files carry Windows' mark for files from the internet.
 - Names and messages cannot send commands to the terminal: control characters and marks that turn text around are dropped
   before anything is drawn, also in the command line's output.
+- Local is off until the user switches it on, and suggests a name that says nothing about them.
 - Local: every connection has new keys (ECDH P-256) tied to the long-term identity of both sides, and AES-GCM.
   A chat belongs to a key, so nobody can write in somebody else's. The name is only what the other side calls
   itself: a stranger on your network can use any name, in a chat of their own. Someone who controls the network can

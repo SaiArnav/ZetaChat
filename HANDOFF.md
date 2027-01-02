@@ -20,6 +20,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 7 | 12 foreign `.env` | done, tests. Keys in the folder one starts in are passed over, with a notice |
 | 8 | 4 vanished room messages | done, tests (`adapters/local/repeat_test.go`) |
 | 9 | 5 flooding in Local | done, tests (`adapters/local/limits.go`): text 64 KB, quote 1 KB, dates 5 minutes ahead, 200 strangers nearby and 200 who wrote within a week; who only walks past is forgotten |
+| 10 | 7 Local on by itself | done, tests (`tui/local.go`). Who used Local before keeps it on |
 
 ## Bugs, speed, two domains, security, the official route
 

@@ -101,6 +101,13 @@ func (m *Model) showLink(p core.Platform) tea.Cmd {
 	m.link, m.toastUntil = &linkView{plat: p}, time.Time{} // its keys go where the message was
 	if m.plats[p] == nil {
 		m.link.setup = m.canSetUp(p)
+		if p == core.PlatformLocal && m.link.setup {
+			name := m.set.LocalName
+			if name == "" {
+				name = m.opt.LocalName
+			}
+			m.link.keys[0].set(name)
+		}
 		m.link.off = !m.link.setup
 		return nil
 	}
@@ -121,6 +128,8 @@ func (m *Model) canSetUp(p core.Platform) bool {
 		return m.opt.NewTelegram != nil
 	case core.PlatformDiscord:
 		return m.opt.NewDiscord != nil
+	case core.PlatformLocal:
+		return m.canTurnLocalOn()
 	}
 	return false
 }
@@ -207,6 +216,8 @@ func (v *linkView) hints() []hint {
 	switch {
 	case v.off:
 		return []hint{esc}
+	case v.setup && v.plat == core.PlatformLocal:
+		return []hint{{"enter", "switch on"}, esc}
 	case v.setup && v.plat.Base() == core.PlatformDiscord:
 		return []hint{{"enter", "connect"}, esc}
 	case v.setup:
@@ -281,6 +292,9 @@ func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
 	case "esc":
 		m.goHome()
 	case "enter":
+		if v.plat == core.PlatformLocal {
+			return m.turnLocalOn()
+		}
 		if disc {
 			token, err := config.CheckDiscord(v.keys[0].text)
 			if err != nil {
@@ -291,7 +305,7 @@ func (m *Model) setupKey(k tea.KeyMsg, s string) tea.Cmd {
 		}
 		return m.telegramKeys()
 	case "up", "down", "tab", "shift+tab":
-		if !disc {
+		if v.plat.Base() == core.PlatformTelegram {
 			v.field = 1 - v.field
 		}
 	default:
@@ -340,6 +354,12 @@ func (m *Model) useDiscord(token string) tea.Cmd {
 
 // use puts a new service in the place of p and connects it.
 func (m *Model) use(p core.Platform, a core.LiveMessenger) tea.Cmd {
+	cmds := m.put(p, a)
+	m.link = &linkView{plat: p}
+	return tea.Batch(append(cmds, m.startLink())...)
+}
+
+func (m *Model) put(p core.Platform, a core.LiveMessenger) []tea.Cmd {
 	if old := m.plats[p]; old != nil {
 		m.job(func() { _ = old.Close() }) // it must let go of the session file first
 	}
@@ -351,9 +371,8 @@ func (m *Model) use(p core.Platform, a core.LiveMessenger) tea.Cmd {
 		}
 	}
 	m.worker = &outbox.Worker{Store: m.store, Send: send} // a new one: the old may be at work
-	m.link = &linkView{plat: p}
 	m.job(func() { a.Connect(m.ctx) })
-	return tea.Batch(append(m.listenTo(p, a), m.startLink())...)
+	return m.listenTo(p, a)
 }
 
 func (m *Model) onPrompt(q promptMsg) {
@@ -484,6 +503,11 @@ func (m *Model) drawLink(c *Canvas) {
 	case v.off:
 		k := strings.ToUpper(name) + "_ENABLED"
 		title, steps = name+" is turned off", []string{"The setting " + k + "=0 turns it off. It is in the file .env, next to ZetaChat or in the folder .zetachat. Remove it and start ZetaChat again."}
+	case v.setup && v.plat == core.PlatformLocal:
+		title, steps = "Local is off", []string{
+			"Local finds people with ZetaChat on the same Wi-Fi or hotspot, without internet and without an account.",
+			"While it is on, everybody on that network can see this name, and that you use ZetaChat. So think twice in a café or a hotel.",
+		}
 	case v.setup && disc:
 		title, steps = "Set up a Discord bot", []string{
 			"Discord allows only bots here, not your own account: a bot sees the servers it is added to and what people write to it, never your friends or your own direct messages.",
@@ -572,7 +596,9 @@ func (m *Model) drawLink(c *Canvas) {
 				para(hint, fg(t.Muted))
 			}
 		}
-		if v.setup && disc {
+		if v.setup && v.plat == core.PlatformLocal {
+			field("Name that others see", "", v.keys[0], 0, true, false)
+		} else if v.setup && disc {
 			field("Bot token", "", v.keys[0], 0, true, true)
 		} else if v.setup {
 			field("API ID", "", v.keys[0], 0, v.field == 0, false)

@@ -29,7 +29,7 @@ on this computer can read them. Use a password and disk encryption.
 - **Telegram, WhatsApp, Discord:** what is needed to read and send your messages, straight to that service and under its
   own privacy policy: https://telegram.org/privacy, https://www.whatsapp.com/legal/privacy-policy,
   https://discord.com/privacy. Telegram also hears which sponsored messages were shown or opened.
-- **Local:** on your own network ZetaChat announces the name that you chose, and an identity made on this computer. Messages
+- **Local** (off until you switch it on): on your own network ZetaChat announces the name that you chose, and an identity made on this computer. Messages
   and files go encrypted, directly to the other computer.
 - Nothing else. There are no advertisements of our own, no tracking and no update check.
 

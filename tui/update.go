@@ -90,12 +90,21 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onMouse(msg)
 
 	case incomingMsg:
+		if m.plats[msg.plat] == nil { // turned off meanwhile
+			return nil
+		}
 		again := m.listen(msg.plat, m.plats[msg.plat])
 		return tea.Batch(again, m.onIncoming(msg))
 	case eventMsg:
+		if m.plats[msg.plat] == nil {
+			return nil
+		}
 		again := m.listenEvents(msg.plat, m.plats[msg.plat])
 		return tea.Batch(again, m.onEvent(msg.plat, msg.ev))
 	case presenceMsg:
+		if m.plats[msg.plat] == nil {
+			return nil
+		}
 		again := m.listenPresence(msg.plat, m.plats[msg.plat])
 		m.onPresence(msg.ev)
 		if msg.ev.Online { // someone we have messages for is back
