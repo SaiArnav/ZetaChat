@@ -26,6 +26,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -69,6 +70,8 @@ type Options struct {
 	// Interfaces overrides local IPv4 interface enumeration (tests
 	// simulate Wi-Fi switches). Nil = real interfaces.
 	Interfaces func() []IfaceAddr
+	// FreeSpace overrides how much the disk still takes (tests).
+	FreeSpace func(dir string) (uint64, error)
 }
 
 // IfaceAddr is one local IPv4 address + subnet mask, used for
@@ -106,6 +109,8 @@ type Adapter struct {
 	chats      map[string]core.Chat
 	messages   map[string][]core.Message
 	seen       map[string]bool
+	offers     []offer           // files of strangers, mu
+	later      map[string]later  // files for the room that wait for a yes, mu
 	faces      map[string]string // person -> version of their photo
 	ready      chan struct{}
 	updates    chan core.Message
@@ -469,12 +474,15 @@ func (a *Adapter) emitLeaves(removed []*peer) {
 // peerReaper expires silent peers promptly and notifies the UI, so a
 // friend closing ZetaChat disappears live instead of lingering.
 func (a *Adapter) peerReaper() {
-	ticker := time.NewTicker(netCheckTick)
+	ticker, old := time.NewTicker(netCheckTick), time.NewTicker(time.Hour)
 	defer ticker.Stop()
+	defer old.Stop()
 	for {
 		select {
 		case <-a.ctx.Done():
 			return
+		case <-old.C:
+			a.dropOldParts()
 		case <-ticker.C:
 			a.mu.Lock()
 			removed := a.pruneLocked()
@@ -565,6 +573,7 @@ type wireMsg struct {
 	Total int64  `json:"total,omitempty"`
 	Sum   string `json:"sum,omitempty"`
 	Err   string `json:"err,omitempty"`
+	Wait  bool   `json:"wait,omitempty"` // in an answer: not now, the user is asked
 
 	ReplyTo  *core.Quote    `json:"reply,omitempty"`
 	Mentions []core.Mention `json:"mentions,omitempty"`
@@ -771,12 +780,12 @@ func (a *Adapter) serveConn(conn net.Conn) {
 		switch wm.Type {
 		case "msg":
 			if err := a.receive(wm); err != nil {
-				answer.Err = err.Error()
+				answer.Err, answer.Wait = err.Error(), errors.Is(err, errWait)
 			}
 		case "part":
 			n, err := a.takePart(wm)
 			if answer.Off = n; err != nil {
-				answer.Err = err.Error()
+				answer.Err, answer.Wait = err.Error(), errors.Is(err, errWait)
 			}
 		case "face":
 			b, _ := a.myFace()
@@ -831,6 +840,18 @@ func (a *Adapter) receive(wm wireMsg) error {
 	if dup || len(msg.ID) > 100 {
 		return nil
 	}
+	if wm.Sum != "" || wm.Data != "" {
+		size := wm.Total
+		if wm.Sum == "" {
+			size = int64(base64.StdEncoding.DecodedLen(len(wm.Data)))
+			if err := a.room(size); err != nil {
+				return err
+			}
+		}
+		if err := a.allow(wm, size); err != nil {
+			return err
+		}
+	}
 	if wm.Sum != "" {
 		path, err := a.finishFile(wm)
 		if err != nil {
@@ -854,6 +875,9 @@ func (a *Adapter) receive(wm wireMsg) error {
 		return nil
 	}
 	a.seen[msg.ID] = true
+	if i := a.offerLocked(wm.FromID, wm.ID); i >= 0 {
+		a.offers = slices.Delete(a.offers, i, i+1)
+	}
 	c := a.ensureChatLocked(chatID, name, group)
 	c.UpdatedAt = msg.Timestamp
 	last := msg
@@ -979,6 +1003,9 @@ func (a *Adapter) Deliver(o core.Outgoing) (core.Message, error) {
 		}
 		if err := a.deliver(p, wm, file, tell, 15*time.Second); err != nil {
 			lastErr = err
+			if wm.Room && file != nil && errors.Is(err, core.ErrOffline) {
+				a.keepForLater(p, wm, file)
+			}
 			continue
 		}
 		delivered++
@@ -1045,7 +1072,7 @@ func (a *Adapter) deliver(p *peer, wm wireMsg, file *outFile, tell func(done int
 	switch {
 	case file == nil:
 	case h.Parts:
-		if err := sendParts(conn, br, gcm, wm.ID, file, tell); err != nil {
+		if err := sendParts(conn, br, gcm, wm, file, tell); err != nil {
 			return err
 		}
 		wm.Total, wm.Sum = file.size, file.sum

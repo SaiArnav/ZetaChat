@@ -90,6 +90,7 @@ func TestTwoInstancesTextFileRoom(t *testing.T) {
 		t.Fatalf("bad msg %+v", m)
 	}
 
+	known(t, bob, alice)
 	// File via attachment path.
 	src := filepath.Join(t.TempDir(), "note.txt")
 	os.WriteFile(src, []byte("file-bytes"), 0o644)

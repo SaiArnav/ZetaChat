@@ -113,6 +113,10 @@ func (a *Adapter) receiveEvent(wm wireMsg) {
 		a.emit(ev)
 		return
 	}
+	if wm.Kind == "accept" {
+		a.accepted(wm)
+		return
+	}
 	if wm.Kind == "read" {
 		if wm.Room { // one reader out of many is not "read"
 			return

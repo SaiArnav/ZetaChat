@@ -42,6 +42,9 @@ func (m *Model) commands() []choice {
 		out = append(out, choice{label: label, note: note, run: run})
 	}
 	add("Search messages", m.key("search"), m.openSearch)
+	for _, o := range m.allOffers() {
+		add("Answer: "+offerText(o), "file", func() tea.Cmd { return m.openOffer(o) })
+	}
 	if m.open != nil {
 		f := m.faceOf(m.open.chat)
 		add("Show the profile photo", "", func() tea.Cmd { return m.showFace(f) })

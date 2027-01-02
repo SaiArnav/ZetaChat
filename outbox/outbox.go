@@ -86,7 +86,7 @@ func IsPermanent(err error) bool {
 	for _, marker := range []string{
 		"chat not found", "user not found", "blocked", "empty message",
 		"unsupported", "bad jid", "peer_id_invalid", "user_is_blocked",
-		"chat_write_forbidden", "not a member", "banned",
+		"chat_write_forbidden", "not a member", "banned", "does not want this file",
 	} {
 		if strings.Contains(s, marker) {
 			return true

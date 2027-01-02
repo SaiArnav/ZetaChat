@@ -13,6 +13,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 |---|---|---|
 | 1 | 1 sticker crash | done, tests |
 | 2 | 2 wrong ending opened | done, tests. What Windows opens: untested live |
+| 3 | 3 disk filling in Local | done, tests (`adapters/local/offer.go`, `tui/offer.go`). Two real computers: untested live |
 
 ## Bugs, speed, two domains, security, the official route
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -85,10 +86,11 @@ type conversation struct {
 	reveal     bool
 	newFrom    string
 	newCount   int
-	ad         *core.Ad // what the service wants shown below the messages
-	adShown    bool     // all of it has been on the screen
-	adTold     bool     // and the service knows
-	newShort   int      // unread messages that are not here yet
+	ad         *core.Ad     // what the service wants shown below the messages
+	offers     []core.Offer // files that wait for a yes
+	adShown    bool         // all of it has been on the screen
+	adTold     bool         // and the service knows
+	newShort   int          // unread messages that are not here yet
 }
 
 type Model struct {
@@ -423,6 +425,7 @@ func (m *Model) reload() {
 			cv.picked = i
 		}
 	}
+	cv.offers = slices.DeleteFunc(m.allOffers(), func(o core.Offer) bool { return o.ChatID != cv.chat.ID || cv.chat.Platform != core.PlatformLocal })
 	if c := m.chat(m.keyOf(cv.chat)); c != nil {
 		cv.chat = *c
 	}

@@ -185,7 +185,7 @@ func (m *Model) drawMain(c *Canvas, g Regions) {
 		return
 	}
 	cv := m.open
-	if len(cv.msgs) == 0 {
+	if len(cv.msgs)+len(cv.offers) == 0 {
 		y := g.Body.Y + g.Body.H/2 - 1
 		c.middle(g.Body, y, "No messages here yet", fg(t.Text).bold())
 		c.middle(g.Body, y+1, "Say hello below", fg(t.Muted))

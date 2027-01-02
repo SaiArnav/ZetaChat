@@ -553,6 +553,10 @@ func (m *Model) click(z Zone) tea.Cmd {
 		}
 	case "ad":
 		return m.openAd()
+	case "offer":
+		if m.open != nil && z.Arg < len(m.open.offers) {
+			return m.openOffer(m.open.offers[z.Arg])
+		}
 	case "compose":
 		if m.open != nil {
 			m.open.picked, m.focus = -1, focusComposer

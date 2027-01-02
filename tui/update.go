@@ -297,6 +297,17 @@ func (m *Model) onEvent(p core.Platform, ev core.Event) tea.Cmd {
 			m.putChats(*ev.Chat)
 			m.reload()
 		}
+	case core.EventOffer:
+		if ev.Chat != nil && ev.Offer != nil {
+			ev.Chat.Platform = ev.Platform
+			m.putChats(*ev.Chat)
+			m.reload()
+			if k == m.openKey() {
+				m.say(false, "%s. Click it, or %s, to answer", offerText(*ev.Offer), m.key("commands"))
+			} else {
+				m.say(false, "%s. Open the chat to answer", offerText(*ev.Offer))
+			}
+		}
 	case core.EventReload:
 		return m.loadChats(p)
 	default:

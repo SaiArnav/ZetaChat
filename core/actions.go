@@ -172,3 +172,17 @@ type AdSource interface {
 	AdSeen(chatID, id string) error
 	AdOpened(chatID, id string) error
 }
+
+// Offer is a file that somebody wants to send and that is not here yet.
+type Offer struct {
+	ID, ChatID string
+	From       User
+	Name       string
+	Size       int64
+}
+
+// OfferSource asks before it takes files from people the user does not know.
+type OfferSource interface {
+	Offers() []Offer
+	AnswerOffer(o Offer, yes bool) error
+}

@@ -44,6 +44,7 @@ func TestBigFileWithProgress(t *testing.T) {
 	a, b := startNode(t, "a"), startNode(t, "b")
 	peerUp(a, b)
 	bid, _, _ := b.Identity()
+	known(t, b, a)
 	p, want := bigFile(t, 20<<20) // more than one old frame could hold
 	var last, calls int64
 	_, err := a.Deliver(core.Outgoing{ChatID: chatPrefix + bid, Text: "film", ClientID: "c", Attachment: p, Progress: func(done, total int64) {
@@ -80,6 +81,7 @@ func TestFileGoesOnWhereItStopped(t *testing.T) {
 	a, b := startNode(t, "a"), startNode(t, "b")
 	peerUp(a, b)
 	bid, _, _ := b.Identity()
+	known(t, b, a)
 	p, want := bigFile(t, 6<<20)
 	dial := a.opts.Dial
 	var left atomic.Int64
@@ -116,6 +118,7 @@ func TestDamagedPartStartsAgain(t *testing.T) {
 	peerUp(a, b)
 	aid, _, _ := a.Identity()
 	bid, _, _ := b.Identity()
+	known(t, b, a)
 	p, want := bigFile(t, 1<<20)
 	part := b.partPath(aid, "local-c")
 	_ = os.MkdirAll(filepath.Dir(part), 0o700)
@@ -131,13 +134,14 @@ func TestDamagedPartStartsAgain(t *testing.T) {
 
 func TestPartsAreBounded(t *testing.T) {
 	b := startNode(t, "b")
+	b.messages[chatPrefix+"p"] = []core.Message{{Out: true}} // somebody I wrote to
 	for _, m := range []wireMsg{
 		{ID: "x", FromID: "p", Total: maxFile + 1},
 		{ID: "x", FromID: "p", Total: 10, Off: 5, Data: "YWJj"},           // not where it stopped
 		{ID: "x", FromID: "p", Total: 2, Data: "YWJjZGVm"},                // more than was said
 		{ID: strings.Repeat("x", 200), FromID: "p", Total: 3, Data: "YQ"}, // silly name
 	} {
-		if n, err := b.takePart(m); err == nil {
+		if n, err := b.takePart(m); err == nil || errors.Is(err, errWait) {
 			t.Errorf("%+v was taken, %d", m, n)
 		}
 	}

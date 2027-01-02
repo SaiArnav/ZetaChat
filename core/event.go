@@ -19,6 +19,7 @@ const (
 	EventChat                          // Chat: flags or name changed
 	EventReload                        // chat list changed as a whole
 	EventAvatar                        // ChatID has another profile photo
+	EventOffer                         // Offer: somebody wants to send a file
 )
 
 // Event is a live change that is not a new message.
@@ -38,6 +39,7 @@ type Event struct {
 	At         time.Time
 	Err        error
 	Chat       *Chat
+	Offer      *Offer
 }
 
 // EventStreamer is implemented by adapters that report live changes.

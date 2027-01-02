@@ -34,7 +34,8 @@ func TestForgedPeerIDIsRejected(t *testing.T) {
 
 func TestReceivedFileStaysInsideFolder(t *testing.T) {
 	a := startNode(t, "rx")
-	a.receive(wireMsg{Type: "msg", ID: "../../evil", FromID: "ab", FromName: "x",
+	a.messages[chatPrefix+"ab"] = []core.Message{{Out: true}} // somebody I wrote to
+	_ = a.receive(wireMsg{Type: "msg", ID: "../../evil", FromID: "ab", FromName: "x",
 		FileName: `..\..\run.bat`, Data: base64.StdEncoding.EncodeToString([]byte("x")), TS: 1})
 	want := filepath.Join(a.opts.DataDir, "local-files") + string(os.PathSeparator)
 	for _, msgs := range a.messages {
@@ -50,7 +51,9 @@ func TestReceivedFileStaysInsideFolder(t *testing.T) {
 			}
 		}
 	}
-	_ = core.PlatformLocal
+	if files, _ := os.ReadDir(want); len(files) != 1 {
+		t.Fatalf("the file is not there: %v", files)
+	}
 }
 
 func startNode(t *testing.T, name string) *Adapter {

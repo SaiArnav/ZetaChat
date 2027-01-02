@@ -243,13 +243,14 @@ func isLink(w string) bool {
 
 // item is one thing in the transcript: a message, or a line between them.
 type item struct {
-	day  string
-	news int  // unread messages below
-	hole bool // messages are missing here
-	msg  *msgView
-	ad   *core.Ad
-	id   string
-	idx  int
+	day   string
+	news  int  // unread messages below
+	hole  bool // messages are missing here
+	msg   *msgView
+	ad    *core.Ad
+	offer *core.Offer
+	id    string
+	idx   int
 }
 
 const groupWithin = 5 * time.Minute
@@ -292,6 +293,9 @@ func (cv *conversation) items(t *Theme, now time.Time) []item {
 		}
 		prev = m
 	}
+	for i := range cv.offers {
+		out = append(out, item{offer: &cv.offers[i], idx: i})
+	}
 	if cv.ad != nil {
 		out = append(out, item{ad: cv.ad})
 	}
@@ -311,6 +315,9 @@ func (cv *conversation) move(m *core.Message) *transfer {
 func (cv *conversation) height(w int, it item) int {
 	if it.ad != nil {
 		return drawAd(nil, Rect{0, 0, w, 1 << 20}, it.ad, nil)
+	}
+	if it.offer != nil {
+		return drawOffer(nil, Rect{0, 0, w, 1 << 20}, *it.offer, nil)
 	}
 	if it.msg == nil {
 		return 1
@@ -380,6 +387,9 @@ func (cv *conversation) draw(c *Canvas, r Rect, t *Theme, now time.Time) {
 				drawAd(c, row, it.ad, t)
 				c.zone(row, "ad", 0)
 				cv.adShown = cv.adShown || y >= r.Y && y+hs[i] <= r.Y+r.H // all of it
+			case it.offer != nil:
+				drawOffer(c, row, *it.offer, t)
+				c.zone(row, "offer", it.idx)
 			case it.day != "":
 				c.middle(row, y, it.day, fg(t.Muted))
 			case it.hole:
