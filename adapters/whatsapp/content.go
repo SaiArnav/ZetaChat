@@ -487,6 +487,9 @@ func refMessage(att core.Attachment) (*waE2E.Message, error) {
 // autoMax is the largest file fetched just to be seen in a chat.
 const autoMax = 5 << 20
 
+// unknownMax is for files whose sender did not say how large they are.
+const unknownMax = 100 << 20
+
 // Preview gets photos and stickers whole, as the phone does. Videos come with
 // a small picture inside their message, and so do photos that are gone.
 func (a *Adapter) Preview(ctx context.Context, _ core.Message, att core.Attachment, path string) (core.PreviewKind, error) {
@@ -512,7 +515,7 @@ func (a *Adapter) preview(ctx context.Context, client mediaClient, m *waE2E.Mess
 		if err != nil {
 			return 0, err
 		}
-		err = errors.Join(client.DownloadToFile(ctx, downloadable(m), f), f.Close())
+		err = errors.Join(client.DownloadToFile(ctx, downloadable(m), media.NewCapped(f, autoMax+1<<10)), f.Close())
 		if err == nil {
 			return core.PreviewFile, nil
 		}
@@ -563,7 +566,12 @@ func (a *Adapter) download(ctx context.Context, client mediaClient, q core.Messa
 		return err
 	}
 	defer f.Close()
-	err = client.DownloadToFile(ctx, dm, f)
+	most := int64(unknownMax)
+	if l, ok := dm.(interface{ GetFileLength() uint64 }); ok && l.GetFileLength() > 0 && l.GetFileLength() < 1<<40 {
+		most = int64(l.GetFileLength()) + 1<<20
+	}
+	to := media.NewCapped(f, most)
+	err = client.DownloadToFile(ctx, dm, to)
 	var gone whatsmeow.DownloadHTTPError
 	if !errors.As(err, &gone) || gone.StatusCode != 403 && gone.StatusCode != 404 && gone.StatusCode != 410 {
 		return offline(err)
@@ -574,13 +582,13 @@ func (a *Adapter) download(ctx context.Context, client mediaClient, q core.Messa
 	}
 	r := dm.(proto.Message).ProtoReflect()
 	r.Set(r.Descriptor().Fields().ByName("directPath"), protoreflect.ValueOfString(fresh))
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
+	if _, err := to.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if err := f.Truncate(0); err != nil {
+	if err := to.Truncate(0); err != nil {
 		return err
 	}
-	if err := client.DownloadToFile(ctx, dm, f); err != nil {
+	if err := client.DownloadToFile(ctx, dm, to); err != nil {
 		return fmt.Errorf("your phone sent the file again, but it did not arrive: %w", offline(err))
 	}
 	return nil

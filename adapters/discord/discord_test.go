@@ -22,6 +22,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
 	"github.com/SaiArnav/ZetaChat/outbox"
 )
 
@@ -636,5 +637,22 @@ func TestLogoutForgets(t *testing.T) {
 	}
 	if _, err := a.Deliver(core.Outgoing{ChatID: "100", Text: "x"}); !errors.Is(err, core.ErrOffline) {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestFileLargerThanAnnounced(t *testing.T) {
+	t.Parallel()
+	f := &fake{flags: everything, answer: map[string]string{
+		"GET /channels/100/messages/501": `{"id":"501","channel_id":"100","author":{"id":"2"},"attachments":[{"id":"a1","filename":"ice.png","size":70,"url":"https://cdn.discordapp.com/attachments/1/new.png"}]}`,
+		"GET /attachments/1/new.png":     strings.Repeat("x", 3<<20),
+		"GET /stickers/s1.png":           strings.Repeat("x", 9<<20),
+	}}
+	a := online(t, f)
+	path := filepath.Join(t.TempDir(), "x")
+	for _, att := range []core.Attachment{{ID: "a1"}, {ID: "s1", Ref: "sticker"}} {
+		err := a.Download(t.Context(), core.Message{ID: "501", ChatID: "100"}, att, path)
+		if st, e := os.Stat(path); !errors.Is(err, media.ErrMore) || e != nil || st.Size() > 6<<20 {
+			t.Errorf("%s: %v", att.ID, err)
+		}
 	}
 }

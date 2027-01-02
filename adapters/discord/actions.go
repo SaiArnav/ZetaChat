@@ -525,13 +525,13 @@ func (a *Adapter) JoinGroup(string) error {
 func (a *Adapter) Download(ctx context.Context, m core.Message, att core.Attachment, path string) error {
 	if att.Ref == "sticker" {
 		if att.MimeType == "image/gif" { // these live elsewhere
-			return a.fetch(ctx, "https://media.discordapp.net/stickers/"+att.ID+".gif", path)
+			return a.fetch(ctx, "https://media.discordapp.net/stickers/"+att.ID+".gif", path, autoMax)
 		}
 		ext := ".png"
 		if att.MimeType == "application/json" { // Lottie
 			ext = ".json"
 		}
-		return a.fetch(ctx, discordgo.EndpointCDN+"stickers/"+att.ID+ext, path)
+		return a.fetch(ctx, discordgo.EndpointCDN+"stickers/"+att.ID+ext, path, autoMax)
 	}
 	s, err := a.session()
 	if err != nil {
@@ -549,13 +549,13 @@ func (a *Adapter) Download(ctx context.Context, m core.Message, att core.Attachm
 	}
 	for _, f := range all {
 		if f.ID == att.ID {
-			return a.fetch(ctx, f.URL, path)
+			return a.fetch(ctx, f.URL, path, int64(f.Size)+1<<20)
 		}
 	}
 	return plainErr{"This file is no longer in the message", core.ErrGone}
 }
 
-func (a *Adapter) fetch(ctx context.Context, link, path string) error {
+func (a *Adapter) fetch(ctx context.Context, link, path string, most int64) error {
 	r, err := http.NewRequestWithContext(ctx, "GET", link, nil)
 	if err != nil {
 		return err
@@ -575,7 +575,7 @@ func (a *Adapter) fetch(ctx context.Context, link, path string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(f, res.Body)
+	_, err = io.Copy(media.NewCapped(f, most), res.Body)
 	return errors.Join(err, f.Close())
 }
 
@@ -623,7 +623,7 @@ func (a *Adapter) Avatar(ctx context.Context, id, known string, big bool, path s
 	if hash == "" || hash == known {
 		return hash, nil
 	}
-	return hash, a.fetch(ctx, fmt.Sprintf("%s?size=%d", link, size), path)
+	return hash, a.fetch(ctx, fmt.Sprintf("%s?size=%d", link, size), path, autoMax)
 }
 
 func (a *Adapter) isDirect(id string) bool {

@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/jpeg"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/SaiArnav/ZetaChat/core"
+	"github.com/SaiArnav/ZetaChat/internal/media"
 )
 
 // fakeMedia is a WhatsApp whose servers have thrown the file away.
@@ -149,5 +151,40 @@ func TestSentPhotoDoesNotTellThePlace(t *testing.T) {
 	})
 	if err != nil || msg.GetImageMessage() == nil || len(sent) == 0 || bytes.Contains(sent, []byte("GPS")) {
 		t.Fatalf("%v %d bytes", err, len(sent))
+	}
+}
+
+// flood is a server that never stops sending.
+type flood struct{ fakeMedia }
+
+func (f *flood) DownloadToFile(_ context.Context, _ whatsmeow.DownloadableMessage, to whatsmeow.File) error {
+	b := make([]byte, 1<<20)
+	for range 200 {
+		if _, err := to.Write(b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TestFileLargerThanAnnounced(t *testing.T) {
+	a, _, m, w, to := expired(t)
+	size := func() int64 {
+		st, err := os.Stat(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Size()
+	}
+	w.ImageMessage.FileLength = proto.Uint64(2 << 20)
+	if err := a.download(context.Background(), &flood{}, m, w, to); !errors.Is(err, media.ErrMore) || size() > 3<<20 {
+		t.Fatalf("%v after %d bytes", err, size())
+	}
+	if _, err := a.preview(context.Background(), &flood{}, w, to); !errors.Is(err, media.ErrMore) || size() > autoMax+1<<20 {
+		t.Fatalf("seen without being asked: %v after %d bytes", err, size())
+	}
+	w.ImageMessage.FileLength = nil // some programs do not say
+	if err := a.download(context.Background(), &flood{}, m, w, to); !errors.Is(err, media.ErrMore) || size() > unknownMax {
+		t.Fatalf("%v after %d bytes", err, size())
 	}
 }
