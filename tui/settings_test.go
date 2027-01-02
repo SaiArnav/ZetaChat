@@ -236,3 +236,18 @@ func TestHomeLeavesTheSettings(t *testing.T) {
 		t.Fatal("something still lies over the home screen:", a.m.pop)
 	}
 }
+
+func TestFirstRunAsksAboutNotifications(t *testing.T) {
+	for _, keys := range [][]string{{"enter"}, {"esc"}, {"up", "enter"}} {
+		a := newApp(t, 80, 24)
+		p := withFile(t, a)
+		a.m.opt.Notify = func(string, string, bool) error { return nil }
+		a.m.Init()
+		a.keys("enter") // the look
+		a.mustShow("What may notifications show?")
+		a.keys(keys...)
+		if s, want := onDisk(t, p), keys[0] == "up"; a.m.pop != nil || s.Notify.Preview != want || !s.Notify.On {
+			t.Fatalf("%v: %+v", keys, s.Notify)
+		}
+	}
+}

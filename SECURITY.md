@@ -11,7 +11,11 @@ What ZetaChat does:
   so. **The WhatsApp session and the saved chats are not encrypted yet**: use BitLocker, FileVault or LUKS. None of this
   stops a program that runs as you. Programs that ZetaChat starts do not get the Telegram keys or the Discord token.
 - A file that someone sends is opened only if it is a picture, sound, video, PDF or plain text. Everything else is only
-  saved. Saved files carry Windows' mark for files from the internet.
+  saved. On Windows and Mac saved files carry the system's mark for files from
+  the internet.
+- The first start asks whether notifications may show names and texts. On Linux the program `notify-send` shows them, and for
+  a moment other users of the same computer can read its arguments; on Windows and Mac they cannot. Turn off "Message text in
+  them" on a computer that you share.
 - Names and messages cannot send commands to the terminal: control characters and marks that turn text around are dropped
   before anything is drawn, also in the command line's output.
 - Local is off until the user switches it on, and suggests a name that says nothing about them.

@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,18 @@ func TestTextCannotBecomeACommand(t *testing.T) {
 			}
 			if strings.HasPrefix(a, "-e ") {
 				t.Errorf("%s: the text became an option", goos)
+			}
+		}
+		if goos == "linux" && !strings.Contains(strings.Join(c.Args, " "), "touch") {
+			t.Error("the text is missing")
+		}
+		if goos != "linux" && strings.Contains(strings.Join(c.Args, " "), "touch") {
+			t.Errorf("%s: other users can read the text in the list of programs", goos)
+		}
+		if goos == "darwin" {
+			var got []string
+			if err := json.NewDecoder(c.Stdin).Decode(&got); err != nil || len(got) != 3 || !strings.Contains(got[1], "touch") || got[2] != "1" {
+				t.Errorf("darwin reads %q %v", got, err)
 			}
 		}
 		if goos == "linux" && strings.Contains(c.Args[len(c.Args)-1], "<b>") {

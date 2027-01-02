@@ -79,11 +79,35 @@ func (m *Model) welcome() {
 		m.set.Welcomed = true
 		m.saveSettings()
 		m.say(false, "Press %s for commands and ? for all keys", m.key("commands"))
-		if m.set.Local == "" && m.canTurnLocalOn() {
-			m.askLocal()
-		}
+		m.askPreview(func() {
+			if m.set.Local == "" && m.canTurnLocalOn() {
+				m.askLocal()
+			}
+		})
 	})
 	m.pop.title = "Welcome to ZetaChat. Choose a look"
+}
+
+// askPreview is part of the first start: a notification can show on a locked
+// screen, or to whoever stands by.
+func (m *Model) askPreview(then func()) {
+	if m.opt.Notify == nil || !m.set.Notify.On {
+		then()
+		return
+	}
+	pick := func(on bool) func() tea.Cmd {
+		return func() tea.Cmd {
+			m.set.Notify.Preview = on
+			m.saveSettings()
+			then()
+			return nil
+		}
+	}
+	m.ask("What may notifications show?",
+		choice{label: "Who wrote, and the text", run: pick(true)},
+		choice{label: "Only that there is a message", run: pick(false)})
+	m.pop.sub = "Others may see them on your screen, perhaps even while it is locked. You can change this in the settings."
+	m.pop.leave = func() { pick(false)() }
 }
 
 func cycle(all []string, now string, d int) string {
