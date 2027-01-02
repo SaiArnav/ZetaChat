@@ -7,7 +7,7 @@ import (
 
 // publicKeys check the list of checksums of a release. The first belongs to
 // the key that GitHub signs with, the second to a spare that lies offline.
-// `go run ./cmd/releasekey new` makes one and prints the line for here.
+// `go run ./cmd/release key FILE` makes one and prints the line for here.
 //
 // While there is none, this copy installs no updates, and the release
 // workflow refuses to build.

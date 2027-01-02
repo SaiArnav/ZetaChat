@@ -37,3 +37,7 @@ Thumbs.db
 # files that were put aside because they could not be read
 *.damaged-*
 *.broken
+
+# keys that sign releases
+*.key
+*.pem
