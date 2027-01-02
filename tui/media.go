@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -36,27 +35,7 @@ var canOpen = strings.Fields(".jpg .jpeg .png .gif .webp .bmp .heic .mp4 .mov .m
 
 // mediaName is a safe file name for something that someone sent.
 func mediaName(a core.Attachment) string {
-	s := strings.ReplaceAll(a.FileName, `\`, "/")
-	s = s[strings.LastIndexByte(s, '/')+1:]
-	s = strings.Map(func(r rune) rune {
-		if r < 32 || r == 127 || strings.ContainsRune(`<>:"|?*`, r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 {
-			return -1 // also the marks that turn text around and hide an ending
-		}
-		return r
-	}, s)
-	s = strings.TrimRight(strings.TrimLeft(strings.ToValidUTF8(s, ""), ". "), ". ")
-	for len(s) > 120 {
-		ext := filepath.Ext(s)
-		if len(ext) > 12 {
-			ext = ""
-		}
-		r := []rune(strings.TrimSuffix(s, ext))
-		s = string(r[:len(r)/2]) + ext
-	}
-	stem := strings.ToUpper(strings.TrimSuffix(s, filepath.Ext(s)))
-	if slices.Contains(strings.Fields("CON PRN AUX NUL COM1 COM2 COM3 COM4 LPT1 LPT2 LPT3"), stem) {
-		s = "_" + s
-	}
+	s := media.SafeName(a.FileName)
 	if s == "" {
 		s = strings.ReplaceAll(strings.ToLower(mediaTitle(a)), " ", "-")
 	}

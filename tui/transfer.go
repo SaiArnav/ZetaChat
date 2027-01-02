@@ -208,7 +208,8 @@ func deliverFile(q core.Message, path, name, dir, downloads string) tea.Msg {
 			log.Printf("download: %s %s arrived, but cannot be shown here: %s", q.Platform.Base(), q.Attachments[0].Kind, logText(err))
 		}
 	}
-	if !slices.Contains(canOpen, strings.ToLower(filepath.Ext(name))) {
+	may := func(n string) bool { return slices.Contains(canOpen, strings.ToLower(filepath.Ext(n))) }
+	if !may(path) || !may(name) { // the system goes by the file, the user by the name
 		return save(downloads)
 	}
 	return mediaMsg{path: path, name: name, open: true}

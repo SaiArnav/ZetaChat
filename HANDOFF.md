@@ -1,8 +1,20 @@
 # Handoff
 
-All work goes straight to `main`: small commits, tests first, no force-push, no pull request.
+Current work: branch `feat/security-updater` only, `main` untouched until the owner says so. Small commits, tests first,
+no force-push, no pull request, no tag.
 
-## Bugs, speed, two domains, security, the official route (current)
+## Security for the public release, and the updater (current)
+
+Findings: [SECURITY-AUDIT.md](SECURITY-AUDIT.md). Plan, approved 2027-01-02: [PLAN-security-updater.md](PLAN-security-updater.md).
+The next open box is where to go on. Labels: **live** = seen with a real account or computer, **tests** = only with
+pretend services and made-up files, **untested live** = nobody has tried the part that needs a real system.
+
+| Step | Finding | State |
+|---|---|---|
+| 1 | 1 sticker crash | done, tests |
+| 2 | 2 wrong ending opened | done, tests. What Windows opens: untested live |
+
+## Bugs, speed, two domains, security, the official route
 
 Design: `docs/superpowers/specs/2026-12-31-domains-and-speed-design.md`.
 The next open box is where to go on.

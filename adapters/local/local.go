@@ -873,24 +873,12 @@ func (a *Adapter) receive(wm wireMsg) error {
 	return nil
 }
 
-// safeFile turns a name from the network into one that is safe in any folder
-// on any OS.
+// safeFile is a safe name for a file from the network.
 func safeFile(name string) string {
-	name = name[strings.LastIndexAny(name, `/\`)+1:]
-	name = strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) || strings.ContainsRune(`<>:"|?*`, r) {
-			return '_'
-		}
-		return r
-	}, name)
-	name = strings.Trim(name, " .")
-	if r := []rune(name); len(r) > 100 {
-		name = string(r[len(r)-100:]) // the end keeps the extension
+	if s := media.SafeName(name); s != "" {
+		return s
 	}
-	if name == "" {
-		return "file"
-	}
-	return name
+	return "file"
 }
 
 func attachment(path, name string) core.Attachment {

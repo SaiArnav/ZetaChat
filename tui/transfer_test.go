@@ -200,3 +200,23 @@ func TestSendingAFileShowsProgress(t *testing.T) {
 	close(s.step)
 	a.wait("sent", func() bool { a.settle(); a.m.reload(); return !strings.Contains(a.screen(), "Sending, ") })
 }
+
+// What is opened is the file, so the ending of the file counts, whatever the
+// name next to it says.
+func TestOnlyTheRealEndingIsOpened(t *testing.T) {
+	dir := t.TempDir()
+	for file, name := range map[string]string{"id-x.appinstaller": "x.pdf", "id-x.exe": "x.txt", "id-x.pdf": "x.exe", "id-x": "x.pdf"} {
+		path := filepath.Join(dir, file)
+		_ = os.WriteFile(path, []byte("x"), 0o600)
+		q := core.Message{Platform: core.PlatformLocal, Attachments: []core.Attachment{{Kind: core.KindFile, FileName: name, URL: path}}}
+		if r, ok := deliverFile(q, path, name, "", filepath.Join(dir, "saved")).(mediaMsg); !ok || r.open || !r.saved {
+			t.Errorf("%s as %s: %+v", file, name, r)
+		}
+	}
+	path := filepath.Join(dir, "id-lease.pdf")
+	_ = os.WriteFile(path, []byte("%PDF"), 0o600)
+	q := core.Message{Platform: core.PlatformLocal, Attachments: []core.Attachment{{Kind: core.KindFile, FileName: "lease.pdf", URL: path}}}
+	if r, _ := deliverFile(q, path, "lease.pdf", "", dir).(mediaMsg); !r.open {
+		t.Errorf("a PDF is not opened: %+v", r)
+	}
+}
