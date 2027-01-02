@@ -19,6 +19,7 @@ import (
 
 	"github.com/SaiArnav/ZetaChat/core"
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
+	"github.com/SaiArnav/ZetaChat/internal/update"
 	"github.com/SaiArnav/ZetaChat/outbox"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -62,6 +63,9 @@ type Options struct {
 	// LocalName is what it suggests to be called.
 	NewLocal  func(name string) core.LiveMessenger
 	LocalName string
+
+	// Updater is nil in copies built from source, and in the demo.
+	Updater Updater
 }
 
 type connState struct {
@@ -187,6 +191,7 @@ type Model struct {
 	tickGen  int
 	focused  bool
 	quitting bool
+	newer    newer
 }
 
 func New(o Options) *Model {
@@ -208,6 +213,11 @@ func New(o Options) *Model {
 	m.useScreen(o.Screen)
 	m.jobs = make(chan func(), 16)
 	go m.runJobs()
+	if o.Updater != nil {
+		if f := o.Updater.Load().Found; update.Newer(f, o.Version) {
+			m.newer.found = f
+		}
+	}
 	m.applySettings()
 	m.worker = &outbox.Worker{Store: m.store, Send: map[core.Platform]outbox.Sender{}}
 	for p, a := range m.plats {
@@ -547,5 +557,8 @@ func (m *Model) saveSettings() {
 
 // Warn shows a problem found before the interface started.
 func (m *Model) Warn(s string) { m.say(true, "%s", s) }
+
+// Tell shows something at the start that is no fault.
+func (m *Model) Tell(s string) { m.say(false, "%s", s) }
 
 func (m *Model) keepSent(msg core.Message) { _ = m.store.SaveMessages([]core.Message{msg}) }

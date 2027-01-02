@@ -53,6 +53,8 @@ func (m *Model) onKey(k tea.KeyMsg) tea.Cmd {
 			return m.openSettings()
 		case m.is(s, "help"):
 			return m.openHelp()
+		case m.is(s, "update"):
+			return m.openNewer()
 		case m.is(s, "chats"):
 			m.shutList()
 			return nil

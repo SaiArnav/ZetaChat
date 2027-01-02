@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -37,8 +38,12 @@ func (s Store) Load() (st State) {
 	return st
 }
 
+var changing sync.Mutex
+
 // Change reads, changes and writes the state.
 func (s Store) Change(f func(*State)) error {
+	changing.Lock()
+	defer changing.Unlock()
 	st := s.Load()
 	f(&st)
 	b, err := json.MarshalIndent(st, "", "  ")

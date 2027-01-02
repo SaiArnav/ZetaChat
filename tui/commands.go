@@ -99,6 +99,13 @@ func (m *Model) commands() []choice {
 	}
 	add("All keys", m.key("help"), m.openHelp)
 	add("About ZetaChat", "", m.openAbout)
+	if m.opt.Updater != nil {
+		if v := m.newer.found; v != "" {
+			add("See ZetaChat "+v, m.key("update"), m.openNewer)
+		} else {
+			add("Look for a new version", m.key("update"), m.openNewer)
+		}
+	}
 	add("Home screen", m.key("home"), func() tea.Cmd { m.goHome(); return nil })
 	add("Quit", m.key("quit"), func() tea.Cmd { m.quit(); return nil })
 	return out

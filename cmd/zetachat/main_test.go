@@ -1,10 +1,14 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/SaiArnav/ZetaChat/config"
 	"github.com/SaiArnav/ZetaChat/internal/safe"
+	"github.com/SaiArnav/ZetaChat/internal/update"
 	"github.com/SaiArnav/ZetaChat/settings"
 )
 
@@ -34,6 +38,20 @@ func TestLocalNeedsAYes(t *testing.T) {
 	}{{true, false, "", false}, {true, false, "off", false}, {true, false, "on", true}, {false, false, "on", false}, {true, true, "off", true}} {
 		if got := localOn(&config.Config{LocalEnabled: x.enabled, LocalForced: x.forced}, &settings.Settings{Local: x.set}); got != x.want {
 			t.Errorf("%+v: %v", x, got)
+		}
+	}
+}
+
+func TestGoingBackIsAsked(t *testing.T) {
+	st := update.Store{Path: filepath.Join(t.TempDir(), "update.json"), Exe: filepath.Join(t.TempDir(), "z")}
+	_ = os.WriteFile(st.Exe, []byte("new"), 0o700)
+	_ = os.WriteFile(st.Exe+".old", []byte("old"), 0o700)
+	for _, x := range []struct{ answer, now string }{{"\n", "new"}, {"", "new"}, {"y\n", "old"}} {
+		var out strings.Builder
+		yes, err := goBack(st, "1.0.0", strings.NewReader(x.answer), &out)
+		b, _ := os.ReadFile(st.Exe)
+		if err != nil || yes != (x.now == "old") || string(b) != x.now || !strings.Contains(out.String(), "Go back to 1.0.0?") {
+			t.Fatalf("%q: %v %v %s %q", x.answer, yes, err, b, out.String())
 		}
 	}
 }

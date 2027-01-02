@@ -15,6 +15,7 @@ var actions = []action{
 	{"home", "ctrl+g", "home screen", "Everywhere"},
 	{"chats", "ctrl+b", "hide or show the chats", "Everywhere"},
 	{"details", "ctrl+p", "hide or show the details", "Everywhere"},
+	{"update", "ctrl+y", "see a new version of ZetaChat", "Everywhere"},
 	{"quit", "ctrl+c", "quit", "Everywhere"},
 	{"switch", "tab", "chats or message box", "Chats"},
 	{"filter", "u", "all, unread or groups", "Chats"},

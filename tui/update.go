@@ -21,7 +21,7 @@ func (m *Model) Init() tea.Cmd {
 		a := a
 		cmds = append(cmds, func() tea.Msg { a.Connect(m.ctx); return nil })
 	}
-	return tea.Batch(append(cmds, heartbeat(), m.dropExpired(), m.listenPics(), m.animate())...)
+	return tea.Batch(append(cmds, heartbeat(), m.dropExpired(), m.listenPics(), m.animate(), m.lookForNewer())...)
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -68,9 +68,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.faceNews.retry()
 		}
 		if m.waiting() > 0 {
-			return tea.Batch(heartbeat(), m.dropExpired(), m.deliver())
+			return tea.Batch(heartbeat(), m.dropExpired(), m.lookForNewer(), m.deliver())
 		}
-		return tea.Batch(heartbeat(), m.dropExpired())
+		return tea.Batch(heartbeat(), m.dropExpired(), m.lookForNewer())
 	case expiredMsg:
 		m.freshLast()
 		m.reload()
@@ -167,6 +167,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return func() tea.Msg { return errMsg{"The list of reactions did not arrive. Try again", msg.err} }
 		}
 		msg.to.waiting, msg.to.allowed, msg.to.note = false, msg.allowed, msg.note
+	case gettingMsg:
+		return msg()
 	case laterMsg:
 		return msg()
 	case noteMsg:

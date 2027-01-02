@@ -94,7 +94,7 @@ func (a *app) lateResults() (some bool) {
 		select {
 		case msg := <-c:
 			switch msg.(type) {
-			case chatsMsg, foldersMsg, olderMsg, aroundMsg, foundMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg:
+			case chatsMsg, foldersMsg, olderMsg, aroundMsg, foundMsg, historyMsg, sentMsg, fetchMsg, mediaMsg, groupMsg, laterMsg:
 				if _, ok := msg.(sentMsg); ok {
 					a.heard++
 				}

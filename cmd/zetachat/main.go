@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -29,6 +30,7 @@ import (
 	"github.com/SaiArnav/ZetaChat/internal/graphics"
 	"github.com/SaiArnav/ZetaChat/internal/notify"
 	"github.com/SaiArnav/ZetaChat/internal/safe"
+	"github.com/SaiArnav/ZetaChat/internal/update"
 	"github.com/SaiArnav/ZetaChat/internal/vault"
 	"github.com/SaiArnav/ZetaChat/settings"
 	"github.com/SaiArnav/ZetaChat/storage"
@@ -47,10 +49,30 @@ func main() {
 	} else {
 		err = runUI(demoMode)
 	}
+	var again restart
+	if errors.As(err, &again) { // everything is closed by now
+		err = fmt.Errorf("the new version is in place, but it did not start. Start ZetaChat again: %w", again.Restart())
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "zetachat:", safe.Line(err.Error()))
 		os.Exit(1)
 	}
+}
+
+// restart ends the interface to start the program that is in place now.
+type restart struct{ update.Store }
+
+func (restart) Error() string { return "restart" }
+
+// goBack asks, in plain text, when the version from the last update ended
+// too early: its interface may be what does not work.
+func goBack(st update.Store, back string, in io.Reader, out io.Writer) (bool, error) {
+	fmt.Fprintf(out, "ZetaChat %s ended soon after its start. Go back to %s? [y/N] ", version, back)
+	answer, _ := bufio.NewReader(in).ReadString('\n')
+	if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+		return false, nil
+	}
+	return true, st.Back()
 }
 
 // load reads the settings file and the keys, which the system may have to open.
@@ -78,6 +100,20 @@ func runUI(demoMode bool) error {
 		var err error
 		if cfg, err = load(); err != nil {
 			return err
+		}
+	}
+	st := update.Store{Path: filepath.Join(cfg.DataDir, "update.json")}
+	_, released := update.Parse(version)
+	released = released && !demoMode
+	updated := false
+	if released {
+		var back string
+		if updated, back = st.Begin(version); back != "" {
+			if yes, err := goBack(st, back, os.Stdin, os.Stdout); err != nil {
+				return err
+			} else if yes {
+				return restart{st}
+			}
 		}
 	}
 	store, err := storage.Open(filepath.Join(cfg.DataDir, "cache.db"))
@@ -142,13 +178,27 @@ func runUI(demoMode bool) error {
 		}
 		opt.NewDiscord = func(token string) core.LiveMessenger { return newDiscord(token, cfg, store) }
 	}
+	if released {
+		opt.Updater = update.App{Source: update.Source{Current: version, Keys: update.Keys()}, Store: st}
+		defer time.AfterFunc(update.Settled, func() { st.Keep(version) }).Stop()
+	}
 	model := tui.New(opt)
+	if updated {
+		model.Tell("Updated to " + version)
+	}
 	for _, w := range []string{cfg.Warning, errText(setErr), damaged(store.Damaged)} {
 		if w != "" {
 			model.Warn(w)
 		}
 	}
 	_, err = tea.NewProgram(model.OnGlass(), tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus(), tea.WithFPS(60)).Run()
+	switch {
+	case err != nil:
+	case model.Restart():
+		return restart{st}
+	case released:
+		st.Keep(version)
+	}
 	return err
 }
 

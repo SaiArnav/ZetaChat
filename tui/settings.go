@@ -134,20 +134,6 @@ func (m *Model) openHelp() tea.Cmd {
 
 const legal = "Unofficial client. Not affiliated with or endorsed by Telegram, WhatsApp/Meta or Discord. ZetaChat uses the Telegram API and is part of the Telegram ecosystem. All trademarks belong to their owners."
 
-func (m *Model) openAbout() tea.Cmd {
-	m.show(&popup{title: "About ZetaChat", mark: true, foot: "esc closes", list: func(string) []choice {
-		var cs []choice
-		if m.opt.Version != "" {
-			cs = append(cs, choice{label: "Version " + m.opt.Version})
-		}
-		for _, l := range wrap(legal, max(20, min(56, m.w-14))) {
-			cs = append(cs, choice{label: l})
-		}
-		return cs
-	}})
-	return nil
-}
-
 // slash runs a command typed in the message box. Anything it does not know
 // is a message, because bots have commands of their own.
 func (m *Model) slash(text string) (tea.Cmd, bool) {

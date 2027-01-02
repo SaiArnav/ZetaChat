@@ -32,7 +32,10 @@ can use your account on this computer can read them. Use a password and disk enc
   https://discord.com/privacy. Telegram also hears which sponsored messages were shown or opened.
 - **Local** (off until you switch it on): on your own network ZetaChat announces the name that you chose, and an identity made on this computer. Messages
   and files go encrypted, directly to the other computer.
-- Nothing else. There are no advertisements of our own, no tracking and no update check.
+- **GitHub:** once a day a released ZetaChat asks GitHub for the newest version. The question holds its own version number
+  and nothing about you or your accounts; GitHub sees your internet address, as with any visit. A new version is downloaded
+  only when you choose it. To turn this off: Settings, About, "Look for updates". Copies built from source and the demo never ask.
+- Nothing else. There are no advertisements of our own and no tracking.
 
 ZetaChat does not sell or share data, does not use your messages to train artificial intelligence, and makes no
 decisions about people.

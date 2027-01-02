@@ -32,6 +32,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 19 | 16 updater: look, download, check | done, tests with a pretend GitHub (`internal/update`). Against the real GitHub: untested, there is no release yet. **Needs your public key** in `internal/update/keys.go` |
 | 20 | 16 updater: swap, restart, way back | done, tests with a real program that replaces itself (Linux here; Windows only in CI). Your Windows Terminal and virus scanner: untested live |
 | 20b | two red tests on Windows in CI | fixed: a database in use could not be deleted, and a long folder hid the name of a saved log |
+| 21 | 16 notice, dialog, settings, going back | done, tests. **Verified live here on Linux** with the real program: "Updated to", the question after a crash, going back, and "Look now" against the real GitHub (no release yet). Download through the dialog: only against a pretend GitHub |
 
 ## Bugs, speed, two domains, security, the official route
 

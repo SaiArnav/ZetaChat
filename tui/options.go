@@ -61,6 +61,10 @@ func (m *Model) settingsAt(at int) tea.Cmd {
 		if s.Notify.On && s.Notify.QuietFrom != "" {
 			quiet += ", quiet " + s.Notify.QuietFrom + "-" + s.Notify.QuietTo
 		}
+		about := "version, updates"
+		if v := m.newer.found; v != "" {
+			about = v + " is ready"
+		}
 		cs := []choice{
 			{label: "Profile", note: "name, photo, about"},
 			{label: "Privacy", note: "who sees what"},
@@ -68,8 +72,9 @@ func (m *Model) settingsAt(at int) tea.Cmd {
 			{label: "Chats", note: "photos, panels"},
 			{label: "Look", note: m.looks().String()},
 			{label: "Storage", note: "downloads, space"},
+			{label: "About", note: about},
 		}
-		for i, open := range []func(func()) tea.Cmd{m.openProfile, m.openPrivacy, m.openNotify, m.openChatSettings, m.openLook, m.openStorage} {
+		for i, open := range []func(func()) tea.Cmd{m.openProfile, m.openPrivacy, m.openNotify, m.openChatSettings, m.openLook, m.openStorage, m.aboutAt} {
 			cs[i].run = func() tea.Cmd { return open(func() { m.settingsAt(i) }) }
 		}
 		return cs
