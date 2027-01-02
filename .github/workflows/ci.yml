@@ -2,8 +2,13 @@ name: ci
 
 on:
   push:
-    branches: [ main, 'claude/**' ]
+    branches: [ main, 'claude/**', 'feat/**' ]
   pull_request:
+  schedule: # new holes become known without a change here; runs only on main
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,11 +19,13 @@ jobs:
         os: [ ubuntu-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          go-version: '1.26'
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod # the one place that names the version
 
       - name: Build
         run: go build ./...
@@ -49,3 +56,28 @@ jobs:
       - name: Test with the race detector
         if: matrix.os == 'ubuntu-latest'
         run: go test -race ./...
+
+  # Red when a library or Go itself has a known hole that ZetaChat can reach,
+  # even if nobody changed anything here.
+  vulnerabilities:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      - name: Linux
+        run: govulncheck ./...
+
+      - name: Windows
+        run: GOOS=windows govulncheck ./...
+
+      - name: macOS
+        run: GOOS=darwin govulncheck ./...

@@ -1,6 +1,6 @@
 module github.com/SaiArnav/ZetaChat
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/bwmarrin/discordgo v0.29.0
@@ -9,7 +9,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/clipperhouse/uax29/v2 v2.5.0
-	github.com/gorilla/websocket v1.4.2
+	github.com/gorilla/websocket v1.5.3
 	github.com/gotd/log v0.1.0
 	github.com/gotd/td v0.161.0
 	github.com/mattn/go-runewidth v0.0.19

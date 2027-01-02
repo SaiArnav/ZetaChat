@@ -27,7 +27,7 @@ two computers, and the newer pictures, downloads, profile photos and emoji.
 
 ## Run it
 
-You need [Go](https://go.dev/dl/) 1.26 or newer to build it. In the ZetaChat folder:
+You need [Go](https://go.dev/dl/) 1.26.12 or newer to build it; an older one from 1.21 on fetches that by itself. In the ZetaChat folder:
 
 macOS and Linux:
 

@@ -14,6 +14,7 @@ pretend services and made-up files, **untested live** = nobody has tried the par
 | 1 | 1 sticker crash | done, tests |
 | 2 | 2 wrong ending opened | done, tests. What Windows opens: untested live |
 | 3 | 3 disk filling in Local | done, tests (`adapters/local/offer.go`, `tui/offer.go`). Two real computers: untested live |
+| 4 | 9 old Go, 26 CI | done: Go 1.26.12, `gorilla/websocket` 1.5.3 (GitHub alert 1), CI on `feat/**` with `govulncheck`, actions pinned to commits, read only |
 
 ## Bugs, speed, two domains, security, the official route
 
